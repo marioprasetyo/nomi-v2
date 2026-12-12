@@ -29,6 +29,14 @@ describe('configuration labels', () => {
 		expect(sandboxProviderLabel('nirvana')).toBe('Nirvana');
 	});
 
+	it('names the no-login demo’s switch, budget and clean-up', () => {
+		expect(sectionLabel('playground').title).toBe('No-login demo');
+		expect(fieldLabel('playground', 'enabled')).toBe('Let new visitors start');
+		expect(fieldLabel('playground', 'token_budget')).toBe('Shared token budget');
+		expect(fieldLabel('playground', 'sessions_per_address')).toBe('Demos per network per day');
+		expect(fieldLabel('playground', 'keep_days')).toBe('Delete demo projects after (days)');
+	});
+
 	it('shows a section or field the backend adds later by its own name', () => {
 		expect(sectionLabel('billing_v2')).toEqual({ title: 'Billing v2', description: undefined });
 		expect(fieldLabel('smtp', 'retry_after_secs')).toBe('Retry after secs');
