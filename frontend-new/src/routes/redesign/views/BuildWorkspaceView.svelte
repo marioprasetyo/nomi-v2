@@ -35,9 +35,12 @@
 		SquareTerminal,
 		Users,
 		X,
+		Lock,
 	} from '@lucide/svelte';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
 	import Mascot from '$lib/ds/agents/Mascot.svelte';
+	import Prose from '$lib/ds/thread/Prose.svelte';
+	import StateBanner from '$lib/ui/blocks/StateBanner.svelte';
 	import type { AppTool, NomiRedesignStore } from '../store.svelte';
 	import ThinkingTimeline from '../components/ThinkingTimeline.svelte';
 	import ModelPicker from '../components/ModelPicker.svelte';
@@ -121,12 +124,23 @@
 		MOBILE_TOOLS.find((t) => t.id === store.activeAppTool)?.label ?? 'Preview',
 	);
 
+	let pinned = true;
+	let lastTop = 0;
+	let seen = '';
+
+	function followStream(event: Event) {
+		const el = event.currentTarget as HTMLElement;
+		const top = el.scrollTop;
+		if (el.scrollHeight - top - el.clientHeight < 80) pinned = true;
+		else if (top < lastTop) pinned = false;
+		lastTop = top;
+	}
+
 	$effect(() => {
-		const count = app.chat.length;
-		const busy = store.streaming;
-		void count;
-		void busy;
-		if (!builderScroller) return;
+		const shape = `${app.chat.length}:${store.streaming}:${store.liveSteps?.length ?? 0}`;
+		const changed = shape !== seen;
+		seen = shape;
+		if (!builderScroller || !changed || !pinned) return;
 		const el = builderScroller;
 		void tick().then(() => {
 			const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -144,6 +158,7 @@
 	function sendPrompt(text = buildDraft) {
 		const clean = text.trim();
 		if (!clean || store.streaming) return;
+		pinned = true;
 		store.sendBuildPrompt(clean);
 		buildDraft = '';
 	}
@@ -184,22 +199,26 @@
 	<div class="m-build-bar">
 		<div class="m-build-top">
 			<div class="m-build-id">
-				<button type="button" class="m-back" aria-label="Back to apps" onclick={() => store.openAppsList()}>
-					<Icon icon={ChevronLeft} size={18} />
-				</button>
+				{#if !store.demo}
+					<button type="button" class="m-back" aria-label="Back to apps" onclick={() => store.openAppsList()}>
+						<Icon icon={ChevronLeft} size={18} />
+					</button>
+				{/if}
 				<Mascot agent={app.agent} size={20} live mood={store.streaming ? 'thinking' : 'idle'} />
 				<span class="m-app-name">{app.name}</span>
 			</div>
 			<div class="m-build-actions">
-				<button
-					type="button"
-					class="m-tool-trigger"
-					aria-label="Workspace tools"
-					onclick={() => (store.mobileToolsOpen = true)}
-				>
-					<Icon icon={LayoutGrid} size={15} />
-				</button>
-				<button type="button" class="m-publish-btn" onclick={() => (store.publishOpen = true)}>
+				{#if !store.demo}
+					<button
+						type="button"
+						class="m-tool-trigger"
+						aria-label="Workspace tools"
+						onclick={() => (store.mobileToolsOpen = true)}
+					>
+						<Icon icon={LayoutGrid} size={15} />
+					</button>
+				{/if}
+				<button type="button" class="m-publish-btn" disabled={store.demo !== null && !app.previewSrc} onclick={() => (store.publishOpen = true)}>
 					<Icon icon={Rocket} size={13} />
 					<span>Publish</span>
 					{#if app.unpublishedChanges > 0}
@@ -230,19 +249,21 @@
 					{activeToolLabel}
 				</button>
 			</div>
-			<button
-				type="button"
-				class="m-console-btn"
-				data-open={store.consoleOpen}
-				aria-label="Toggle console"
-				onclick={() => {
-					store.mobileBuildPane = 'stage';
-					store.consoleOpen = !store.consoleOpen;
-				}}
-			>
-				<Icon icon={SquareTerminal} size={14} />
-				<span class="m-console-dot" aria-hidden="true"></span>
-			</button>
+			{#if !store.demo}
+				<button
+					type="button"
+					class="m-console-btn"
+					data-open={store.consoleOpen}
+					aria-label="Toggle console"
+					onclick={() => {
+						store.mobileBuildPane = 'stage';
+						store.consoleOpen = !store.consoleOpen;
+					}}
+				>
+					<Icon icon={SquareTerminal} size={14} />
+					<span class="m-console-dot" aria-hidden="true"></span>
+				</button>
+			{/if}
 		</div>
 	</div>
 
@@ -258,7 +279,7 @@
 			</button>
 		</header>
 
-		<div bind:this={builderScroller} class="builder-stream" data-nv-scroll>
+		<div bind:this={builderScroller} class="builder-stream" data-nv-scroll onscroll={followStream}>
 			{#each app.chat as msg (msg.id)}
 				{#if msg.sender === 'user'}
 					<div class="b-user">
@@ -280,7 +301,11 @@
 						{#if msg.activities?.length}
 							<ThinkingTimeline elapsed={msg.elapsed} steps={msg.activities} defaultOpen />
 						{/if}
-						<p class="b-prose">{msg.text}</p>
+						{#if msg.html}
+							<div class="b-prose"><Prose html={msg.html} /></div>
+						{:else}
+							<p class="b-prose">{msg.text}</p>
+						{/if}
 					</div>
 				{/if}
 			{/each}
@@ -303,13 +328,13 @@
 			{#if store.streaming}
 				<div class="b-crew">
 					<div class="b-crew-head">
-						<Mascot agent={app.agent} size={16} live mood="thinking" />
-						<span class="b-crew-name">{store.crew.find((c) => c.id === app.agent)?.name ?? 'Koda'}</span>
+						<Mascot agent={store.streamingAgent} size={16} live mood="thinking" />
+						<span class="b-crew-name">{store.crew.find((c) => c.id === store.streamingAgent)?.name ?? 'Koda'}</span>
 					</div>
 					<ThinkingTimeline
 						working
 						defaultOpen
-						steps={[
+						steps={store.liveSteps ?? [
 							{ tool: 'Analyzing', target: app.name, kind: 'read' },
 							{ tool: 'Updating routes & verifying build…', kind: 'edit' },
 						]}
@@ -345,6 +370,18 @@
 				</div>
 			{/if}
 
+			{#if store.demo?.allowance}
+				<div class="demo-quota">
+					<span class="demo-track" aria-hidden="true"><span class="demo-fill" style:width={`${(1 - store.demo.allowance.share) * 100}%`}></span></span>
+					<span>{store.demo.allowance.left} of your {store.demo.allowance.total} demo tokens left</span>
+				</div>
+			{/if}
+			{#if store.demo?.notice}
+				<StateBanner kind={store.demo.notice.tone} title={store.demo.notice.title} detail={store.demo.notice.detail} />
+			{/if}
+			{#if store.demo?.locked}
+				<a class="demo-waitlist" href={store.demo.waitlist}>Join the waitlist</a>
+			{:else}
 			<div data-nv-composer data-active={store.streaming}>
 				<div class="b-composer" data-nv-composer-inner>
 					{#if store.quotedFile}
@@ -365,20 +402,25 @@
 						class="b-input"
 					></textarea>
 					<div class="b-bar">
-						<ModelPicker {store} />
+						{#if store.demo}
+							<span class="demo-model"><Icon icon={Lock} size={12} />{store.currentModelLabel}</span>
+						{:else}
+							<ModelPicker {store} />
+						{/if}
 						<span class="b-spacer"></span>
-						{#if store.streaming}
+						{#if store.streaming && !store.demo}
 							<button type="button" class="b-send" aria-label="Stop" onclick={() => (store.streaming = false)}>
 								<Icon icon={Square} size={12} />
 							</button>
 						{:else}
-							<button type="button" class="b-send" disabled={!buildDraft.trim()} aria-label="Send" onclick={() => sendPrompt()}>
+							<button type="button" class="b-send" disabled={!buildDraft.trim() || store.streaming} aria-label="Send" onclick={() => sendPrompt()}>
 								<Icon icon={ArrowUp} size={14} />
 							</button>
 						{/if}
 					</div>
 				</div>
 			</div>
+			{/if}
 		</div>
 	</section>
 
@@ -411,26 +453,28 @@
 						<Icon icon={Eye} size={13} />
 						<span>Preview</span>
 					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={store.activeAppTool === 'code'}
-						class="v-tab"
-						onclick={() => (store.activeAppTool = 'code')}
-					>
-						<Icon icon={Code2} size={13} />
-						<span>Code</span>
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={store.activeAppTool === 'design'}
-						class="v-tab"
-						onclick={() => (store.activeAppTool = 'design')}
-					>
-						<Icon icon={Palette} size={13} />
-						<span>Design</span>
-					</button>
+					{#if !store.demo}
+						<button
+							type="button"
+							role="tab"
+							aria-selected={store.activeAppTool === 'code'}
+							class="v-tab"
+							onclick={() => (store.activeAppTool = 'code')}
+						>
+							<Icon icon={Code2} size={13} />
+							<span>Code</span>
+						</button>
+						<button
+							type="button"
+							role="tab"
+							aria-selected={store.activeAppTool === 'design'}
+							class="v-tab"
+							onclick={() => (store.activeAppTool = 'design')}
+						>
+							<Icon icon={Palette} size={13} />
+							<span>Design</span>
+						</button>
+					{/if}
 				</div>
 
 				{#if store.activeAppTool === 'preview'}
@@ -458,6 +502,7 @@
 			</div>
 
 			<div class="stage-right">
+				{#if !store.demo}
 				<div class="ver-wrap">
 					<button type="button" class="ver-btn" onclick={() => (versionMenuOpen = !versionMenuOpen)}>
 						<span>{app.version}</span>
@@ -488,7 +533,7 @@
 					class="top-icon-btn"
 					aria-label="Share live link"
 					title="Share live link"
-					onclick={() => store.toast('Live link copied', `https://${app.url}`, 'info')}
+					onclick={() => store.copyLiveLink()}
 				>
 					<Icon icon={Share2} size={14} />
 				</button>
@@ -502,8 +547,13 @@
 				>
 					<Icon icon={Download} size={14} />
 				</button>
+				{:else if app.liveUrl}
+					<button type="button" class="top-icon-btn" aria-label="Copy live link" title="Copy live link" onclick={() => store.copyLiveLink()}>
+						<Icon icon={Share2} size={14} />
+					</button>
+				{/if}
 
-				<button type="button" class="publish-cta" onclick={() => (store.publishOpen = true)}>
+				<button type="button" class="publish-cta" disabled={store.demo !== null && !app.previewSrc} onclick={() => (store.publishOpen = true)}>
 					<Icon icon={Rocket} size={13} />
 					<span>Publish</span>
 					{#if app.unpublishedChanges > 0}
@@ -519,23 +569,39 @@
 					<Icon icon={RefreshCw} size={13} />
 				</button>
 				<div class="url-pill">
-					<span class="url-route">{app.url}/{previewRoute === 'orders' ? 'orders' : ''}</span>
+					<span class="url-route">{app.url}/{previewRoute === 'orders' && !store.demo ? 'orders' : ''}</span>
 					<button
 						type="button"
 						class="url-open"
 						aria-label="Open live URL"
-						onclick={() => store.toast('Opening preview', `https://${app.url}`, 'info')}
+						onclick={() => store.openLiveLink()}
 					>
 						<Icon icon={ExternalLink} size={12} />
 					</button>
 				</div>
-				<span class="sandbox-status">
-					<span class="sb-dot"></span>
-					<span>Sandbox running</span>
-				</span>
+				{#if !store.demo}
+					<span class="sandbox-status">
+						<span class="sb-dot"></span>
+						<span>Sandbox running</span>
+					</span>
+				{/if}
 			</div>
 
 			<div class="preview-canvas" data-nv-dot-canvas data-nv-scroll>
+				{#if store.demo}
+					{#key `${previewReloadKey}:${app.version}`}
+						{#if app.previewSrc}
+							<div class="live-app-frame demo-frame" data-device={store.previewDevice}>
+								<iframe src={app.previewSrc} title={app.name}></iframe>
+							</div>
+						{:else}
+							<div class="demo-empty">
+								<Mascot agent={app.agent} size={32} live mood={store.streaming ? 'thinking' : 'idle'} />
+								<span>{store.streaming ? `${store.crew.find((c) => c.id === store.streamingAgent)?.name ?? 'Koda'} is building the first page…` : 'The preview shows up here once the crew writes the first page.'}</span>
+							</div>
+						{/if}
+					{/key}
+				{:else}
 				{#key previewReloadKey}
 					<div class="live-app-frame" data-device={store.previewDevice}>
 						<div class="demo-nav">
@@ -642,6 +708,7 @@
 						{/if}
 					</div>
 				{/key}
+				{/if}
 			</div>
 		{:else if store.activeAppTool === 'code'}
 			<div class="code-stage">
@@ -946,6 +1013,7 @@
 			</div>
 		{/if}
 
+		{#if !store.demo}
 		<div class="console-dock" data-open={store.consoleOpen}>
 			<button type="button" class="console-bar" onclick={() => (store.consoleOpen = !store.consoleOpen)}>
 				<span class="console-left">
@@ -966,6 +1034,7 @@
 				</div>
 			{/if}
 		</div>
+		{/if}
 	</section>
 
 	{#if store.mobileToolsOpen}
@@ -1676,6 +1745,90 @@
 		border: 1px solid var(--nv-border-strong);
 		background: var(--nv-surface);
 		box-shadow: var(--nv-shadow-float);
+	}
+
+	.demo-frame {
+		height: 100%;
+		min-height: 560px;
+	}
+
+	.demo-frame iframe {
+		flex: 1;
+		width: 100%;
+		min-height: 560px;
+		border: 0;
+		background: white;
+	}
+
+	.demo-empty {
+		display: flex;
+		max-width: 320px;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
+		margin: auto;
+		color: var(--nv-text-2);
+		font-size: 14px;
+		line-height: 1.5;
+		text-align: center;
+	}
+
+	.demo-quota {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--nv-text-3);
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.demo-track {
+		position: relative;
+		width: 56px;
+		height: 5px;
+		flex-shrink: 0;
+		overflow: hidden;
+		border-radius: var(--nv-r-pill);
+		background: var(--nv-surface-2);
+	}
+
+	.demo-fill {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		border-radius: inherit;
+		background: var(--nv-accent);
+	}
+
+	.publish-cta:disabled,
+	.m-publish-btn:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+
+	.demo-model {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 4px 10px;
+		border-radius: var(--nv-r-pill);
+		background: var(--nv-surface-2);
+		color: var(--nv-text-2);
+		font-size: 12px;
+		font-weight: 500;
+	}
+
+	.demo-waitlist {
+		display: inline-flex;
+		min-height: 40px;
+		align-items: center;
+		justify-content: center;
+		border-radius: var(--nv-r-md);
+		background: var(--nv-text);
+		color: var(--nv-bg);
+		font-size: 14px;
+		font-weight: 600;
+		text-decoration: none;
 	}
 
 	.live-app-frame[data-device='phone'] {

@@ -193,6 +193,7 @@
 				<Icon icon={House} size={16} />
 			</button>
 
+			{#if !store.demo}
 			<button
 				type="button"
 				class="spine-btn"
@@ -228,9 +229,11 @@
 					<span class="spine-badge" aria-label="{store.unreadCount} unread">{store.unreadCount}</span>
 				{/if}
 			</button>
+			{/if}
 		</div>
 
 		<div class="spine-bottom">
+			{#if !store.demo}
 			<button
 				type="button"
 				class="spine-btn"
@@ -250,6 +253,7 @@
 			>
 				<Icon icon={PanelLeft} size={16} />
 			</button>
+			{/if}
 
 			<button
 				type="button"
@@ -261,6 +265,7 @@
 				<Icon icon={store.theme === 'dark' ? Sun : Moon} size={16} />
 			</button>
 
+			{#if !store.demo}
 			<button
 				type="button"
 				class="spine-btn"
@@ -281,10 +286,11 @@
 			>
 				BS
 			</button>
+			{/if}
 		</div>
 	</aside>
 
-	{#if store.railOpen}
+	{#if store.railOpen && !store.demo}
 		<div class="tablet-scrim" role="presentation" onpointerdown={() => (store.railOpen = false)}></div>
 		<nav class="context-rail" data-mode={store.mode} aria-label="Workspace navigation">
 			<div class="rail-header">
@@ -540,7 +546,7 @@
 		{@render children()}
 	</main>
 
-	{#if store.mode === 'agent' && store.agentPage !== 'chat'}
+	{#if store.mode === 'agent' && store.agentPage !== 'chat' && !store.demo}
 		<nav class="mobile-tabbar" aria-label="Mobile navigation">
 			<button
 				type="button"
@@ -670,12 +676,19 @@
 					<Icon icon={X} size={15} />
 				</button>
 			</div>
+			{#if store.demo}
+				<p class="modal-sub">Puts {store.activeApp.name} on a live link anyone can open. Demo links are deleted after {store.demo.keepDays} days.</p>
+				<div class="fact-list">
+					<div class="fact-row"><span>Hosting cost</span><span>Rp 0 · free in the demo</span></div>
+				</div>
+			{:else}
 			<p class="modal-sub">Deploys {store.activeApp.version} to <strong>{store.activeApp.url}</strong>. Previous versions remain reversible in Deployments.</p>
 			<div class="fact-list">
 				<div class="fact-row"><span>Changes included</span><span>{store.activeApp.unpublishedChanges || 1} verified update</span></div>
 				<div class="fact-row"><span>Database</span><span>PostgreSQL · {store.activeApp.tables.length} tables kept intact</span></div>
 				<div class="fact-row"><span>Hosting cost</span><span>Rp 0 · included in Starter</span></div>
 			</div>
+			{/if}
 			<div class="modal-actions">
 				<button type="button" class="btn-ghost" onclick={() => (store.publishOpen = false)}>Cancel</button>
 				<button type="button" class="btn-accent" onclick={() => store.publishActiveApp()}>

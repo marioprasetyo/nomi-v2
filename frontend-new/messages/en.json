@@ -4560,5 +4560,21 @@
 	"manifesto_book_prev": "Previous page",
 	"manifesto_book_page": "Page {page} of {total}",
 	"manifesto_book_pages": "Pages {from}–{to} of {total}",
-	"manifesto_book_hint": "Swipe the pages or use the arrow keys."
+	"manifesto_book_hint": "Swipe the pages or use the arrow keys.",
+	"public_nav_play": "Try the demo",
+	"play_title": "Try Nomi without signing up",
+	"play_description": "Tell the Nomi crew the app you need. They build it and you publish it to a live link. Free, no sign-up.",
+	"play_starter_kasir": "Coffee stall till",
+	"play_starter_kasir_prompt": "Build a till for a coffee stall: a menu with prices (Iced milk coffee Rp 18.000, Iced tea Rp 8.000), a basket, the total and a printable receipt.",
+	"play_starter_stok": "Warehouse stock sheet",
+	"play_starter_stok_prompt": "Build a warehouse stock sheet: the items, stock in and out, what is left, and a flag when an item runs low.",
+	"play_starter_servis": "Motorbike service booking",
+	"play_starter_servis_prompt": "Build a motorbike service booking page: pick a service, a date and a time, enter a name and plate number, then see a booking summary.",
+	"admin_cfg_playground": "No-login demo",
+	"admin_cfg_playground_desc": "The demo at /play: one project per browser, DeepSeek only, one shared token budget. Per-visitor limits live on the Demo plan (Plans).",
+	"admin_cfg_playground_enabled": "Let new visitors start",
+	"admin_cfg_playground_model": "DeepSeek model id (blank: the first enabled DeepSeek model)",
+	"admin_cfg_playground_token_budget": "Shared token budget",
+	"admin_cfg_playground_sessions_per_address": "Demos per network per day",
+	"admin_cfg_playground_keep_days": "Delete demo projects after (days)"
 }

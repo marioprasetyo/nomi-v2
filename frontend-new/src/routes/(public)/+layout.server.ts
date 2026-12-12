@@ -11,6 +11,7 @@ export const load: LayoutServerLoad = async ({ cookies, fetch, locals, url }) =>
 		theme: cookies.get(THEME_COOKIE) === 'dark' ? ('dark' as const) : ('light' as const),
 		signedIn: Boolean(locals.accessToken),
 		signIn: appHref('/sign-in', url, domains),
+		play: appHref('/play', url, domains),
 		waitlistHome: waitlistHome(url.hostname, domains, status.beta),
 	};
 };

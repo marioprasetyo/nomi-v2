@@ -76,6 +76,7 @@ export type ChatMessage = {
 	blocks?: ChatBlock[];
 	followUps?: string[];
 	feedback?: 'up' | 'down' | null;
+	html?: string;
 };
 
 export type ChatThread = {
@@ -164,6 +165,20 @@ export type AppProject = {
 	traffic: { label: string; value: number }[];
 	secrets: { name: string; updated: string; by: string }[];
 	members: { name: string; email: string; role: 'Owner' | 'Editor' | 'Viewer'; online?: boolean }[];
+	previewSrc?: string | null;
+	liveUrl?: string | null;
+};
+
+export type DemoNotice = { tone: 'error' | 'offline' | 'cost'; title: string; detail?: string };
+
+export type DemoState = {
+	budget: { left: string; total: string; share: number };
+	allowance: { left: string; total: string; share: number } | null;
+	keepDays: number;
+	starters: { label: string; prompt: string; agent: CrewId }[];
+	notice: DemoNotice | null;
+	locked: boolean;
+	waitlist: string;
 };
 
 export type InboxEntry = {
@@ -920,6 +935,8 @@ export class NomiRedesignStore {
 	crew = $state<CrewProfile[]>(CREW_LIST);
 	toasts = $state<ToastItem[]>([]);
 	nextToastId = 1;
+	demo = $state<DemoState | null>(null);
+	liveSteps = $state<ActivityItem[] | null>(null);
 
 	get activeChat(): ChatThread {
 		return this.chats.find((c) => c.id === this.activeChatId) ?? this.chats[0];
@@ -1000,6 +1017,14 @@ export class NomiRedesignStore {
 
 	toggleTheme() {
 		this.theme = this.theme === 'dark' ? 'light' : 'dark';
+	}
+
+	copyLiveLink() {
+		this.toast('Live link copied', `https://${this.activeApp.url}`, 'info');
+	}
+
+	openLiveLink() {
+		this.toast('Opening preview', `https://${this.activeApp.url}`, 'info');
 	}
 
 	startNewChat(text: string, agent: CrewId = 'nomi', files: string[] = []) {

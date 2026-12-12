@@ -8,10 +8,10 @@ vi.mock('$lib/server/shell', () => ({ loadShell: async () => ({ person: { name: 
 const legalStatus = vi.fn(async () => null as unknown);
 vi.mock('$lib/server/legal', () => ({ loadLegalStatus: () => legalStatus() }));
 
-const platform = { beta: 'open' as 'open' | 'closed', blocked: false };
+const platform = { beta: 'open' as 'open' | 'closed', blocked: false, playground: false };
 vi.mock('$lib/server/platform', () => ({
 	getPlatformStatus: async () => ({ open: true, closedMessage: '', launchDate: '2027-02-07', beta: platform.beta }),
-	getAccess: async () => ({ beta: platform.beta, blocked: platform.blocked, launchDate: '2027-02-07', story: null }),
+	getAccess: async () => ({ beta: platform.beta, blocked: platform.blocked, playground: platform.playground, launchDate: '2027-02-07', story: null }),
 }));
 
 const { load } = await import('./+layout.server');
@@ -65,5 +65,11 @@ describe('the app’s front door', () => {
 		platform.blocked = false;
 		expect(await visit('http://localhost/chats', { accessToken: 't' })).toMatchObject({ person: { name: 'Siti' } });
 		platform.beta = 'open';
+	});
+
+	it('sends a demo visitor back to the demo, wherever in the app they land', async () => {
+		platform.playground = true;
+		expect(await thrown(() => visit('http://localhost/projects', { accessToken: 't' }))).toMatchObject({ status: 303, location: '/play' });
+		platform.playground = false;
 	});
 });

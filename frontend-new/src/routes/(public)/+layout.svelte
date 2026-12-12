@@ -12,7 +12,10 @@
 	const locale = getLocale();
 	const lang = legalLang(locale);
 	const otherLocale = locale === 'en' ? 'id' : 'en';
-	const nav = $derived([{ label: m.public_nav_manifesto(), href: '/manifesto', current: page.url.pathname === '/manifesto' }]);
+	const nav = $derived([
+		{ label: m.public_nav_manifesto(), href: '/manifesto', current: page.url.pathname === '/manifesto' },
+		{ label: m.public_nav_play(), href: data.play },
+	]);
 </script>
 
 <div class="pl-root" data-nv-root data-theme={data.theme}>

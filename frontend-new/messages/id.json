@@ -4560,5 +4560,21 @@
 	"manifesto_book_prev": "Halaman sebelumnya",
 	"manifesto_book_page": "Halaman {page} dari {total}",
 	"manifesto_book_pages": "Halaman {from}–{to} dari {total}",
-	"manifesto_book_hint": "Geser halamannya atau pakai tombol panah."
+	"manifesto_book_hint": "Geser halamannya atau pakai tombol panah.",
+	"public_nav_play": "Coba demo",
+	"play_title": "Coba Nomi tanpa daftar",
+	"play_description": "Ceritain aplikasi yang kamu butuhin. Kru Nomi bikinin, terus kamu publikasikan jadi link live. Gratis, tanpa daftar.",
+	"play_starter_kasir": "Kasir warung kopi",
+	"play_starter_kasir_prompt": "Bikinin kasir buat warung kopi: daftar menu sama harganya (Kopi susu Rp 18.000, Es teh Rp 8.000), keranjang, total, sama struk yang bisa dicetak.",
+	"play_starter_stok": "Rekap stok gudang",
+	"play_starter_stok_prompt": "Bikinin rekap stok gudang: daftar barang, stok masuk dan keluar, sisa stok, sama tanda kalau stoknya tinggal sedikit.",
+	"play_starter_servis": "Booking servis motor",
+	"play_starter_servis_prompt": "Bikinin halaman booking servis motor: pilih jenis servis, tanggal sama jam, isi nama dan plat nomor, terus ada ringkasan bookingnya.",
+	"admin_cfg_playground": "Demo tanpa login",
+	"admin_cfg_playground_desc": "Demo di /play: satu proyek per browser, cuma model DeepSeek, satu kuota token bersama. Batas per pengunjung ada di paket Demo (Paket).",
+	"admin_cfg_playground_enabled": "Pengunjung baru boleh mulai",
+	"admin_cfg_playground_model": "ID model DeepSeek (kosong: model DeepSeek aktif pertama)",
+	"admin_cfg_playground_token_budget": "Kuota token bersama",
+	"admin_cfg_playground_sessions_per_address": "Demo per jaringan per hari",
+	"admin_cfg_playground_keep_days": "Hapus proyek demo setelah (hari)"
 }

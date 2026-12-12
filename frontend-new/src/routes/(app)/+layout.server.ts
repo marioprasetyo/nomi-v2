@@ -37,6 +37,7 @@ export const load: LayoutServerLoad = async ({ locals, cookies, fetch, url, requ
 			loadReleaseNotes(),
 			loadLegalStatus({ fetch, cookies, locals }),
 		]);
+		if (access?.playground) redirect(303, '/play');
 		if (access?.blocked) redirect(303, '/beta-closed');
 		return { ...shell, releaseNotes, legal, restored: takeRestored(cookies), phone: looksLikePhone(userAgent, request.headers.get('sec-ch-ua-mobile')) };
 	} catch (error) {

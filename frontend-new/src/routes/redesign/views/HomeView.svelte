@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { ArrowUp, ArrowUpRight, Check, ChevronDown, Globe, Layers, MessageSquare, Mic, Moon, Paperclip, Plus, Presentation, Search, Settings, Sun, X } from '@lucide/svelte';
+	import { ArrowUp, ArrowUpRight, Check, ChevronDown, Globe, Layers, Lock, MessageSquare, Mic, Moon, Paperclip, Plus, Presentation, Search, Settings, Sun, X } from '@lucide/svelte';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
+	import StateBanner from '$lib/ui/blocks/StateBanner.svelte';
 	import Mascot from '$lib/ds/agents/Mascot.svelte';
 	import type { CrewId } from '$lib/ds/agents/crew';
 	import { COMMUNITY_BUILDS, type CommunityBuild, type NomiRedesignStore } from '../store.svelte';
@@ -39,8 +40,10 @@
 		},
 	];
 
+	const starters = $derived(store.demo ? store.demo.starters.map((item) => ({ ...item, mode: 'web' as const })) : QUICK_PROMPTS);
+
 	const ctaLabel = $derived(
-		composerMode === 'web'
+		store.demo || composerMode === 'web'
 			? 'Build app'
 			: composerMode === 'presentation'
 				? 'Create deck'
@@ -104,6 +107,9 @@
 >
 	<div class="hero-wash" data-nv-aura-backdrop aria-hidden="true"></div>
 	<header class="home-topbar" data-scrolled={scrolled}>
+		{#if store.demo}
+			<span class="ws-trigger demo-badge"><span class="ws-dot" aria-hidden="true"></span><span class="ws-label">Demo</span></span>
+		{:else}
 		<div class="ws-wrap">
 			<button
 				type="button"
@@ -160,12 +166,15 @@
 			{/if}
 		</div>
 
+		{/if}
 		<div class="top-right">
+			{#if !store.demo}
 			<button type="button" class="top-chip top-search-btn" aria-label="Search" onclick={() => (store.searchOpen = true)}>
 				<span class="m-only-icon"><Icon icon={Search} size={14} /></span>
 				<span class="desk-only">Search</span>
 				<kbd class="desk-only">⌘K</kbd>
 			</button>
+			{/if}
 
 			<button
 				type="button"
@@ -176,6 +185,9 @@
 				<Icon icon={store.theme === 'dark' ? Sun : Moon} size={14} />
 			</button>
 
+			{#if store.demo}
+				<a class="top-chip demo-join" href={store.demo.waitlist}>Join the waitlist</a>
+			{:else}
 			<div class="apps-menu-wrap">
 				<button
 					type="button"
@@ -229,6 +241,7 @@
 					</div>
 				{/if}
 			</div>
+			{/if}
 		</div>
 	</header>
 
@@ -238,11 +251,15 @@
 				<span class="mascot-glow" data-nv-aura-halo aria-hidden="true"></span>
 				<Mascot agent="nomi" size={96} live mood={draft.trim() ? 'happy' : 'idle'} />
 			</div>
-			<h1 class="hero-title">What are we building, Budi?</h1>
-			<p class="hero-sub">Describe an app to ship, attach a file for your crew, or pick a prompt below.</p>
+			<h1 class="hero-title">{store.demo ? 'What are we building?' : 'What are we building, Budi?'}</h1>
+			<p class="hero-sub">{store.demo ? 'Describe the app your business needs. The crew builds it and you publish it to a live link. No sign-up.' : 'Describe an app to ship, attach a file for your crew, or pick a prompt below.'}</p>
 		</section>
 
 		<section class="composer-wrap">
+			{#if store.demo?.notice}
+				<StateBanner kind={store.demo.notice.tone} title={store.demo.notice.title} detail={store.demo.notice.detail} />
+			{/if}
+			{#if !store.demo?.locked}
 			<div data-nv-composer data-active={store.streaming}>
 				<div class="composer-box" data-nv-composer-inner>
 					{#if attached.length > 0}
@@ -264,7 +281,7 @@
 						bind:value={draft}
 						rows="3"
 						{onkeydown}
-						placeholder={composerMode === 'web'
+						placeholder={store.demo || composerMode === 'web'
 							? 'Describe the app, pages, or checkout flow you want Koda to build…'
 							: composerMode === 'presentation'
 								? 'Describe the deck topic, slides, and audience for Sora…'
@@ -275,6 +292,9 @@
 
 					<div class="composer-foot">
 						<div class="foot-modes">
+							{#if store.demo}
+								<span class="mode-chip" data-active="true"><Icon icon={Lock} size={12} /><span>App</span></span>
+							{:else}
 							<button type="button" class="foot-pill-icon" onclick={addSampleFile} aria-label="Attach file" title="Attach file or screenshot">
 								<Icon icon={Plus} size={14} />
 								<span>Attach</span>
@@ -315,12 +335,18 @@
 									<span>Chat</span>
 								</button>
 							</div>
+							{/if}
 						</div>
 
 						<div class="foot-bar">
+							{#if store.demo}
+								<span class="demo-model"><Icon icon={Lock} size={12} />{store.currentModelLabel}</span>
+							{:else}
 							<ModelPicker {store} />
+							{/if}
 
 							<div class="foot-right">
+								{#if !store.demo}
 								<button
 									type="button"
 									class="foot-icon"
@@ -330,10 +356,11 @@
 								>
 									<Icon icon={Mic} size={14} />
 								</button>
+								{/if}
 								<button
 									type="button"
 									class="send-cta"
-									disabled={!draft.trim()}
+									disabled={!draft.trim() || store.streaming}
 									aria-label={ctaLabel}
 									onclick={submit}
 								>
@@ -347,15 +374,24 @@
 			</div>
 
 			<div class="starter-row" aria-label="Quick prompt examples">
-				{#each QUICK_PROMPTS as item (item.label)}
+				{#each starters as item (item.label)}
 					<button type="button" class="starter-chip" onclick={() => pickPrompt(item)}>
 						<Mascot agent={item.agent} size={16} live={false} />
 						<span>{item.label}</span>
 					</button>
 				{/each}
 			</div>
+			{/if}
+			{#if store.demo}
+				<div class="demo-quota">
+					<span class="demo-track" aria-hidden="true"><span class="demo-fill" style:width={`${(1 - store.demo.budget.share) * 100}%`}></span></span>
+					<span>{store.demo.budget.left} of {store.demo.budget.total} demo tokens left</span>
+				</div>
+				<p class="demo-rules">One project per browser. Demo projects and their live links are deleted after {store.demo.keepDays} days.</p>
+			{/if}
 		</section>
 
+		{#if !store.demo}
 		<section class="community-section" aria-labelledby="comm-heading">
 			<div class="community-head">
 				<h2 id="comm-heading">From the community</h2>
@@ -409,10 +445,69 @@
 				{/each}
 			</div>
 		</section>
+		{/if}
 	</div>
 </div>
 
 <style>
+	.demo-badge {
+		cursor: default;
+	}
+
+	.demo-join {
+		background: var(--nv-text);
+		color: var(--nv-bg);
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.demo-model {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 4px 10px;
+		border-radius: var(--nv-r-pill);
+		background: var(--nv-surface-2);
+		color: var(--nv-text-2);
+		font-size: 12px;
+		font-weight: 500;
+	}
+
+	.demo-quota {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		margin-top: 28px;
+		color: var(--nv-text-2);
+		font-size: 13px;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.demo-track {
+		position: relative;
+		width: 72px;
+		height: 6px;
+		overflow: hidden;
+		border-radius: var(--nv-r-pill);
+		background: var(--nv-surface-2);
+	}
+
+	.demo-fill {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		border-radius: inherit;
+		background: var(--nv-accent);
+	}
+
+	.demo-rules {
+		margin: 8px 0 0;
+		color: var(--nv-text-3);
+		font-size: 13px;
+		text-align: center;
+	}
+
 	.home-page {
 		position: relative;
 		isolation: isolate;

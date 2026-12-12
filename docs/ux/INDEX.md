@@ -109,3 +109,4 @@ Every user-facing flow in Nomi, one story per file in [`flows/`](flows/). Read t
 | [MARKET-01](flows/MARKET-01-join-the-waitlist.md) | Join the waitlist before launch | `/(public)/waitlist`, `/(public)/waitlist/joined` | `building` |
 | [MARKET-02](flows/MARKET-02-read-the-manifesto.md) | Read the manifesto as a book | `/(public)/manifesto` | `building` |
 | [MARKET-03](flows/MARKET-03-beta-closed-letter.md) | Learn the beta closed and take your work | `/(public)/beta-closed` | `building` |
+| [MARKET-04](flows/MARKET-04-try-the-demo.md) | Build an app in the no-login demo | `/(play)/play` | `building` |
