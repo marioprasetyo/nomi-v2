@@ -106,6 +106,7 @@ pub const CLASSIFICATION: &[Classified] = &[
     erase("plan_waitlist", "user_id", "interest in a plan; not a purchase"),
     erase("waitlist_entries", "user_id", "a place on the waiting list, under the person's email"),
     erase("waitlist_entries", "joined_user_id", "a place on the waiting list, under the person's email"),
+    erase("playground_visitors", "user_id", "where a no-login demo visit came from, hashed"),
     // Memory, personality and the crew they shaped.
     erase("memory_items", "user_id", "memories"),
     erase("memory_profiles", "user_id", "memory profile"),
@@ -381,6 +382,7 @@ pub const ERASE_STEPS: &[Step] = &[
     step("quota_alerts", "DELETE FROM quota_alerts WHERE user_id = $1"),
     step("plan_waitlist", "DELETE FROM plan_waitlist WHERE user_id = $1"),
     step("waitlist_entries", "DELETE FROM waitlist_entries WHERE user_id = $1 OR joined_user_id = $1"),
+    step("playground_visitors", "DELETE FROM playground_visitors WHERE user_id = $1"),
     step("workspace_connections", "DELETE FROM workspace_connections WHERE user_id = $1"),
     step("workspace_oauth_states", "DELETE FROM workspace_oauth_states WHERE user_id = $1"),
     step("workspace_activity", "DELETE FROM workspace_activity WHERE user_id = $1"),
@@ -500,8 +502,9 @@ async fn pass(pool: &PgPool, stores: &Stores, now: DateTime<Utc>) -> Result<Summ
         .bind(ACCOUNTS_PER_PASS)
         .fetch_all(pool)
         .await?;
+    let demos = close_finished_demos(pool, now).await?;
     let mut summary = Summary::default();
-    for user_id in due {
+    for (user_id, cutoff) in demos.into_iter().chain(due.into_iter().map(|user_id| (user_id, cutoff))) {
         match erase_account(pool, user_id, cutoff).await {
             Ok(true) => {
                 tracing::info!(%user_id, "account erasure: closed account erased");
@@ -518,6 +521,26 @@ async fn pass(pool: &PgPool, stores: &Stores, now: DateTime<Utc>) -> Result<Summ
     summary.cleaned = cleaned;
     summary.cleanup_failed = cleanup_failed;
     Ok(summary)
+}
+
+async fn close_finished_demos(pool: &PgPool, now: DateTime<Utc>) -> Result<Vec<(Uuid, DateTime<Utc>)>, sqlx::Error> {
+    let keep_days = nomi_usage::playground::Settings::saved(pool).await?.keep_days;
+    sqlx::query_as(
+        "WITH finished AS ( \
+             UPDATE users SET deleted_at = COALESCE(deleted_at, $1) WHERE id IN ( \
+                 SELECT id FROM users WHERE is_playground AND erased_at IS NULL AND created_at <= $1 - make_interval(days => $2::int) \
+                 ORDER BY created_at LIMIT $3) \
+             RETURNING id, deleted_at), \
+         closed AS ( \
+             UPDATE organizations o SET deleted_at = COALESCE(o.deleted_at, f.deleted_at), closed_with_account = f.id \
+             FROM finished f WHERE o.created_by = f.id AND o.is_personal) \
+         SELECT id, deleted_at FROM finished",
+    )
+    .bind(now)
+    .bind(keep_days)
+    .bind(ACCOUNTS_PER_PASS)
+    .fetch_all(pool)
+    .await
 }
 
 /// Erases one account closed at or before `cutoff`, in one transaction. `false` when it no longer

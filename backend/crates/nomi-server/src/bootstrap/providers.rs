@@ -105,7 +105,12 @@ async fn build_llm_provider(
     http_client: reqwest::Client,
     purpose: ModelPurpose,
 ) -> Arc<dyn LlmProvider> {
-    let (mut model_config, mut tag, mut support) = resolve_for_purpose(pool, user_id, session_id, settings_key, purpose).await;
+    if let Some((config, tag, support)) = playground_model(pool, user_id, settings_key).await {
+        let provider: Arc<dyn LlmProvider> = Arc::from(build_provider(config, http_client));
+        let metered: Arc<dyn LlmProvider> = Arc::new(MeteredProvider::new(provider, pool.clone(), user_id, tag).in_session(session_id));
+        return Arc::new(MediaRouter::new(metered, support, None));
+    }
+    let (mut model_config, mut tag, mut support) = resolve_regular(pool, user_id, session_id, settings_key, purpose).await;
 
     // Nomi's own models count toward the person's monthly allowance. Past it, the key they saved
     // answers instead; with none, nothing does.
@@ -306,7 +311,33 @@ async fn plan_allows(pool: &PgPool, user_id: uuid::Uuid, model_id: uuid::Uuid) -
     }
 }
 
+async fn playground_model(pool: &PgPool, user_id: uuid::Uuid, settings_key: &[u8; 32]) -> Option<(ModelConfig, ModelTag, MediaSupport)> {
+    if !nomi_usage::playground::is_visitor(pool, user_id).await.ok()? {
+        return None;
+    }
+    let demo = nomi_usage::playground::Settings::saved(pool).await.ok()?;
+    let id = nomi_usage::playground::model(pool, &demo).await.ok()??;
+    let model = settings::llm_models::get_admin_llm_model(pool, id).await.ok()??;
+    let (label, connection) = (model.label.clone(), admin_connection(&model));
+    let config = admin_model_config(pool, settings_key, model).await?;
+    let tag = tag_for(&config, Some(id), false, label, connection);
+    Some((config, tag, MediaSupport::NONE))
+}
+
 async fn resolve_for_purpose(
+    pool: &PgPool,
+    user_id: uuid::Uuid,
+    session_id: Option<uuid::Uuid>,
+    settings_key: &[u8; 32],
+    purpose: ModelPurpose,
+) -> (ModelConfig, ModelTag, MediaSupport) {
+    match playground_model(pool, user_id, settings_key).await {
+        Some(resolved) => resolved,
+        None => resolve_regular(pool, user_id, session_id, settings_key, purpose).await,
+    }
+}
+
+async fn resolve_regular(
     pool: &PgPool,
     user_id: uuid::Uuid,
     session_id: Option<uuid::Uuid>,

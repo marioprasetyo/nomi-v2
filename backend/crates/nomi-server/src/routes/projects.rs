@@ -281,6 +281,12 @@ pub(crate) async fn start_project(
     .fetch_one(&state.pool)
     .await
     .map_err(internal("failed to create project"))?;
+    sqlx::query("UPDATE projects SET stack = 'static' WHERE id = $1 AND EXISTS (SELECT 1 FROM users WHERE id = $2 AND is_playground)")
+        .bind(project_id)
+        .bind(user_id)
+        .execute(&state.pool)
+        .await
+        .map_err(internal("failed to create project"))?;
 
     Ok(CreateProjectSessionResponse { session_id: bootstrap_result.session_id, project_id })
 }

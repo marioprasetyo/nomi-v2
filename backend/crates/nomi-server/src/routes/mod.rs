@@ -51,6 +51,7 @@ pub mod usage;
 pub mod voice;
 pub mod personality;
 pub mod plans;
+pub mod playground;
 pub mod plan_checkout;
 pub mod message_delete;
 pub mod message_rerun;

@@ -132,6 +132,8 @@ pub enum LlmError {
     QuotaExceeded,
     #[error("the public beta is closed")]
     BetaClosed,
+    #[error("the demo's tokens are used up")]
+    PlaygroundUsedUp,
 }
 
 impl LlmError {
@@ -156,7 +158,7 @@ impl LlmError {
                     .and_then(|code| code.parse::<u16>().ok())
                     .is_some_and(retryable_status)
             }
-            LlmError::ParseError(_) | LlmError::QuotaExceeded | LlmError::BetaClosed => false,
+            LlmError::ParseError(_) | LlmError::QuotaExceeded | LlmError::BetaClosed | LlmError::PlaygroundUsedUp => false,
         }
     }
 }

@@ -299,6 +299,8 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/waitlist/status", get(crate::routes::waitlist::status))
         .route("/api/waitlist/events", post(crate::routes::waitlist::event))
         .route("/api/platform/access", get(crate::routes::waitlist::access))
+        .route("/api/playground/session", post(crate::routes::playground::start))
+        .route("/api/playground/status", get(crate::routes::playground::status))
         .route("/api/admin/waitlist/summary", get(crate::routes::admin_waitlist::summary))
         .route("/api/admin/waitlist/entries", get(crate::routes::admin_waitlist::entries))
         .route("/api/admin/waitlist/entries.csv", get(crate::routes::admin_waitlist::entries_csv))

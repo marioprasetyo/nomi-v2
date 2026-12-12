@@ -87,6 +87,7 @@ impl LlmError {
             LlmError::Http(_) => return locale.t("error.llm_unreachable"),
             LlmError::QuotaExceeded => return locale.t("error.quota_used_up"),
             LlmError::BetaClosed => return locale.t("error.beta_closed"),
+            LlmError::PlaygroundUsedUp => return locale.t("error.playground_used_up"),
             LlmError::ParseError(_) => return locale.t("error.llm_unreadable"),
             LlmError::ProviderError(text) => text,
         };
@@ -175,6 +176,7 @@ impl LlmError {
             LlmError::Http(_) => return FailureDetails { kind: "unreachable", status: None, provider: None, provider_message: None },
             LlmError::QuotaExceeded => return FailureDetails { kind: "quota_used_up", status: None, provider: None, provider_message: None },
             LlmError::BetaClosed => return FailureDetails { kind: "beta_closed", status: None, provider: None, provider_message: None },
+            LlmError::PlaygroundUsedUp => return FailureDetails { kind: "playground_used_up", status: None, provider: None, provider_message: None },
             LlmError::ParseError(_) => return FailureDetails { kind: "unreadable", status: None, provider: None, provider_message: None },
             LlmError::ProviderError(text) => text,
         };
@@ -219,6 +221,7 @@ mod tests {
         assert_eq!(provider("openai returned 400 Bad Request: maximum context length is 8192").failure_details().kind, "too_long");
         assert_eq!(LlmError::QuotaExceeded.failure_details().kind, "quota_used_up");
         assert_eq!(LlmError::BetaClosed.failure_details().kind, "beta_closed");
+        assert_eq!(LlmError::PlaygroundUsedUp.failure_details().kind, "playground_used_up");
         assert_eq!(LlmError::ParseError("x".into()).failure_details().status, None);
     }
 
