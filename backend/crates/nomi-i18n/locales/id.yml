@@ -32,6 +32,7 @@ error:
   llm_unreachable: "Maaf, aku belum bisa menghubungi penyedia AI. Silakan periksa koneksi server, lalu kirim pesanmu lagi."
   quota_used_up: "Jatah bulan ini untuk model Nomi sudah habis. Tambahkan API key milikmu di Model agar bisa lanjut, atau minta paket yang lebih besar di Tagihan & pemakaian."
   beta_closed: "Beta publik Nomi udah ditutup, jadi kru istirahat dulu sampai rilis 7 Feb 2027. Proyekmu tetap bisa kamu download."
+  playground_used_up: "Token demo udah habis. Proyekmu masih ada, tetap bisa dibuka dan dipublikasikan. Gabung daftar tunggu, nanti kita kabarin pas Nomi rilis 7 Feb 2027."
   llm_unreadable: "Maaf, penyedia AI mengirim balasan yang tidak bisa aku baca. Silakan kirim pesanmu lagi; kalau masih terjadi, coba pilih model lain di Pengaturan."
   llm_no_credits: "Maaf, aku belum bisa membalas karena kredit %{account} habis untuk permintaan ini. Silakan tambah kredit atau naikkan batas API key di %{provider}, lalu kirim pesanmu lagi."
   llm_bad_key: "Maaf, aku belum bisa membalas karena %{who} menolak API key-nya. Silakan periksa key-nya di Pengaturan, lalu coba lagi."

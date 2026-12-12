@@ -544,6 +544,37 @@ async fn published_apps_are_deleted_on_shipyard(pool: PgPool) {
     assert_eq!(left, vec![("rusak".to_string(), 1)]);
 }
 
+async fn demo_visitor(pool: &PgPool, days_ago: i64) -> (Uuid, Uuid) {
+    let person: Uuid = sqlx::query_scalar("INSERT INTO users (is_playground, created_at) VALUES (true, now() - make_interval(days => $1::int)) RETURNING id")
+        .bind(days_ago)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    let org: Uuid = sqlx::query_scalar("INSERT INTO organizations (name, is_personal, created_by) VALUES ('Demo', true, $1) RETURNING id").bind(person).fetch_one(pool).await.unwrap();
+    sqlx::query("INSERT INTO memberships (org_id, user_id, role) VALUES ($1, $2, 'owner')").bind(org).bind(person).execute(pool).await.unwrap();
+    exec(pool, "INSERT INTO playground_visitors (user_id, ip_hash) VALUES ($1, 'hash')", person).await;
+    (person, org)
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn demo_visitors_are_erased_once_their_week_is_up(pool: PgPool) {
+    let root = temp_root("demo");
+    let stores = stores(&root);
+    let (old, old_org) = demo_visitor(&pool, 8).await;
+    let (fresh, _) = demo_visitor(&pool, 6).await;
+    let filled = fill(&pool, &stores, old, old_org).await;
+
+    let summary = erasure::run_once(&pool, &stores, Utc::now()).await.unwrap();
+    assert_eq!(summary.erased, 1);
+    assert!(erased_at(&pool, old).await.is_some());
+    assert_eq!(count(&pool, "SELECT count(*) FROM messages WHERE session_id = $1", filled.session).await, 0);
+    assert_eq!(count(&pool, "SELECT count(*) FROM projects WHERE id = $1", filled.project).await, 0);
+    assert_eq!(count(&pool, "SELECT count(*) FROM playground_visitors WHERE user_id = $1", old).await, 0);
+    assert!(erased_at(&pool, fresh).await.is_none());
+    assert_eq!(count(&pool, "SELECT count(*) FROM playground_visitors WHERE user_id = $1", fresh).await, 1);
+    let _ = tokio::fs::remove_dir_all(root).await;
+}
+
 /// Another pass holding the lock (a second worker process) means this one does nothing.
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_pass_already_running_elsewhere_is_left_alone(pool: PgPool) {

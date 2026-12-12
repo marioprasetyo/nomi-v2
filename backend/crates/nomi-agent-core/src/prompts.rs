@@ -739,6 +739,9 @@ pub const DESIGN_IMAGES_NOT_SET_UP: &str = "No image made: images aren't availab
      captioned placeholders and tell the person in one plain line that you can't make pictures right now; never mention keys, \
      admins, settings or how Nomi is set up.";
 
+pub const DESIGN_IMAGES_DEMO: &str = "No image made: the no-login demo makes no pictures. Carry on with captioned placeholders and tell \
+     them in one plain line that pictures come with the full Nomi.";
+
 /// When the person's allowance for the month is used up.
 pub const DESIGN_IMAGES_ALLOWANCE: &str = "No image made: the person's pictures for this month are used up. Carry on with \
      captioned placeholders and tell them in one plain line that you can't make more pictures this month and when they're back.";

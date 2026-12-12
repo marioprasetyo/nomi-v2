@@ -678,6 +678,18 @@ async fn no_image_is_made_without_a_key_or_once_the_allowance_is_used_up(pool: P
     assert!(server.received_requests().await.unwrap().is_empty(), "nothing was sent to Google");
 }
 
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_no_login_demo_makes_no_pictures(pool: PgPool) {
+    let server = gemini().await;
+    let (session_id, user_id) = chat(&pool).await;
+    sqlx::query("UPDATE users SET is_playground = true WHERE id = $1").bind(user_id).execute(&pool).await.unwrap();
+    let mut conn = pool.acquire().await.unwrap();
+    let sora = DesignAgent::new().with_images(nomi_agent_design::tools::ImagesConfig { base_url: server.uri(), key: Some("test-key".into()) });
+    let refused = sora.execute_tool(&mut conn, session_id, Uuid::new_v4(), user_id, "generate_image", json!({"prompt": "kopi"})).await.unwrap_err();
+    assert!(refused.contains("demo"), "{refused}");
+    assert!(server.received_requests().await.unwrap().is_empty(), "nothing was sent to Google");
+}
+
 fn deck(title: &str) -> serde_json::Value {
     let html = "<html><head><meta name=\"viewport\" content=\"width=device-width\"><title>Deck</title></head><body><div class=\"deck\"><section class=\"slide\" data-design-id=\"cover\"><h1>Warung Bu Sri</h1></section></div></body></html>";
     json!({"kind": "deck", "direction_id": "editorial", "title": title, "files": [{"path": "index.html", "content": html}]})

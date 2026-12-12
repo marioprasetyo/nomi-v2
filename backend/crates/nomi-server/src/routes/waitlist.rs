@@ -21,7 +21,7 @@ fn failed(e: sqlx::Error) -> ApiError {
     error(StatusCode::INTERNAL_SERVER_ERROR, "failed")
 }
 
-fn client_address(headers: &HeaderMap) -> Option<String> {
+pub(crate) fn client_address(headers: &HeaderMap) -> Option<String> {
     ["x-forwarded-for", "x-real-ip"]
         .iter()
         .find_map(|name| headers.get(*name).and_then(|value| value.to_str().ok()))
@@ -81,6 +81,7 @@ pub async fn event(State(state): State<AppState>, Json(event): Json<waitlist::Ev
 pub struct Access {
     pub beta: String,
     pub blocked: bool,
+    pub playground: bool,
     pub launch_date: NaiveDate,
     pub story: Option<waitlist::BetaStory>,
 }
@@ -88,10 +89,11 @@ pub struct Access {
 pub async fn access(State(state): State<AppState>, AuthClaims(claims): AuthClaims) -> Result<Json<Access>, ApiError> {
     let beta = waitlist::beta_state(&state.pool).await.map_err(failed)?;
     let blocked = nomi_usage::beta_blocks(&state.pool, claims.sub).await.map_err(failed)?;
+    let playground = nomi_usage::playground::is_visitor(&state.pool, claims.sub).await.map_err(failed)?;
     let launch_date = waitlist::settings(&state.pool).await.map_err(failed)?.launch_date;
     let story = match blocked {
         true => Some(waitlist::beta_story(&state.pool).await.map_err(failed)?),
         false => None,
     };
-    Ok(Json(Access { beta: beta.beta, blocked, launch_date, story }))
+    Ok(Json(Access { beta: beta.beta, blocked, playground, launch_date, story }))
 }
