@@ -533,6 +533,10 @@ async fn execute_ask(
                 .await
                 .map(|s| s.content)
         }
+    } else if key.org_id.is_none() {
+        nomi_agent_core::gen_ui_sources::load_selected(&state.pool, key.created_by)
+            .await
+            .map(|s| s.content)
     } else {
         None
     };
