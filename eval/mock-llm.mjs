@@ -16,10 +16,16 @@ const PORT = Number(process.env.MOCK_LLM_PORT || 4010);
 
 const TOOL_SCRIPTS = [
 	{
-		match: /expense|pengeluaran|kopi|rp\s*35\.?000|catat/i,
+		match: /expense|pengeluaran|rp\s*35\.?000|catat pengeluaran/i,
 		toolNames: ['record_expense', 'add_expense', 'log_expense', 'record_transaction'],
 		args: () => ({ amount: 35000, currency: 'IDR', category: 'food', description: 'Kopi susu di Kopi Teduh' }),
 		reply: 'Tercatat: pengeluaran Rp 35.000 untuk Kopi susu di Kopi Teduh.',
+	},
+	{
+		match: /review kode|typescript|unit test|aplikasi web|struktur awal proyek|scaffold|coding|koda/i,
+		toolNames: ['create_project', 'scaffold_project'],
+		args: () => ({ name: 'Kopi Teduh Menu', stack: 'static' }),
+		reply: 'Struktur fungsi TypeScript untuk menghitung total pesanan Kopi Teduh siap direview lengkap dengan unit test.',
 	},
 	{
 		match: /remind|ingatkan|pengingat/i,
@@ -104,8 +110,45 @@ function pickToolCall(messages, tools) {
 	return null;
 }
 
-function buildFinalReply(messages) {
+const INTENT_ROUTES = [
+	{ label: 'design', match: /desainin|desain|design|hero section|poster|deck|video|sora/i },
+	{ label: 'coding', match: /review kode|typescript|unit test|aplikasi web|struktur awal proyek|coding|koda/i },
+	{ label: 'planning', match: /rencana|plan|roadmap/i },
+	{ label: 'money', match: /pengeluaran|expense|catat pengeluaran/i },
+	{ label: 'reminders', match: /ingatkan|pengingat|remind/i },
+	{ label: 'health', match: /kesehatan|berat badan|weight|health/i },
+	{ label: 'files', match: /file yang sudah|unggah|attachment/i },
+	{ label: 'workspace', match: /google workspace|integrasi/i },
+	{ label: 'personality', match: /gaya bicara|kepribadian|personality/i },
+	{ label: 'inspector', match: /status sesi|alat yang aktif|inspector/i },
+	{ label: 'supervisor', match: /kenalkan siapa saja kru|crew/i },
+	{ label: 'chitchat', match: /halo|selamat pagi|apa kabar/i },
+];
+
+function extractSystemText(messages = []) {
+	return messages
+		.filter((m) => m?.role === 'system')
+		.map((m) => (typeof m.content === 'string' ? m.content : ''))
+		.join('\n');
+}
+
+function buildFinalReply(messages, payload = {}) {
+	const systemText = extractSystemText(messages);
 	const userText = extractLastUserText(messages);
+
+	// Nomi intent router call (small max_tokens, no tools): return the exact agent label.
+	if ((!payload.tools || payload.tools.length === 0) && Number(payload.max_tokens || 0) > 0 && Number(payload.max_tokens) <= 64) {
+		for (const route of INTENT_ROUTES) {
+			if (route.match.test(userText)) return route.label;
+		}
+		return 'chitchat';
+	}
+
+	// Memory extraction background calls only (distinct from agent turns).
+	if (/memory extractor|nothing worth keeping|reply.*none/i.test(systemText) && (!payload.tools || payload.tools.length === 0)) {
+		return 'NONE';
+	}
+
 	for (const script of TOOL_SCRIPTS) {
 		if (script.match.test(userText)) return script.reply;
 	}
@@ -135,12 +178,13 @@ export function createMockLlmServer() {
 			res.end(JSON.stringify({ ok: true }));
 			return;
 		}
-		if (req.method === 'GET' && req.url === '/v1/models') {
+		const pathname = (req.url || '').split('?')[0];
+		if (req.method === 'GET' && pathname.endsWith('/models')) {
 			res.writeHead(200, { 'content-type': 'application/json' });
 			res.end(JSON.stringify({ object: 'list', data: [{ id: 'nomi-eval-mock', object: 'model' }] }));
 			return;
 		}
-		if (req.method === 'POST' && req.url?.startsWith('/v1/chat/completions')) {
+		if (req.method === 'POST' && pathname.endsWith('/chat/completions')) {
 			let body = '';
 			req.on('data', (chunk) => (body += chunk));
 			req.on('end', () => {
@@ -224,7 +268,7 @@ export function createMockLlmServer() {
 					return;
 				}
 
-				const text = buildFinalReply(messages);
+				const text = buildFinalReply(messages, payload);
 				stats.completionTokens += Math.max(8, Math.ceil(text.length / 4));
 				if (stream) {
 					res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });

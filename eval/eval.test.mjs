@@ -3,15 +3,31 @@ import { after, before, describe, it } from 'node:test';
 import { parseArgs, selectScenarios } from './cli.mjs';
 import { compareToBaseline, formatMarkdownReport, summarizeRun } from './lib/report.mjs';
 import { createMockLlmServer } from './mock-llm.mjs';
-import { ALL_CREW_AGENTS, RELEASE_SMOKE_SCENARIOS } from './suites/release-smoke.mjs';
+import { ALL_CREW_AGENTS, RELEASE_SMOKE_SCENARIOS, evaluateScenarioTurn } from './suites/release-smoke.mjs';
 import { SORA_BENCHMARK_SCENARIOS, validateSoraArtifact } from './suites/sora-benchmark.mjs';
 
-describe('release-smoke suite coverage', () => {
+describe('release-smoke suite coverage & accuracy scoring', () => {
 	it('covers every specialist agent in Nomi crew', () => {
 		const covered = new Set(RELEASE_SMOKE_SCENARIOS.map((s) => s.agent));
 		for (const agent of ALL_CREW_AGENTS) {
 			assert.ok(covered.has(agent), `missing smoke scenario for agent "${agent}"`);
 		}
+	});
+
+	it('computes weighted accuracy (0-100) and failures deterministically', () => {
+		const perfect = evaluateScenarioTurn(
+			{ reply: { content: 'Tercatat Rp 35.000', content_blocks: [] }, durationMs: 1200 },
+			{ maxMs: 60_000, expectPattern: /35\.000/ },
+		);
+		assert.equal(perfect.accuracy, 100);
+		assert.deepEqual(perfect.failures, []);
+
+		const partial = evaluateScenarioTurn(
+			{ reply: { content: 'Halo', content_blocks: [] }, durationMs: 1200 },
+			{ maxMs: 60_000, expectPattern: /35\.000/ },
+		);
+		assert.equal(partial.accuracy, 75);
+		assert.equal(partial.failures.length, 1);
 	});
 });
 
@@ -110,35 +126,42 @@ describe('mock-llm OpenAI-compatible server', () => {
 	});
 });
 
-describe('scorecard aggregation & baseline regression detection', () => {
-	it('computes per-agent medians, latency percentiles, and detects regressions', () => {
+describe('scorecard aggregation & before/after baseline comparison', () => {
+	it('computes per-agent taskSuccess, accuracy, failureRate, tokensUsed, composite score, and regressions', () => {
 		const baseline = summarizeRun({
-			suite: 'sora-fast',
-			mode: 'live',
-			model: 'gpt-5',
+			suite: 'release-smoke',
+			mode: 'mock',
+			model: 'nomi-eval-mock',
 			startedAt: '2026-12-13T00:00:00Z',
 			finishedAt: '2026-12-13T00:01:00Z',
 			results: [
-				{ id: 'APP-01', agent: 'design', passed: true, durationMs: 4000, judgeScore: 22, failures: [] },
-				{ id: 'VID-01', agent: 'design', passed: true, durationMs: 5000, judgeScore: 20, failures: [] },
+				{ id: 'SMOKE-MONEY', agent: 'money', passed: true, accuracy: 100, tokens: { prompt: 100, completion: 40, total: 140 }, durationMs: 400, failures: [] },
+				{ id: 'SMOKE-DESIGN', agent: 'design', passed: true, accuracy: 100, tokens: { prompt: 120, completion: 60, total: 180 }, durationMs: 500, failures: [] },
 			],
 		});
+		assert.equal(baseline.summary.score, 100);
+		assert.equal(baseline.summary.taskSuccess, 1);
+		assert.equal(baseline.summary.failureRate, 0);
+		assert.equal(baseline.summary.tokensUsed.total, 320);
+		assert.equal(baseline.byAgent.money.score, 100);
+
 		const regressed = summarizeRun({
-			suite: 'sora-fast',
-			mode: 'live',
-			model: 'gpt-5',
+			suite: 'release-smoke',
+			mode: 'mock',
+			model: 'nomi-eval-mock',
 			startedAt: '2026-12-13T01:00:00Z',
 			finishedAt: '2026-12-13T01:02:00Z',
 			results: [
-				{ id: 'APP-01', agent: 'design', passed: true, durationMs: 9000, judgeScore: 18, failures: [] },
-				{ id: 'VID-01', agent: 'design', passed: false, durationMs: 10000, judgeScore: 14, failures: ['Zero-Weed Floor'] },
+				{ id: 'SMOKE-MONEY', agent: 'money', passed: true, accuracy: 100, tokens: { prompt: 250, completion: 100, total: 350 }, durationMs: 900, failures: [] },
+				{ id: 'SMOKE-DESIGN', agent: 'design', passed: false, accuracy: 50, tokens: { prompt: 200, completion: 100, total: 300 }, durationMs: 1000, failures: ['empty reply'] },
 			],
 		});
 		const diff = compareToBaseline(regressed, baseline);
-		assert.equal(diff.regressions.length, 3);
+		assert.ok(diff.regressions.length >= 4);
+		assert.equal(diff.byAgent.design.deltaScore, -75);
 		const md = formatMarkdownReport(regressed, diff);
+		assert.match(md, /Per-Agent Scorecard/);
 		assert.match(md, /Regressions Detected/);
-		assert.match(md, /APP-01/);
 	});
 
 	it('parses CLI flags for targeted agent live benchmarks', () => {

@@ -38,7 +38,7 @@ export class NomiEvalClient {
 		let lastErr = '';
 		while (Date.now() < deadline) {
 			try {
-				const res = await fetch(`${this.baseUrl}/health`);
+				const res = await fetch(`${this.baseUrl}/api/maintenance`);
 				if (res.ok) return true;
 				lastErr = `HTTP ${res.status}`;
 			} catch (err) {
@@ -49,6 +49,13 @@ export class NomiEvalClient {
 		throw new Error(`Nomi backend did not become healthy within ${timeoutMs}ms (${lastErr})`);
 	}
 
+	async getUsage() {
+		const { json } = await this.request('/api/usage');
+		const input = Number(json?.input_tokens ?? json?.total_input_tokens ?? 0);
+		const output = Number(json?.output_tokens ?? json?.total_output_tokens ?? 0);
+		return { prompt: input, completion: output, total: input + output };
+	}
+
 	async registerAdmin({ email, password, orgName = 'Nomi Eval Org' }) {
 		const { json } = await this.request('/api/auth/register', {
 			method: 'POST',
@@ -56,18 +63,22 @@ export class NomiEvalClient {
 			body: {
 				email,
 				password,
-				org: { type: 'create', name: orgName },
+				org: { mode: 'create', name: orgName },
 				language: 'id',
 			},
 		});
+		if (!json?.access_token) {
+			throw new Error(`POST /api/auth/register did not return access_token (is AUTH_EMAIL_CODES=off set?): ${JSON.stringify(json)}`);
+		}
 		this.token = json.access_token;
 		return json;
 	}
 
 	async configureDefaultModel({ label, provider, modelId, apiKey, baseUrl }) {
-		const { json: created } = await this.request('/api/admin/settings/llm/models', {
-			method: 'POST',
+		await this.request('/api/llm/selection', {
+			method: 'PUT',
 			body: {
+				kind: 'custom',
 				label,
 				provider,
 				model_id: modelId,
@@ -75,10 +86,7 @@ export class NomiEvalClient {
 				base_url: baseUrl || null,
 			},
 		});
-		const modelUuid = created.id || created.model?.id;
-		if (!modelUuid) throw new Error(`Model creation did not return an id: ${JSON.stringify(created)}`);
-		await this.request(`/api/admin/settings/llm/models/${modelUuid}/default`, { method: 'PUT' });
-		return created;
+		return { label, provider, modelId };
 	}
 
 	async createSession() {
@@ -111,7 +119,7 @@ export class NomiEvalClient {
 
 	async approveMessage(sessionId, messageId, decision = 'approve') {
 		await this.request(`/api/sessions/${sessionId}/messages/${messageId}/approval`, {
-			method: 'POST',
+			method: 'PUT',
 			body: { decision },
 		});
 	}
@@ -154,18 +162,28 @@ export class NomiEvalClient {
 				(m) => !beforeIds.has(m.id) && (m.role === 'assistant' || !m.sender_identity_id),
 			);
 
+			const isPendingApprovalBlock = (b) =>
+				(b?.type === 'approval_request' || b?.type === 'approval' || b?.kind === 'approval_request' || b?.kind === 'approval') &&
+				(!b.status || b.status === 'pending');
+
+			let justApproved = false;
 			if (autoApprove) {
 				for (const msg of newAssistant) {
 					const blocks = Array.isArray(msg.content_blocks) ? msg.content_blocks : [];
-					const pendingApproval = blocks.some(
-						(b) => b?.type === 'approval' && (!b.status || b.status === 'pending'),
-					);
-					if (pendingApproval && !approvedIds.has(msg.id)) {
+					if (blocks.some(isPendingApprovalBlock) && !approvedIds.has(msg.id)) {
 						approvedIds.add(msg.id);
+						justApproved = true;
 						await this.approveMessage(sessionId, msg.id, 'approve').catch(() => {});
 					}
 				}
 			}
+			if (justApproved) continue;
+
+			const hasPendingApproval = newAssistant.some((msg) => {
+				const blocks = Array.isArray(msg.content_blocks) ? msg.content_blocks : [];
+				return blocks.some(isPendingApprovalBlock);
+			});
+			const finalReplies = newAssistant.filter((m) => !approvedIds.has(m.id));
 
 			const active =
 				status?.status === 'running' ||
@@ -173,8 +191,8 @@ export class NomiEvalClient {
 				status?.working === true ||
 				(Array.isArray(status?.agents) && status.agents.some((a) => a.status === 'running'));
 
-			if (!active && newAssistant.length > 0) {
-				const last = newAssistant[newAssistant.length - 1];
+			if (!active && !hasPendingApproval && finalReplies.length > 0) {
+				const last = finalReplies[finalReplies.length - 1];
 				const activity = await this.listAgentActivity(sessionId).catch(() => []);
 				return {
 					durationMs: Date.now() - startedAt,

@@ -3,18 +3,18 @@
  * Nomi Release-Gate & Agent Benchmark CLI.
  *
  * Examples:
- *   # Deterministic zero-cost PR / release smoke gate (all 12 agents)
- *   node eval/cli.mjs --suite release-smoke --mode mock --api-url http://127.0.0.1:18080
+ *   # Deterministic zero-cost run producing scores for all 12 agents
+ *   node eval/cli.mjs --suite release-smoke --mode mock --save-baseline eval/baselines/baseline.json
  *
- *   # Live LLM release gate (all 12 agents)
- *   EVAL_LLM_API_KEY=... node eval/cli.mjs --suite release-smoke --mode live --provider openai --model gpt-5
+ *   # Compare after changes against saved baseline
+ *   node eval/cli.mjs --suite release-smoke --mode mock --baseline eval/baselines/baseline.json --fail-on-regression
  *
- *   # Live Sora tuning benchmark (6-prompt fast subset x 3 replicates + 5-axis rubric judge + baseline diff)
- *   EVAL_LLM_API_KEY=... node eval/cli.mjs --suite sora-fast --mode live --replicates 3 --judge --baseline eval/baselines/sora-fast.json
+ *   # Live LLM run for all 12 agents or targeted Sora tuning benchmark
+ *   EVAL_LLM_API_KEY=... node eval/cli.mjs --suite sora-fast --mode live --provider openai --model gpt-5 --replicates 3 --judge
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { NomiEvalClient } from './lib/client.mjs';
 import { compareToBaseline, formatMarkdownReport, summarizeRun } from './lib/report.mjs';
 import { RELEASE_SMOKE_SCENARIOS } from './suites/release-smoke.mjs';
@@ -31,7 +31,8 @@ export function parseArgs(argv) {
 		model: process.env.EVAL_LLM_MODEL || '',
 		baseUrl: process.env.EVAL_LLM_BASE_URL || '',
 		apiKey: process.env.EVAL_LLM_API_KEY || '',
-		mockLlmUrl: process.env.EVAL_MOCK_LLM_URL || 'http://mock-llm:4010/v1',
+		mockLlmUrl: process.env.EVAL_MOCK_LLM_URL || 'http://mock-llm:4010',
+		mockLlmStatsUrl: process.env.EVAL_MOCK_LLM_STATS_URL || 'http://127.0.0.1:4010/_stats',
 		judge: false,
 		judgeModel: process.env.EVAL_JUDGE_MODEL || 'gpt-4o-mini',
 		judgeApiUrl: process.env.EVAL_JUDGE_API_URL || 'https://api.openai.com/v1',
@@ -62,7 +63,7 @@ export function parseArgs(argv) {
 	}
 
 	if (opts.mode === 'mock') {
-		opts.provider = 'openai_compatible';
+		opts.provider = 'openai';
 		opts.model = opts.model || 'nomi-eval-mock';
 		opts.baseUrl = opts.mockLlmUrl;
 		opts.apiKey = opts.apiKey || 'eval-mock-key';
@@ -85,6 +86,28 @@ export function selectScenarios(suite, agentFilter) {
 	}
 	if (!scenarios.length) throw new Error(`No scenarios matched suite="${suite}" agent="${agentFilter}"`);
 	return scenarios;
+}
+
+async function readTokenSnapshot(opts, client) {
+	if (opts.mode === 'mock') {
+		try {
+			const res = await fetch(opts.mockLlmStatsUrl);
+			if (res.ok) {
+				const s = await res.json();
+				const prompt = Number(s.promptTokens || 0);
+				const completion = Number(s.completionTokens || 0);
+				return { prompt, completion, total: prompt + completion };
+			}
+		} catch {}
+		return { prompt: 0, completion: 0, total: 0 };
+	}
+	return client.getUsage().catch(() => ({ prompt: 0, completion: 0, total: 0 }));
+}
+
+function diffTokens(before, after) {
+	const prompt = Math.max(0, (after?.prompt ?? 0) - (before?.prompt ?? 0));
+	const completion = Math.max(0, (after?.completion ?? 0) - (before?.completion ?? 0));
+	return { prompt, completion, total: prompt + completion };
 }
 
 async function run() {
@@ -119,9 +142,11 @@ async function run() {
 		for (let rep = 1; rep <= opts.replicates; rep++) {
 			const id = opts.replicates > 1 ? `${scenario.id}#${rep}` : scenario.id;
 			const sessionId = await client.createSession();
+			const tokensBefore = await readTokenSnapshot(opts, client);
 			let passed = false;
 			let durationMs = 0;
 			let failures = [];
+			let accuracy = 0;
 			let judgeScore = null;
 			let notes = '';
 
@@ -139,6 +164,7 @@ async function run() {
 					const entryFile = scenario.kind === 'design' || scenario.kind === 'asset' ? 'canvas.pen' : 'index.html';
 					const content = latest?.preview_token ? await client.fetchPreviewFile(latest.preview_token, entryFile) : '';
 					failures = validateSoraArtifact(scenario, { preview: latest, content });
+					accuracy = failures.length === 0 ? 100 : Math.max(0, 100 - failures.length * 35);
 					if (opts.judge && content && opts.judgeApiKey) {
 						const judged = await judgeSoraArtifact({
 							scenario,
@@ -148,19 +174,30 @@ async function run() {
 							model: opts.judgeModel,
 						});
 						judgeScore = judged.total;
+						accuracy = Math.round((judged.total / 25) * 100);
 						notes = judged.notes || '';
 					}
 				} else {
-					failures = scenario.check(turn);
+					const evaluated = scenario.evaluate(turn);
+					failures = evaluated.failures;
+					accuracy = evaluated.accuracy;
 				}
 				passed = failures.length === 0;
 			} catch (err) {
 				failures = [String(err?.message || err)];
+				accuracy = 0;
 				passed = false;
 			}
 
-			console.log(`[${passed ? 'PASS' : 'FAIL'}] ${id} (${scenario.agent}) ${durationMs}ms${judgeScore !== null ? ` score=${judgeScore}/25` : ''}${failures.length ? ` — ${failures.join('; ')}` : ''}`);
-			results.push({ id, scenarioId: scenario.id, replicate: rep, agent: scenario.agent, passed, durationMs, judgeScore, failures, notes });
+			const tokensAfter = await readTokenSnapshot(opts, client);
+			const tokens = diffTokens(tokensBefore, tokensAfter);
+
+			console.log(
+				`[${passed ? 'PASS' : 'FAIL'}] ${id} (${scenario.agent}) acc=${accuracy}/100 tokens=${tokens.total} ${durationMs}ms` +
+					(judgeScore !== null ? ` rubric=${judgeScore}/25` : '') +
+					(failures.length ? ` — ${failures.join('; ')}` : ''),
+			);
+			results.push({ id, scenarioId: scenario.id, replicate: rep, agent: scenario.agent, passed, accuracy, tokens, durationMs, judgeScore, failures, notes });
 		}
 	}
 
@@ -177,13 +214,17 @@ async function run() {
 	writeFileSync(mdPath, markdown);
 
 	if (opts.saveBaseline) {
-		writeFileSync(resolve(opts.saveBaseline), JSON.stringify(report, null, 2));
+		const baseJson = resolve(opts.saveBaseline);
+		mkdirSync(dirname(baseJson), { recursive: true });
+		writeFileSync(baseJson, JSON.stringify(report, null, 2));
+		writeFileSync(baseJson.replace(/\.json$/i, '.md'), markdown);
 	}
 	if (process.env.GITHUB_STEP_SUMMARY) {
 		writeFileSync(process.env.GITHUB_STEP_SUMMARY, markdown, { flag: 'a' });
 	}
 
-	console.log(`\nReport written to:\n  JSON: ${jsonPath}\n  MD:   ${mdPath}`);
+	console.log(`\nOverall Score: ${report.summary.score}/100 | Task Success: ${report.summary.passed}/${report.summary.total} | Tokens: ${report.summary.tokensUsed.total}`);
+	console.log(`Report written to:\n  JSON: ${jsonPath}\n  MD:   ${mdPath}`);
 	if (report.summary.failed > 0) {
 		process.exitCode = 1;
 	}
