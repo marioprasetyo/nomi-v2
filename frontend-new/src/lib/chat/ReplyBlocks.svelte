@@ -16,6 +16,7 @@
 	import Sources from '$lib/ds/chat/Sources.svelte';
 	import LinkPreview from '$lib/ds/chat/LinkPreview.svelte';
 	import CodeBlock from '$lib/ds/chat/CodeBlock.svelte';
+	import { tokenizeCode } from './codeHighlight';
 	import Boundary from '$lib/ds/chat/Boundary.svelte';
 	import QuickReplies from '$lib/ds/chat/QuickReplies.svelte';
 	import Reminder from '$lib/ds/chat/Reminder.svelte';
@@ -348,7 +349,7 @@
 	{:else if block.kind === 'link'}
 		<LinkPreview href={block.href} host={block.host} title={block.title} description={block.description} image={block.image} />
 	{:else if block.kind === 'code'}
-		<CodeBlock code={block.code} language={block.language} file={block.file} />
+		<CodeBlock code={block.code} language={block.language} file={block.file} tokens={tokenizeCode(block.code, block.language)} />
 	{:else if block.kind === 'boundary'}
 		<Boundary
 			title={block.title}

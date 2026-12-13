@@ -95,6 +95,7 @@ Every user-facing flow in Nomi, one story per file in [`flows/`](flows/). Read t
 | [SET-04](flows/SET-04-connections.md) | Connect and disconnect my tools | `/(app)/settings/connections` | `proposed` |
 | [SET-05](flows/SET-05-plan-and-billing.md) | Understand my plan, credits and payments | `/(app)/settings/plan` | `designed` |
 | [SET-06](flows/SET-06-workspace-data-and-account.md) | Manage a workspace, export my data or delete my account | `/(app)/settings/workspaces`, `/(app)/settings/workspaces/[id]`, `/(app)/settings/legal` | `proposed` |
+| [SET-07](flows/SET-07-gen-ui-source.md) | Choose a Generative UI source | `/(app)/settings/gen-ui` | `proposed` |
 
 ## SYS — System states
 

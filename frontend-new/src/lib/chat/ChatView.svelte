@@ -42,6 +42,8 @@
 	import Button from '$lib/ds/actions/Button.svelte';
 	import AgentReply from '$lib/ds/thread/AgentReply.svelte';
 	import Prose from '$lib/ds/thread/Prose.svelte';
+	import HighlightedReply from '$lib/chat/HighlightedReply.svelte';
+	import { hasCodeBlocks, hasGenUiCodeView, hasSupportGenUiMeta, isSupportReply } from '$lib/chat/codeHighlight';
 	import ReplyBar, { type Dislike, type RegenerateStyle } from '$lib/ds/thread/ReplyBar.svelte';
 	import FailedReply from '$lib/ds/thread/FailedReply.svelte';
 	import TurnNote from '$lib/ds/thread/TurnNote.svelte';
@@ -1544,7 +1546,14 @@
 									<FailedReply text={entry.failure.text} title={view.title} actions={view.actions} />
 								{:else}
 									{@const images = imagesOf([...entry.cards, message])}
-									{#if !entry.quiet}<Prose {phone} html={message.content_html} />{/if}
+									{@const supportGenUi = isSupportReply(message, { fromSupport: data.fromSupport }) && (data.genUiEnabled || hasSupportGenUiMeta(message))}
+									{#if !entry.quiet}
+										{#if supportGenUi && (hasCodeBlocks(message.content) || !hasGenUiCodeView(message))}
+											<HighlightedReply text={message.content} {phone} fallbackAsCode={!hasCodeBlocks(message.content)} />
+										{:else}
+											<Prose {phone} html={message.content_html} />
+										{/if}
+									{/if}
 									{#if images.length}
 										<ChatImages images={madeTiles(images)} meta={imagesLine(images)} {phone} making={entry.latest && working ? makingImage(images.length) : undefined} onopen={(index, trigger) => (made = { images, index, trigger, by: nameOf(message) })} />
 									{/if}
@@ -1680,13 +1689,17 @@
 						<LiveStep step={phaseLabel} {elapsed} />
 					{/if}
 					{#if turn.reply.text}
-						<ReplyText
-							text={turn.reply.text}
-							status={turn.end?.status ?? 'streaming'}
-							elapsed={turn.end ? elapsedLabel(turn.end.elapsedMs) : undefined}
-							reason={turn.end?.reason}
-							oncontinue={turn.end ? continueReply : undefined}
-						/>
+						{#if !turn.end && data.genUiEnabled && isSupportReply({ agent_display_name: turn.agent }, { fromSupport: data.fromSupport })}
+							<HighlightedReply text={turn.reply.text} {phone} fallbackAsCode={!hasCodeBlocks(turn.reply.text)} />
+						{:else}
+							<ReplyText
+								text={turn.reply.text}
+								status={turn.end?.status ?? 'streaming'}
+								elapsed={turn.end ? elapsedLabel(turn.end.elapsedMs) : undefined}
+								reason={turn.end?.reason}
+								oncontinue={turn.end ? continueReply : undefined}
+							/>
+						{/if}
 					{/if}
 				</AgentReply>
 			{/if}

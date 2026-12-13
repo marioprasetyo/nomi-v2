@@ -2,7 +2,7 @@
 	import { Copy, KeyRound, MessageSquare, Pencil, Plus, RefreshCw, Sparkles, Trash2, Webhook } from '@lucide/svelte';
 	import { invalidate } from '$app/navigation';
 	import { pageAction } from '$lib/pageAction';
-	import type { CreatedOrgSupportKey, KbSourceType, OrgSupportKey } from '$lib/server/workspaces';
+	import type { CreatedOrgSupportKey, GenUiSourceType, KbSourceType, OrgSupportKey } from '$lib/server/workspaces';
 	import { toasts } from '$lib/ds/overlays/toasts.svelte';
 	import Button from '$lib/ds/actions/Button.svelte';
 	import IconButton from '$lib/ds/actions/IconButton.svelte';
@@ -26,7 +26,14 @@
 		{ value: 'kb_articles', label: 'Platform KB articles' },
 	];
 
+	const GEN_UI_OPTIONS: { value: GenUiSourceType; label: string }[] = [
+		{ value: 'markdown', label: 'Markdown catalog' },
+		{ value: 'llms_txt', label: 'llms.txt URL' },
+		{ value: 'url', label: 'Web page URL' },
+	];
+
 	const kbLabel = (kind: KbSourceType) => KB_OPTIONS.find((o) => o.value === kind)?.label ?? kind;
+	const genUiLabel = (kind: GenUiSourceType) => GEN_UI_OPTIONS.find((o) => o.value === kind)?.label ?? kind;
 
 	// Create / edit dialog state.
 	let editorOpen = $state(false);
@@ -37,7 +44,9 @@
 	let name = $state('');
 	let productName = $state('');
 	let genUiEnabled = $state(false);
+	let genUiSourceType = $state<GenUiSourceType>('markdown');
 	let genUiCatalog = $state('');
+	let genUiUrl = $state('');
 	let kbSourceType = $state<KbSourceType>('markdown');
 	let kbMarkdown = $state('');
 	let kbUrl = $state('');
@@ -57,7 +66,9 @@
 		name = '';
 		productName = '';
 		genUiEnabled = true;
+		genUiSourceType = 'markdown';
 		genUiCatalog = '';
+		genUiUrl = '';
 		kbSourceType = 'markdown';
 		kbMarkdown = '';
 		kbUrl = '';
@@ -72,7 +83,9 @@
 		name = key.name;
 		productName = key.product_name;
 		genUiEnabled = key.gen_ui_enabled;
+		genUiSourceType = key.gen_ui_source_type ?? 'markdown';
 		genUiCatalog = key.gen_ui_catalog;
+		genUiUrl = key.gen_ui_url ?? '';
 		kbSourceType = key.kb_source_type;
 		kbMarkdown = key.kb_markdown;
 		kbUrl = key.kb_url;
@@ -88,7 +101,9 @@
 			name,
 			product_name: productName,
 			gen_ui_enabled: genUiEnabled ? 'true' : 'false',
+			gen_ui_source_type: genUiSourceType,
 			gen_ui_catalog: genUiCatalog,
+			gen_ui_url: genUiUrl,
 			kb_source_type: kbSourceType,
 			kb_markdown: kbMarkdown,
 			kb_url: kbUrl,
@@ -183,7 +198,10 @@
 					</div>
 
 					<div class="flex flex-wrap items-center gap-2">
-						<Tag kind={key.gen_ui_enabled ? 'go' : 'neutral'} label={key.gen_ui_enabled ? 'GenUI enabled' : 'Text only'} />
+						<Tag
+							kind={key.gen_ui_enabled ? 'go' : 'neutral'}
+							label={key.gen_ui_enabled ? `GenUI: ${genUiLabel(key.gen_ui_source_type ?? 'markdown')}` : 'Text only'}
+						/>
 						<Tag kind="neutral" label="KB: {kbLabel(key.kb_source_type)}" />
 						{#if key.webhook_url}
 							<Tag kind="go" label="Webhook async" />
@@ -257,17 +275,35 @@
 			</div>
 
 			{#if genUiEnabled}
-				<div class="flex flex-col gap-1">
-					<label for="gen-ui-catalog" class="text-caption font-medium text-text-2">GenUI component catalog</label>
-					<textarea
-						id="gen-ui-catalog"
-						bind:value={genUiCatalog}
-						rows="5"
-						placeholder={'Example:\n- ProjectCard { title, summary, techStack[], liveUrl }\n- ContactCTA { label, email }\n- TimelineItem { year, role, company }'}
-						class="w-full rounded-xs border border-border-strong bg-bg px-3 py-2 font-mono text-caption text-text outline-offset-1 focus-visible:outline-2 focus-visible:outline-focus"
-					></textarea>
-					<p class="text-label text-text-3">Describe the component types and props your frontend knows how to render.</p>
-				</div>
+				<Select
+					label="GenUI catalog source"
+					options={GEN_UI_OPTIONS}
+					value={genUiSourceType}
+					onchange={(val) => (genUiSourceType = val as GenUiSourceType)}
+				/>
+
+				{#if genUiSourceType === 'markdown'}
+					<div class="flex flex-col gap-1">
+						<label for="gen-ui-catalog" class="text-caption font-medium text-text-2">GenUI component catalog</label>
+						<textarea
+							id="gen-ui-catalog"
+							bind:value={genUiCatalog}
+							rows="5"
+							placeholder={'Example:\n- ProjectCard { title, summary, techStack[], liveUrl }\n- ContactCTA { label, email }\n- TimelineItem { year, role, company }'}
+							class="w-full rounded-xs border border-border-strong bg-bg px-3 py-2 font-mono text-caption text-text outline-offset-1 focus-visible:outline-2 focus-visible:outline-focus"
+						></textarea>
+						<p class="text-label text-text-3">Describe the component types and props your frontend knows how to render.</p>
+					</div>
+				{:else}
+					<TextField
+						label={genUiSourceType === 'llms_txt' ? 'GenUI llms.txt URL' : 'GenUI catalog URL'}
+						type="url"
+						mono
+						placeholder={genUiSourceType === 'llms_txt' ? 'https://yoursite.com/llms.txt' : 'https://yoursite.com/ui-catalog.md'}
+						bind:value={genUiUrl}
+						helper="Fetched and cached on save so support replies follow your UI catalog."
+					/>
+				{/if}
 			{/if}
 		</div>
 

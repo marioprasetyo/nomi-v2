@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import { m } from '$lib/paraglide/messages';
 import type { ApiEvent } from './api';
 import * as chat from './chat';
+import { loadGenUiSources } from './genUiSources';
 
 /**
  * A chat as its page shows it: its newest page of messages (rendered), its name, pin and project
@@ -9,9 +10,9 @@ import * as chat from './chat';
  * model and thinking level. A chat that's gone, or someone else's, is a 404 (the backend answers
  * both alike). Used by a chat's page and by a project's workspace, whose chat it is.
  */
-export async function loadChatPage(event: ApiEvent & { depends: (...deps: `${string}:${string}`[]) => void }, id: string) {
+export async function loadChatPage(event: ApiEvent & { depends: (...deps: `${string}:${string}`[]) => void; url?: URL }, id: string) {
 	event.depends('chat:page');
-	const [page, session, moveTargets, thinking, models, model, activeAgent] = await Promise.all([
+	const [page, session, moveTargets, thinking, models, model, activeAgent, genUi] = await Promise.all([
 		chat.messagePage(event, id),
 		chat.findSession(event, id),
 		chat.moveTargets(event),
@@ -19,6 +20,7 @@ export async function loadChatPage(event: ApiEvent & { depends: (...deps: `${str
 		chat.modelOptions(event),
 		chat.sessionModel(event, id),
 		chat.agentStatus(event, id),
+		loadGenUiSources(event),
 	]);
 	if (!page.messages) {
 		if (page.status === 404 || page.status === 403) error(404, { message: m.chat_missing_title() });
@@ -40,6 +42,12 @@ export async function loadChatPage(event: ApiEvent & { depends: (...deps: `${str
 		models,
 		model,
 		agentStatus,
+		genUiEnabled: Boolean(genUi?.selected_id),
+		fromSupport:
+			session?.channel === 'support' ||
+			session?.chat_type === 'support_sub' ||
+			session?.chat_type === 'support_parent' ||
+			event.url?.searchParams.get('from') === 'support',
 	};
 }
 

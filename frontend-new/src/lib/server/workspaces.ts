@@ -46,6 +46,7 @@ export const setRole = (event: ApiEvent, id: string, userId: string, role: OrgRo
 export const removeMember = (event: ApiEvent, id: string, userId: string) => send<void>(event, `${org(id)}/members/${encodeURIComponent(userId)}`, 'DELETE');
 
 export type KbSourceType = 'markdown' | 'llms_txt' | 'url' | 'kb_articles';
+export type GenUiSourceType = 'markdown' | 'llms_txt' | 'url';
 
 export type OrgSupportKey = {
 	id: string;
@@ -55,7 +56,9 @@ export type OrgSupportKey = {
 	product_name: string;
 	parent_session_id: string | null;
 	gen_ui_enabled: boolean;
+	gen_ui_source_type: GenUiSourceType;
 	gen_ui_catalog: string;
+	gen_ui_url: string;
 	kb_source_type: KbSourceType;
 	kb_markdown: string;
 	kb_url: string;
@@ -77,7 +80,9 @@ export type CreateOrgSupportKeyInput = {
 	name: string;
 	product_name: string;
 	gen_ui_enabled: boolean;
+	gen_ui_source_type: GenUiSourceType;
 	gen_ui_catalog: string;
+	gen_ui_url: string;
 	kb_source_type: KbSourceType;
 	kb_markdown: string;
 	kb_url: string;

@@ -133,6 +133,7 @@ pub struct AskResponse {
     /// Async request identifier echoed in the webhook callback.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub request_id: Option<Uuid>,
+    pub gen_ui_enabled: bool,
 }
 
 /// What the model is asked to reply with.
@@ -373,7 +374,9 @@ pub(crate) struct ResolvedSupportKey {
     pub org_id: Option<Uuid>,
     pub parent_session_id: Option<Uuid>,
     pub gen_ui_enabled: bool,
+    pub gen_ui_source_type: String,
     pub gen_ui_catalog: String,
+    pub gen_ui_url: String,
     pub kb_source_type: String,
     pub kb_markdown: String,
     pub kb_url: String,
@@ -390,8 +393,8 @@ async fn resolve_key_from_headers(pool: &sqlx::PgPool, headers: &HeaderMap) -> R
         .ok_or((StatusCode::UNAUTHORIZED, "missing support key".to_string()))?;
     let row: Option<ResolvedSupportKey> = sqlx::query_as(
         "SELECT id, product_name, created_by, org_id, parent_session_id, \
-                gen_ui_enabled, gen_ui_catalog, kb_source_type, kb_markdown, kb_url, \
-                webhook_url, webhook_secret \
+                gen_ui_enabled, gen_ui_source_type, gen_ui_catalog, gen_ui_url, \
+                kb_source_type, kb_markdown, kb_url, webhook_url, webhook_secret \
          FROM support_keys WHERE key_hash = $1 AND revoked_at IS NULL",
     )
     .bind(hash_key(key))
@@ -497,6 +500,7 @@ struct AskOutcome {
     sources: Vec<Source>,
     question_id: Uuid,
     ui: Option<serde_json::Value>,
+    gen_ui_enabled: bool,
 }
 
 async fn execute_ask(
@@ -519,11 +523,24 @@ async fn execute_ask(
 
     let ui_catalog_str: Option<String> = if let Some(val) = ui_catalog_override {
         serde_json::to_string(val).ok()
-    } else if key.gen_ui_enabled && !key.gen_ui_catalog.trim().is_empty() {
-        Some(key.gen_ui_catalog.clone())
+    } else if key.gen_ui_enabled {
+        if !key.gen_ui_catalog.trim().is_empty() {
+            Some(key.gen_ui_catalog.clone())
+        } else if matches!(key.gen_ui_source_type.as_str(), "llms_txt" | "url") && !key.gen_ui_url.trim().is_empty() {
+            fetch_kb_url(&state.http_client, &key.gen_ui_url).await
+        } else {
+            nomi_agent_core::gen_ui_sources::load_selected(&state.pool, key.created_by)
+                .await
+                .map(|s| s.content)
+        }
+    } else if key.org_id.is_none() {
+        nomi_agent_core::gen_ui_sources::load_selected(&state.pool, key.created_by)
+            .await
+            .map(|s| s.content)
     } else {
         None
     };
+    let gen_ui_enabled = key.gen_ui_enabled || ui_catalog_str.is_some();
 
     let mut messages: Vec<LlmMessage> = if !history.is_empty() {
         let mut msgs: Vec<LlmMessage> = history
@@ -616,16 +633,40 @@ async fn execute_ask(
             .bind(question)
             .execute(&state.pool)
             .await;
-        let _ = sqlx::query("INSERT INTO messages (session_id, sender_channel_identity_id, content, agent_display_name) VALUES ($1, NULL, $2, 'Nomi Support')")
+        let content_blocks: Option<serde_json::Value> = if gen_ui_enabled {
+            let mut blocks = vec![serde_json::json!({
+                "kind": "support_meta",
+                "source": "support",
+                "gen_ui_enabled": true
+            })];
+            if let Some(ui_val) = &ui {
+                if let Ok(pretty) = serde_json::to_string_pretty(ui_val) {
+                    blocks.push(serde_json::json!({
+                        "kind": "view",
+                        "view": "code",
+                        "language": "json",
+                        "file": "genui.json",
+                        "code": pretty,
+                        "source": "support",
+                        "gen_ui": true
+                    }));
+                }
+            }
+            Some(serde_json::Value::Array(blocks))
+        } else {
+            None
+        };
+        let _ = sqlx::query("INSERT INTO messages (session_id, sender_channel_identity_id, content, content_blocks, agent_display_name) VALUES ($1, NULL, $2, $3, 'Nomi Support')")
             .bind(sub_id)
             .bind(&answer)
+            .bind(&content_blocks)
             .execute(&state.pool)
             .await;
     }
 
     let question_id: Uuid = sqlx::query_scalar(
-        "INSERT INTO support_questions (key_id, question, answer, answered, article_ids, customer, session_id, external_session_id, ui_payload) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
+        "INSERT INTO support_questions (key_id, question, answer, answered, article_ids, customer, session_id, external_session_id, ui_payload, gen_ui_enabled) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
     )
     .bind(key.id)
     .bind(question)
@@ -636,6 +677,7 @@ async fn execute_ask(
     .bind(sub_session_id)
     .bind(ext_session_id.map(|s| clip(s, 200)))
     .bind(&ui)
+    .bind(gen_ui_enabled)
     .fetch_one(&state.pool)
     .await
     .map_err(internal("failed to record the question"))?;
@@ -646,7 +688,7 @@ async fn execute_ask(
             .map_err(internal("failed to draft the knowledge base issue"))?;
     }
 
-    Ok(AskOutcome { answer, answered, sources, question_id, ui })
+    Ok(AskOutcome { answer, answered, sources, question_id, ui, gen_ui_enabled })
 }
 
 /// `POST /api/support/v1/ask` (support key in `Authorization: Bearer nsk_...`).
@@ -759,6 +801,7 @@ pub async fn ask(
                 sub_session_id,
                 status: Some("pending"),
                 request_id: Some(request_id),
+                gen_ui_enabled: key.gen_ui_enabled || req.ui_catalog.is_some(),
             }),
         ));
     }
@@ -788,6 +831,7 @@ pub async fn ask(
             sub_session_id,
             status: Some("completed"),
             request_id: None,
+            gen_ui_enabled: outcome.gen_ui_enabled,
         }),
     ))
 }
@@ -1074,6 +1118,7 @@ pub struct AskedQuestion {
     pub answered: bool,
     pub customer: Option<String>,
     pub key_name: Option<String>,
+    pub gen_ui_enabled: bool,
     pub created_at: DateTime<Utc>,
 }
 
@@ -1081,7 +1126,7 @@ pub struct AskedQuestion {
 pub async fn list_questions(State(state): State<AppState>, AuthClaims(claims): AuthClaims) -> Result<Json<Vec<AskedQuestion>>, ApiError> {
     admin(&claims, "view")?;
     let questions = sqlx::query_as(
-        "SELECT q.id, q.question, q.answer, q.answered, q.customer, k.name AS key_name, q.created_at \
+        "SELECT q.id, q.question, q.answer, q.answered, q.customer, k.name AS key_name, q.gen_ui_enabled, q.created_at \
          FROM support_questions q LEFT JOIN support_keys k ON k.id = q.key_id ORDER BY q.created_at DESC LIMIT 200",
     )
     .fetch_all(&state.pool)
@@ -1101,7 +1146,9 @@ pub struct OrgSupportKey {
     pub product_name: String,
     pub parent_session_id: Option<Uuid>,
     pub gen_ui_enabled: bool,
+    pub gen_ui_source_type: String,
     pub gen_ui_catalog: String,
+    pub gen_ui_url: String,
     pub kb_source_type: String,
     pub kb_markdown: String,
     pub kb_url: String,
@@ -1127,8 +1174,12 @@ pub struct CreateOrgKeyInput {
     pub product_name: String,
     #[serde(default)]
     pub gen_ui_enabled: bool,
+    #[serde(default = "default_gen_ui_source_type")]
+    pub gen_ui_source_type: String,
     #[serde(default)]
     pub gen_ui_catalog: String,
+    #[serde(default)]
+    pub gen_ui_url: String,
     #[serde(default = "default_kb_source_type")]
     pub kb_source_type: String,
     #[serde(default)]
@@ -1137,6 +1188,10 @@ pub struct CreateOrgKeyInput {
     pub kb_url: String,
     #[serde(default)]
     pub webhook_url: String,
+}
+
+fn default_gen_ui_source_type() -> String {
+    "markdown".to_string()
 }
 
 fn default_kb_source_type() -> String {
@@ -1156,7 +1211,9 @@ pub struct UpdateOrgKeyInput {
     pub name: Option<String>,
     pub product_name: Option<String>,
     pub gen_ui_enabled: Option<bool>,
+    pub gen_ui_source_type: Option<String>,
     pub gen_ui_catalog: Option<String>,
+    pub gen_ui_url: Option<String>,
     pub kb_source_type: Option<String>,
     pub kb_markdown: Option<String>,
     pub kb_url: Option<String>,
@@ -1166,7 +1223,8 @@ pub struct UpdateOrgKeyInput {
 }
 
 const VALID_KB_SOURCES: &[&str] = &["kb_articles", "markdown", "llms_txt", "url"];
-const MAX_CATALOG_CHARS: usize = 20_000;
+const VALID_GEN_UI_SOURCES: &[&str] = &["markdown", "llms_txt", "url"];
+const MAX_CATALOG_CHARS: usize = 64_000;
 const MAX_KB_MARKDOWN_CHARS: usize = 60_000;
 
 async fn org_member_role(pool: &sqlx::PgPool, org_id: Uuid, user_id: Uuid) -> Result<String, ApiError> {
@@ -1188,11 +1246,16 @@ fn validate_kb_and_webhook(
     kb_markdown: &str,
     kb_url: &str,
     gen_ui_enabled: bool,
+    gen_ui_source_type: &str,
     gen_ui_catalog: &str,
+    gen_ui_url: &str,
     webhook_url: &str,
 ) -> Result<(), ApiError> {
     if !VALID_KB_SOURCES.contains(&kb_source_type) {
         return Err((StatusCode::BAD_REQUEST, "kb_source_type must be markdown, llms_txt, url, or kb_articles".to_string()));
+    }
+    if !VALID_GEN_UI_SOURCES.contains(&gen_ui_source_type) {
+        return Err((StatusCode::BAD_REQUEST, "gen_ui_source_type must be markdown, llms_txt, or url".to_string()));
     }
     if kb_markdown.chars().count() > MAX_KB_MARKDOWN_CHARS {
         return Err((StatusCode::BAD_REQUEST, format!("kb_markdown is at most {MAX_KB_MARKDOWN_CHARS} characters")));
@@ -1200,8 +1263,18 @@ fn validate_kb_and_webhook(
     if gen_ui_catalog.chars().count() > MAX_CATALOG_CHARS {
         return Err((StatusCode::BAD_REQUEST, format!("gen_ui_catalog is at most {MAX_CATALOG_CHARS} characters")));
     }
-    if gen_ui_enabled && gen_ui_catalog.trim().is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "gen_ui_catalog is required when GenUI is enabled".to_string()));
+    if gen_ui_enabled {
+        if gen_ui_source_type == "markdown" {
+            if gen_ui_catalog.trim().is_empty() {
+                return Err((StatusCode::BAD_REQUEST, "gen_ui_catalog is required when GenUI markdown source is enabled".to_string()));
+            }
+        } else {
+            let u = gen_ui_url.trim();
+            if u.is_empty() {
+                return Err((StatusCode::BAD_REQUEST, "gen_ui_url is required for llms_txt or url GenUI sources".to_string()));
+            }
+            validate_external_url(u).map_err(|e| (StatusCode::BAD_REQUEST, format!("invalid gen_ui_url: {e}")))?;
+        }
     }
     if matches!(kb_source_type, "llms_txt" | "url") {
         let u = kb_url.trim();
@@ -1215,6 +1288,39 @@ fn validate_kb_and_webhook(
         validate_external_url(wh).map_err(|e| (StatusCode::BAD_REQUEST, format!("invalid webhook_url: {e}")))?;
     }
     Ok(())
+}
+
+async fn resolve_gen_ui_catalog_on_save(
+    gen_ui_enabled: bool,
+    gen_ui_source_type: &str,
+    raw_catalog: &str,
+    raw_url: &str,
+    should_fetch: bool,
+) -> Result<(String, String), ApiError> {
+    if !gen_ui_enabled || gen_ui_source_type == "markdown" {
+        return Ok((raw_catalog.trim().to_string(), raw_url.trim().to_string()));
+    }
+    let kind = if gen_ui_source_type == "llms_txt" {
+        nomi_agent_core::gen_ui_sources::GenUiSourceKind::LlmsTxt
+    } else {
+        nomi_agent_core::gen_ui_sources::GenUiSourceKind::Url
+    };
+    let normalized = nomi_agent_core::gen_ui_sources::normalize_source_url(kind, raw_url)
+        .map_err(|e| (StatusCode::BAD_REQUEST, format!("invalid gen_ui_url: {e}")))?
+        .to_string();
+    if !should_fetch && !raw_catalog.trim().is_empty() {
+        return Ok((raw_catalog.trim().to_string(), normalized));
+    }
+    match nomi_agent_core::gen_ui_sources::fetch_source_url(kind, &normalized).await {
+        Ok((resolved, cached)) => Ok((cached, resolved)),
+        Err(nomi_agent_core::gen_ui_sources::FetchError::PrivateAddress) => {
+            Err((StatusCode::BAD_REQUEST, "gen_ui_url cannot target private or local addresses".to_string()))
+        }
+        Err(err) => {
+            tracing::warn!(url = %normalized, error = %err, "could not pre-fetch support key gen_ui_url on save");
+            Ok((raw_catalog.trim().to_string(), normalized))
+        }
+    }
 }
 
 fn generate_webhook_secret() -> String {
@@ -1237,7 +1343,8 @@ pub async fn list_org_keys(
     }
     let keys: Vec<OrgSupportKey> = sqlx::query_as(
         "SELECT id, org_id, name, prefix, product_name, parent_session_id, \
-                gen_ui_enabled, gen_ui_catalog, kb_source_type, kb_markdown, kb_url, \
+                gen_ui_enabled, gen_ui_source_type, gen_ui_catalog, gen_ui_url, \
+                kb_source_type, kb_markdown, kb_url, \
                 webhook_url, webhook_secret, created_by, created_at, last_used_at, revoked_at \
          FROM support_keys \
          WHERE org_id = $1 \
@@ -1271,14 +1378,26 @@ pub async fn create_org_key(
         return Err((StatusCode::BAD_REQUEST, "names are 1–80 characters".to_string()));
     }
     let kb_source_type = input.kb_source_type.trim();
+    let gen_ui_source_type = input.gen_ui_source_type.trim();
     validate_kb_and_webhook(
         kb_source_type,
         &input.kb_markdown,
         &input.kb_url,
         input.gen_ui_enabled,
+        gen_ui_source_type,
         &input.gen_ui_catalog,
+        &input.gen_ui_url,
         &input.webhook_url,
     )?;
+
+    let (gen_ui_catalog, gen_ui_url) = resolve_gen_ui_catalog_on_save(
+        input.gen_ui_enabled,
+        gen_ui_source_type,
+        &input.gen_ui_catalog,
+        &input.gen_ui_url,
+        true,
+    )
+    .await?;
 
     let mut bytes = [0u8; 24];
     rand::thread_rng().fill_bytes(&mut bytes);
@@ -1307,10 +1426,12 @@ pub async fn create_org_key(
     let key: OrgSupportKey = sqlx::query_as(
         "INSERT INTO support_keys \
          (id, org_id, name, key_hash, prefix, product_name, created_by, parent_session_id, \
-          gen_ui_enabled, gen_ui_catalog, kb_source_type, kb_markdown, kb_url, webhook_url, webhook_secret) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) \
+          gen_ui_enabled, gen_ui_source_type, gen_ui_catalog, gen_ui_url, \
+          kb_source_type, kb_markdown, kb_url, webhook_url, webhook_secret) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) \
          RETURNING id, org_id, name, prefix, product_name, parent_session_id, \
-                   gen_ui_enabled, gen_ui_catalog, kb_source_type, kb_markdown, kb_url, \
+                   gen_ui_enabled, gen_ui_source_type, gen_ui_catalog, gen_ui_url, \
+                   kb_source_type, kb_markdown, kb_url, \
                    webhook_url, webhook_secret, created_by, created_at, last_used_at, revoked_at",
     )
     .bind(key_id)
@@ -1322,7 +1443,9 @@ pub async fn create_org_key(
     .bind(claims.sub)
     .bind(parent_session_id)
     .bind(input.gen_ui_enabled)
-    .bind(input.gen_ui_catalog.trim())
+    .bind(gen_ui_source_type)
+    .bind(&gen_ui_catalog)
+    .bind(&gen_ui_url)
     .bind(kb_source_type)
     .bind(&input.kb_markdown)
     .bind(input.kb_url.trim())
@@ -1353,7 +1476,8 @@ pub async fn update_org_key(
 
     let existing: OrgSupportKey = sqlx::query_as(
         "SELECT id, org_id, name, prefix, product_name, parent_session_id, \
-                gen_ui_enabled, gen_ui_catalog, kb_source_type, kb_markdown, kb_url, \
+                gen_ui_enabled, gen_ui_source_type, gen_ui_catalog, gen_ui_url, \
+                kb_source_type, kb_markdown, kb_url, \
                 webhook_url, webhook_secret, created_by, created_at, last_used_at, revoked_at \
          FROM support_keys WHERE id = $1 AND org_id = $2",
     )
@@ -1374,13 +1498,34 @@ pub async fn update_org_key(
     }
     let product_name = input.product_name.as_deref().map(str::trim).unwrap_or(&existing.product_name);
     let gen_ui_enabled = input.gen_ui_enabled.unwrap_or(existing.gen_ui_enabled);
-    let gen_ui_catalog = input.gen_ui_catalog.as_deref().map(str::trim).unwrap_or(&existing.gen_ui_catalog);
+    let gen_ui_source_type = input.gen_ui_source_type.as_deref().map(str::trim).unwrap_or(&existing.gen_ui_source_type);
+    let raw_gen_ui_catalog = input.gen_ui_catalog.as_deref().map(str::trim).unwrap_or(&existing.gen_ui_catalog);
+    let raw_gen_ui_url = input.gen_ui_url.as_deref().map(str::trim).unwrap_or(&existing.gen_ui_url);
     let kb_source_type = input.kb_source_type.as_deref().map(str::trim).unwrap_or(&existing.kb_source_type);
     let kb_markdown = input.kb_markdown.as_deref().unwrap_or(&existing.kb_markdown);
     let kb_url = input.kb_url.as_deref().map(str::trim).unwrap_or(&existing.kb_url);
     let webhook_url = input.webhook_url.as_deref().map(str::trim).unwrap_or(&existing.webhook_url);
 
-    validate_kb_and_webhook(kb_source_type, kb_markdown, kb_url, gen_ui_enabled, gen_ui_catalog, webhook_url)?;
+    validate_kb_and_webhook(
+        kb_source_type,
+        kb_markdown,
+        kb_url,
+        gen_ui_enabled,
+        gen_ui_source_type,
+        raw_gen_ui_catalog,
+        raw_gen_ui_url,
+        webhook_url,
+    )?;
+
+    let url_changed = raw_gen_ui_url != existing.gen_ui_url || gen_ui_source_type != existing.gen_ui_source_type;
+    let (gen_ui_catalog, gen_ui_url) = resolve_gen_ui_catalog_on_save(
+        gen_ui_enabled,
+        gen_ui_source_type,
+        raw_gen_ui_catalog,
+        raw_gen_ui_url,
+        url_changed,
+    )
+    .await?;
 
     let webhook_secret = if input.rotate_webhook_secret {
         generate_webhook_secret()
@@ -1390,11 +1535,13 @@ pub async fn update_org_key(
 
     let updated: OrgSupportKey = sqlx::query_as(
         "UPDATE support_keys \
-         SET name = $3, product_name = $4, gen_ui_enabled = $5, gen_ui_catalog = $6, \
-             kb_source_type = $7, kb_markdown = $8, kb_url = $9, webhook_url = $10, webhook_secret = $11 \
+         SET name = $3, product_name = $4, gen_ui_enabled = $5, gen_ui_source_type = $6, \
+             gen_ui_catalog = $7, gen_ui_url = $8, kb_source_type = $9, kb_markdown = $10, \
+             kb_url = $11, webhook_url = $12, webhook_secret = $13 \
          WHERE id = $1 AND org_id = $2 \
          RETURNING id, org_id, name, prefix, product_name, parent_session_id, \
-                   gen_ui_enabled, gen_ui_catalog, kb_source_type, kb_markdown, kb_url, \
+                   gen_ui_enabled, gen_ui_source_type, gen_ui_catalog, gen_ui_url, \
+                   kb_source_type, kb_markdown, kb_url, \
                    webhook_url, webhook_secret, created_by, created_at, last_used_at, revoked_at",
     )
     .bind(key_id)
@@ -1402,7 +1549,9 @@ pub async fn update_org_key(
     .bind(name)
     .bind(product_name)
     .bind(gen_ui_enabled)
-    .bind(gen_ui_catalog)
+    .bind(gen_ui_source_type)
+    .bind(&gen_ui_catalog)
+    .bind(&gen_ui_url)
     .bind(kb_source_type)
     .bind(kb_markdown)
     .bind(kb_url)

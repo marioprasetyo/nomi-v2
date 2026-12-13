@@ -22,10 +22,15 @@ const field = (form: FormData, name: string) => String(form.get(name) ?? '').tri
 const rawField = (form: FormData, name: string) => String(form.get(name) ?? '');
 const ROLES: OrgRole[] = ['owner', 'admin', 'member'];
 const KB_SOURCES: workspaces.KbSourceType[] = ['markdown', 'llms_txt', 'url', 'kb_articles'];
+const GEN_UI_SOURCES: workspaces.GenUiSourceType[] = ['markdown', 'llms_txt', 'url'];
 const refused = (sent: { status: number; message: string }) => fail(sent.status, { message: sent.message || m.action_failed() });
 
 function parseKbSource(raw: string): workspaces.KbSourceType {
 	return KB_SOURCES.includes(raw as workspaces.KbSourceType) ? (raw as workspaces.KbSourceType) : 'markdown';
+}
+
+function parseGenUiSource(raw: string): workspaces.GenUiSourceType {
+	return GEN_UI_SOURCES.includes(raw as workspaces.GenUiSourceType) ? (raw as workspaces.GenUiSourceType) : 'markdown';
 }
 
 export const actions: Actions = {
@@ -85,7 +90,9 @@ export const actions: Actions = {
 			name,
 			product_name: field(form, 'product_name'),
 			gen_ui_enabled: field(form, 'gen_ui_enabled') === 'true',
+			gen_ui_source_type: parseGenUiSource(field(form, 'gen_ui_source_type')),
 			gen_ui_catalog: rawField(form, 'gen_ui_catalog').trim(),
+			gen_ui_url: field(form, 'gen_ui_url'),
 			kb_source_type: parseKbSource(field(form, 'kb_source_type')),
 			kb_markdown: rawField(form, 'kb_markdown'),
 			kb_url: field(form, 'kb_url'),
@@ -101,7 +108,9 @@ export const actions: Actions = {
 			name: field(form, 'name') || undefined,
 			product_name: field(form, 'product_name'),
 			gen_ui_enabled: field(form, 'gen_ui_enabled') === 'true',
+			gen_ui_source_type: parseGenUiSource(field(form, 'gen_ui_source_type')),
 			gen_ui_catalog: rawField(form, 'gen_ui_catalog').trim(),
+			gen_ui_url: field(form, 'gen_ui_url'),
 			kb_source_type: parseKbSource(field(form, 'kb_source_type')),
 			kb_markdown: rawField(form, 'kb_markdown'),
 			kb_url: field(form, 'kb_url'),
