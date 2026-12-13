@@ -6,8 +6,8 @@ const { load } = await import('./+page.server');
 const validToken = 'a'.repeat(64);
 
 const runLoad = (token: string, verifyAnswer: Response | 'unreachable') => {
-	const backend = fakeBackend((url) => {
-		if (url.endsWith('/api/waitlist/status')) {
+	const backend = fakeBackend((call) => {
+		if (call.url.endsWith('/api/waitlist/status')) {
 			return json({ open: true, closed_message: '', launch_date: '2027-02-07', beta: 'closed' });
 		}
 		return verifyAnswer;

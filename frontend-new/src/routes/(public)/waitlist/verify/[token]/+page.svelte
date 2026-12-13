@@ -33,7 +33,7 @@
 <section class="vf-hero" aria-labelledby="vf-title">
 	<div class="vf-col">
 		<div class="vf-mark">
-			<Mascot agent="nomi" size={84} mood={data.outcome === 'verified' ? 'happy' : 'idle'} />
+			<Mascot agent="nomi" size={96} mood={data.outcome === 'verified' ? 'happy' : 'idle'} />
 		</div>
 		{#if data.outcome === 'verified' && data.email}
 			<p class="vf-email">{data.email}</p>
@@ -47,7 +47,7 @@
 			{:else if data.outcome === 'invalid'}
 				<a class="vf-action" data-primary href={`${data.waitlistHome}#join`}>{m.waitlist_verify_rejoin()}</a>
 			{:else}
-				<a class="vf-action" data-primary href="">{m.waitlist_verify_retry()}</a>
+				<button type="button" class="vf-action" data-primary onclick={() => location.reload()}>{m.waitlist_verify_retry()}</button>
 			{/if}
 		</div>
 	</div>
@@ -119,9 +119,11 @@
 		border-radius: var(--nv-r-md);
 		background: var(--nv-surface);
 		color: var(--nv-text);
+		font: inherit;
 		font-size: 14px;
 		font-weight: 600;
 		text-decoration: none;
+		cursor: pointer;
 		transition: background-color var(--nv-dur-fast) ease;
 	}
 
