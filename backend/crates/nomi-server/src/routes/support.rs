@@ -440,11 +440,6 @@ async fn ensure_sub_session(
     .bind(&ext)
     .fetch_one(pool)
     .await?;
-    let _ = sqlx::query("INSERT INTO session_participants (session_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING")
-        .bind(sub_id)
-        .bind(key.created_by)
-        .execute(pool)
-        .await;
     Ok(sub_id)
 }
 
@@ -1308,13 +1303,6 @@ pub async fn create_org_key(
     .fetch_one(&mut *tx)
     .await
     .map_err(internal("failed to create parent support session"))?;
-
-    sqlx::query("INSERT INTO session_participants (session_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING")
-        .bind(parent_session_id)
-        .bind(claims.sub)
-        .execute(&mut *tx)
-        .await
-        .map_err(internal("failed to attach creator to parent support session"))?;
 
     let key: OrgSupportKey = sqlx::query_as(
         "INSERT INTO support_keys \
