@@ -53,7 +53,7 @@
 
 <style>
 	.pl-root {
-		min-height: 100dvh;
+		min-height: 100svh;
 		font-family: var(--nm-sans);
 		-webkit-font-smoothing: antialiased;
 	}

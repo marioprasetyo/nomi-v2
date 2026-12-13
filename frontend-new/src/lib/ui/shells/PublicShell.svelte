@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import Mascot from '$lib/ds/agents/Mascot.svelte';
 
 	export type PublicNavItem = {
@@ -20,14 +20,22 @@
 
 	let { homeHref, homeLabel, navLabel, nav, trailing, footer, children }: Props = $props();
 
-	let scrollY = $state(0);
-</script>
+	let scrolled = $state(false);
 
-<svelte:window bind:scrollY />
+	onMount(() => {
+		const update = () => {
+			const next = window.scrollY > 8;
+			if (next !== scrolled) scrolled = next;
+		};
+		update();
+		window.addEventListener('scroll', update, { passive: true });
+		return () => window.removeEventListener('scroll', update);
+	});
+</script>
 
 <div class="ps-root">
 	<div class="ps-aura" data-nv-aura-backdrop aria-hidden="true"></div>
-	<header class="ps-bar" data-scrolled={scrollY > 8 ? '' : undefined}>
+	<header class="ps-bar" data-scrolled={scrolled ? '' : undefined}>
 		<div class="ps-bar-inner">
 			<a class="ps-home" href={homeHref} aria-label={homeLabel}>
 				<Mascot agent="nomi" size={20} live={false} />
@@ -67,7 +75,7 @@
 		--ps-column: min(680px, 100% - 2 * var(--ps-gutter));
 		position: relative;
 		display: flex;
-		min-height: 100dvh;
+		min-height: 100svh;
 		flex-direction: column;
 		isolation: isolate;
 		overflow-x: clip;
@@ -89,29 +97,20 @@
 		position: sticky;
 		top: 0;
 		z-index: 40;
-		isolation: isolate;
+		background-color: transparent;
+		border-bottom: 1px solid transparent;
+		transition:
+			background-color var(--nv-dur-fast) ease,
+			border-bottom-color var(--nv-dur-fast) ease;
 	}
 
-	.ps-bar::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		z-index: -1;
-		background: color-mix(in oklab, var(--nv-bg) 86%, transparent);
-		box-shadow: 0 1px 0 var(--nv-border);
-		-webkit-backdrop-filter: blur(16px) saturate(1.3);
-		backdrop-filter: blur(16px) saturate(1.3);
-		opacity: 0;
-		pointer-events: none;
-		transition: opacity var(--nv-dur-base) ease;
-	}
-
-	.ps-bar[data-scrolled]::before {
-		opacity: 1;
+	.ps-bar[data-scrolled] {
+		background-color: var(--nv-bg);
+		border-bottom-color: var(--nv-border);
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.ps-bar::before {
+		.ps-bar {
 			transition: none;
 		}
 	}
