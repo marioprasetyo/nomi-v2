@@ -88,16 +88,32 @@
 	.ps-bar {
 		position: sticky;
 		top: 0;
-		z-index: 10;
-		transition:
-			background-color var(--nv-dur-base) ease,
-			box-shadow var(--nv-dur-base) ease;
+		z-index: 40;
+		isolation: isolate;
 	}
 
-	.ps-bar[data-scrolled] {
-		background: color-mix(in oklab, var(--nv-bg) 84%, transparent);
+	.ps-bar::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: color-mix(in oklab, var(--nv-bg) 86%, transparent);
 		box-shadow: 0 1px 0 var(--nv-border);
+		-webkit-backdrop-filter: blur(16px) saturate(1.3);
 		backdrop-filter: blur(16px) saturate(1.3);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity var(--nv-dur-base) ease;
+	}
+
+	.ps-bar[data-scrolled]::before {
+		opacity: 1;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.ps-bar::before {
+			transition: none;
+		}
 	}
 
 	.ps-bar-inner {
