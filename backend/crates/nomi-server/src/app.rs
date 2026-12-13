@@ -100,6 +100,14 @@ pub fn build_router(state: AppState) -> Router {
             "/api/orgs/:org_id/members/:user_id",
             delete(crate::routes::orgs::remove_member).patch(crate::routes::orgs::set_member_role),
         )
+        .route(
+            "/api/orgs/:org_id/support/keys",
+            get(crate::routes::support::list_org_keys).post(crate::routes::support::create_org_key),
+        )
+        .route(
+            "/api/orgs/:org_id/support/keys/:key_id",
+            patch(crate::routes::support::update_org_key).delete(crate::routes::support::revoke_org_key),
+        )
         .route("/api/invites", get(crate::routes::orgs::list_my_invites))
         .route("/api/invites/:code", get(crate::routes::orgs::get_invite))
         .route("/api/invites/:code/accept", post(crate::routes::orgs::accept_invite))
