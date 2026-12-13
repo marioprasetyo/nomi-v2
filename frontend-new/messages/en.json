@@ -2810,7 +2810,7 @@
 	"database_function_schedule": "Cron: {schedule}",
 	"database_auth_methods": "Sign-in methods",
 	"database_auth_empty_title": "No sign-in methods configured",
-	"database_auth_empty_body": "Ask Koda to add email, magic link, or OAuth sign-in to this project.",
+	"database_auth_empty_body": "Ask Koda to add email, email link, or OAuth sign-in to this project.",
 	"database_auth_drizzle_body": "Managed auth settings are available on Relay-backed projects.",
 	"database_auth_oidc": "OIDC providers",
 	"database_auth_missing_secrets": "Missing secrets: {names}",
