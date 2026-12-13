@@ -36,6 +36,7 @@ pub mod sandbox_usage;
 pub mod shipyard;
 pub mod static_publisher;
 pub mod sign_in_codes;
+pub mod turnstile;
 pub mod unsubscribe;
 pub mod waitlist;
 pub mod user_events;

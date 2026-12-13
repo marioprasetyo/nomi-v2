@@ -18,6 +18,12 @@
 	]);
 </script>
 
+<svelte:head>
+	{#if data.turnstileSiteKey}
+		<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+	{/if}
+</svelte:head>
+
 <div class="pl-root" data-nv-root data-theme={data.theme}>
 	<PublicShell homeHref={data.waitlistHome} homeLabel={m.public_home()} navLabel={m.public_nav_label()} {nav}>
 		{#snippet trailing()}

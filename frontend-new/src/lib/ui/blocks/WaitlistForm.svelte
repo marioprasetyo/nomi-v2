@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { CircleCheck, Plus, WifiOff, TriangleAlert } from '@lucide/svelte';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
@@ -40,6 +41,7 @@
 		emailError?: string;
 		hidden?: Record<string, string>;
 		attach?: Attachment<HTMLFormElement>;
+		extra?: Snippet;
 	};
 
 	let {
@@ -55,6 +57,7 @@
 		emailError,
 		hidden = {},
 		attach,
+		extra,
 	}: Props = $props();
 
 	const formId = $props.id();
@@ -114,6 +117,9 @@
 						<Input name="building" label={copy.buildingLabel} placeholder={copy.buildingPlaceholder} bind:value={building} />
 					</div>
 				</details>
+			{/if}
+			{#if extra}
+				{@render extra()}
 			{/if}
 			{#if status === 'error' || status === 'offline'}
 				<div class="wf-alert" data-tone={status} role="alert">

@@ -4307,6 +4307,7 @@
 	"waitlist_form_closed_detail": "Kita lagi ngabarin yang udah daftar duluan. Cek lagi nanti, atau baca dulu manifesto kita.",
 	"waitlist_form_error": "Email kamu belum tersimpan. Coba kirim lagi sebentar lagi.",
 	"waitlist_form_rate_limited": "Kebanyakan percobaan dari jaringan ini. Coba lagi sejam lagi.",
+	"waitlist_form_captcha_failed": "Verifikasi gagal. Coba lagi sebentar ya.",
 	"waitlist_form_offline": "Kamu lagi offline. Sambungin internet dulu, terus kirim lagi.",
 	"waitlist_email_invalid": "Tulis email lengkap, contohnya budi@warungkopi.id",
 	"waitlist_email_disposable": "Pakai email yang kamu cek tiap hari, bukan email sementara.",

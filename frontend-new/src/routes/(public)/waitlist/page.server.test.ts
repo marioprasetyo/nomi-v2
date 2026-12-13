@@ -23,6 +23,7 @@ describe('joining the waiting list', () => {
 	it('says what went wrong in words the form shows', async () => {
 		expect(await join(json({ error: 'disposable_email' }, 400)).result).toMatchObject({ status: 400, data: { problem: 'email_disposable' } });
 		expect(await join(json({ error: 'invalid_email_domain' }, 400)).result).toMatchObject({ status: 400, data: { problem: 'email_domain_invalid' } });
+		expect(await join(json({ error: 'captcha_failed' }, 400)).result).toMatchObject({ status: 400, data: { problem: 'captcha_failed' } });
 		expect(await join(json({ error: 'waitlist_closed' }, 409)).result).toMatchObject({ status: 409, data: { problem: 'closed' } });
 		expect(await join(json({ error: 'rate_limited' }, 429)).result).toMatchObject({ status: 429, data: { problem: 'rate_limited' } });
 		expect(await join('unreachable').result).toMatchObject({ status: 503, data: { problem: 'failed' } });

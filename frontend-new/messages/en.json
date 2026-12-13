@@ -4307,6 +4307,7 @@
 	"waitlist_form_closed_detail": "We're getting in touch with everyone already on it. Check back soon, or read our manifesto.",
 	"waitlist_form_error": "Your email wasn't saved. Try again in a moment.",
 	"waitlist_form_rate_limited": "Too many tries from this network. Try again in an hour.",
+	"waitlist_form_captcha_failed": "Verification failed. Please try again.",
 	"waitlist_form_offline": "You're offline. Reconnect, then send again.",
 	"waitlist_email_invalid": "Enter a full email, like budi@warungkopi.id",
 	"waitlist_email_disposable": "Use an email you check, not a temporary one.",

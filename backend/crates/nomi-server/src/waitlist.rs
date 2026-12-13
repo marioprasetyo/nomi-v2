@@ -81,6 +81,8 @@ pub struct Join {
     pub utm_campaign: String,
     #[serde(default)]
     pub referrer_host: String,
+    #[serde(default)]
+    pub turnstile_token: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]

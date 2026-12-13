@@ -37,6 +37,7 @@ export const actions: Actions = {
 			utm_medium: field(data, 'utm_medium', 120),
 			utm_campaign: field(data, 'utm_campaign', 120),
 			referrer_host: field(data, 'referrer_host', 120),
+			turnstile_token: field(data, 'turnstile_token', 2048),
 		};
 		const response = await fetch(apiUrl('/api/waitlist'), {
 			method: 'POST',
@@ -51,11 +52,21 @@ export const actions: Actions = {
 		if (response.status === 400) {
 			const { code } = await readApiError(response);
 			const problem: JoinProblem =
-				code === 'disposable_email' ? 'email_disposable' : code === 'invalid_email_domain' ? 'email_domain_invalid' : 'email_invalid';
+				code === 'disposable_email'
+					? 'email_disposable'
+					: code === 'invalid_email_domain'
+						? 'email_domain_invalid'
+						: code === 'captcha_failed'
+							? 'captcha_failed'
+							: 'email_invalid';
 			return reject(400, problem);
 		}
 		if (response.status === 409) return reject(409, 'closed');
 		if (response.status === 429) return reject(429, 'rate_limited');
+		if (response.status === 503) {
+			const { code } = await readApiError(response);
+			return reject(503, code === 'captcha_unavailable' ? 'captcha_failed' : 'failed');
+		}
 		return reject(502, 'failed');
 	},
 };

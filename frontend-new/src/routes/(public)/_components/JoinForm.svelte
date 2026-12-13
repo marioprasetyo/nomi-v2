@@ -6,6 +6,7 @@
 	import WaitlistForm, { type WaitlistFormCopy, type WaitlistStatus } from '$lib/ui/blocks/WaitlistForm.svelte';
 	import { campaignFrom, referrerHost, trackHere } from '$lib/waitlist/track';
 	import type { JoinProblem } from '$lib/waitlist/join';
+	import TurnstileWidget from './TurnstileWidget.svelte';
 
 	type Props = {
 		variant?: 'full' | 'inline';
@@ -16,9 +17,22 @@
 		email?: string;
 		building?: string;
 		problem?: JoinProblem | null;
+		turnstileSiteKey?: string;
+		theme?: 'light' | 'dark';
 	};
 
-	let { variant = 'full', align = 'start', labelHidden = false, open, closedMessage = '', email = '', building = $bindable(''), problem = null }: Props = $props();
+	let {
+		variant = 'full',
+		align = 'start',
+		labelHidden = false,
+		open,
+		closedMessage = '',
+		email = '',
+		building = $bindable(''),
+		problem = null,
+		turnstileSiteKey = '',
+		theme = 'light',
+	}: Props = $props();
 
 	let localProblem = $state<JoinProblem | null>(null);
 	let submitting = $state(false);
@@ -26,6 +40,8 @@
 	let businessType = $state('');
 	let hidden = $state<Record<string, string>>({});
 	let emailValue = $state('');
+	let turnstileToken = $state('');
+	let turnstileReset = $state(0);
 
 	$effect.pre(() => {
 		emailValue = email;
@@ -38,7 +54,15 @@
 
 	const shown = $derived(localProblem);
 	const status: WaitlistStatus = $derived(
-		!open || shown === 'closed' ? 'closed' : submitting ? 'submitting' : offline ? 'offline' : shown === 'failed' || shown === 'rate_limited' ? 'error' : 'idle',
+		!open || shown === 'closed'
+			? 'closed'
+			: submitting
+				? 'submitting'
+				: offline
+					? 'offline'
+					: shown === 'failed' || shown === 'rate_limited' || shown === 'captcha_failed'
+						? 'error'
+						: 'idle',
 	);
 	const emailError = $derived(
 		shown === 'email_invalid'
@@ -72,7 +96,12 @@
 		doneDetail: m.waitlist_form_done_detail(),
 		closedTitle: m.waitlist_form_closed_title(),
 		closedDetail: closedMessage || m.waitlist_form_closed_detail(),
-		errorDetail: shown === 'rate_limited' ? m.waitlist_form_rate_limited() : m.waitlist_form_error(),
+		errorDetail:
+			shown === 'rate_limited'
+				? m.waitlist_form_rate_limited()
+				: shown === 'captcha_failed'
+					? m.waitlist_form_captcha_failed()
+					: m.waitlist_form_error(),
 		offlineDetail: m.waitlist_form_offline(),
 	});
 
@@ -94,11 +123,19 @@
 			}
 			submitting = false;
 			localProblem = result.type === 'failure' ? ((result.data?.problem as JoinProblem | undefined) ?? 'failed') : 'failed';
+			if (turnstileSiteKey) turnstileReset += 1;
 			trackHere('submit_error');
 		};
 	};
 
+	const formHidden = $derived(turnstileSiteKey ? { ...hidden, turnstile_token: turnstileToken } : hidden);
 	const attach = fromAction(enhance, () => submit);
 </script>
 
-<WaitlistForm {variant} {align} {labelHidden} {status} {copy} {emailError} {hidden} {attach} action="/waitlist?/join" bind:email={emailValue} bind:businessType bind:building />
+<WaitlistForm {variant} {align} {labelHidden} {status} {copy} {emailError} hidden={formHidden} {attach} action="/waitlist?/join" bind:email={emailValue} bind:businessType bind:building>
+	{#snippet extra()}
+		{#if turnstileSiteKey}
+			<TurnstileWidget siteKey={turnstileSiteKey} {theme} bind:token={turnstileToken} resetKey={turnstileReset} />
+		{/if}
+	{/snippet}
+</WaitlistForm>

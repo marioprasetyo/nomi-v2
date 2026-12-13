@@ -32,6 +32,15 @@ pub(crate) fn client_address(headers: &HeaderMap) -> Option<String> {
 }
 
 pub async fn join(State(state): State<AppState>, headers: HeaderMap, Json(input): Json<waitlist::Join>) -> Result<StatusCode, ApiError> {
+    let remote_ip = client_address(&headers);
+    match crate::turnstile::verify(&state.http_client, &input.turnstile_token, remote_ip.as_deref()).await {
+        Ok(true) => {}
+        Ok(false) => return Err(error(StatusCode::BAD_REQUEST, "captcha_failed")),
+        Err(e) => {
+            tracing::warn!(error = %e, "turnstile verification failed");
+            return Err(error(StatusCode::SERVICE_UNAVAILABLE, "captcha_unavailable"));
+        }
+    }
     let email = input.email.trim().to_lowercase();
     if !super::orgs::valid_email(&email) {
         return Err(error(StatusCode::BAD_REQUEST, "invalid_email"));
@@ -44,7 +53,7 @@ pub async fn join(State(state): State<AppState>, headers: HeaderMap, Json(input)
             return Err(error(StatusCode::BAD_REQUEST, "invalid_email_domain"));
         }
     }
-    let ip_hash = waitlist::address_hash(client_address(&headers).as_deref());
+    let ip_hash = waitlist::address_hash(remote_ip.as_deref());
     match waitlist::join(&state.pool, &input, &ip_hash).await.map_err(failed)? {
         Joined::Added { id, .. } | Joined::Resend { id } => {
             waitlist::spawn_verification(state.pool.clone(), id);
