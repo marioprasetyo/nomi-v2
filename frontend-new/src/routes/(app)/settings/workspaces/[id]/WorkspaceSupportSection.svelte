@@ -289,7 +289,7 @@
 							id="gen-ui-catalog"
 							bind:value={genUiCatalog}
 							rows="5"
-							placeholder={'Example:\n- ProjectCard { title, summary, techStack[], liveUrl }\n- ContactCTA { label, email }\n- TimelineItem { year, role, company }'}
+							placeholder={'Example:\n- ProjectCard { title, summary, techStack[], liveUrl }\n- ContactCTA { label, email }\n- FollowUpChips { prompts: string[] }'}
 							class="w-full rounded-xs border border-border-strong bg-bg px-3 py-2 font-mono text-caption text-text outline-offset-1 focus-visible:outline-2 focus-visible:outline-focus"
 						></textarea>
 						<p class="text-label text-text-3">Describe the component types and props your frontend knows how to render.</p>

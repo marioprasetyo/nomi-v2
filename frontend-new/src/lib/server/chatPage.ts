@@ -30,11 +30,25 @@ export async function loadChatPage(event: ApiEvent & { depends: (...deps: `${str
 	const project = moveTargets.find((target) => target.id === session?.in_project_id);
 	const meta = project?.name ?? `chat_${id.replace(/-/g, '').slice(0, 6)}`;
 	const agentStatus = activeAgent.ok ? activeAgent.data : null;
+	const isSupportParent = session?.chat_type === 'support_parent';
+	const subSessions = isSupportParent ? ((await chat.listSubSessions(event, id))?.sessions ?? []) : [];
 	return {
 		// The app shell's top bar (the layout draws the chat's own).
 		title,
 		meta,
-		chat: { id, title, meta, pinned: session?.pinned ?? false, inProjectId: session?.in_project_id ?? null },
+		chat: {
+			id,
+			title,
+			meta,
+			pinned: session?.pinned ?? false,
+			inProjectId: session?.in_project_id ?? null,
+			chatType: session?.chat_type ?? null,
+			parentSessionId: session?.parent_session_id ?? null,
+			parentTitle: session?.parent_title ?? null,
+			externalRefId: session?.external_ref_id ?? null,
+			subSessionCount: session?.sub_session_count ?? subSessions.length,
+		},
+		subSessions,
 		messages: page.messages,
 		hasOlder: page.hasOlder,
 		projects: moveTargets,

@@ -76,6 +76,10 @@ export type SessionSummary = {
 	working_agent?: string | null;
 	working_since?: string | null;
 	agents?: string[];
+	parent_session_id?: string | null;
+	parent_title?: string | null;
+	external_ref_id?: string | null;
+	sub_session_count?: number;
 };
 
 export type OrgRole = 'owner' | 'admin' | 'member';
