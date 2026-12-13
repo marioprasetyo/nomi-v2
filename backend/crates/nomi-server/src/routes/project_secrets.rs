@@ -149,10 +149,33 @@ async fn forward_to_relay(state: &AppState, project_id: Uuid, name: &str, value:
     if backend.as_deref() != Some("relay") {
         return Ok(());
     }
-    let config = crate::relay_connection::load(&state.pool, Some(&state.settings_key))
-        .await
-        .ok_or((StatusCode::SERVICE_UNAVAILABLE, "this project is on Relay, and Relay isn't set up on this Nomi".to_string()))?;
-    nomi_relay_client::Relay::new(&state.http_client, &config).put_secret(project_id, name, value).await.map(|_| ()).map_err(crate::relay_ops::relay_error)
+    let dev = crate::project_relays::for_request(&state.pool, Some(&state.settings_key), project_id, crate::relay_backend::DEV).await?;
+    let prod = match crate::project_relays::stack(&state.pool, project_id, crate::relay_backend::PRODUCTION).await {
+        Ok(Some(stack)) if stack.state == crate::project_relays::READY => {
+            crate::project_relays::for_request(&state.pool, Some(&state.settings_key), project_id, crate::relay_backend::PRODUCTION).await?
+        }
+        _ => None,
+    };
+    let mut targets = Vec::new();
+    if let Some(cfg) = dev {
+        targets.push(cfg);
+    }
+    if let Some(cfg) = prod {
+        if targets.iter().all(|existing| existing.control_url != cfg.control_url) {
+            targets.push(cfg);
+        }
+    }
+    if targets.is_empty() {
+        return Err((StatusCode::SERVICE_UNAVAILABLE, "this project is on Relay, and Relay isn't set up on this Nomi".to_string()));
+    }
+    for config in targets {
+        nomi_relay_client::Relay::new(&state.http_client, &config)
+            .put_secret(project_id, name, value)
+            .await
+            .map(|_| ())
+            .map_err(crate::relay_ops::relay_error)?;
+    }
+    Ok(())
 }
 
 /// The environment a changed secret restarts.

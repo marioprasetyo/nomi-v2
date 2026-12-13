@@ -196,6 +196,35 @@ pub async fn test_storage(
     }
 }
 
+/// `GET /api/admin/configuration/relay/dev`: status of the single shared development Relay stack
+/// on Shipyard (whether it is provisioned, creating, ready or failed, and its public URL).
+pub async fn get_shared_dev_relay(
+    State(state): State<AppState>,
+    AuthClaims(claims): AuthClaims,
+) -> Result<Json<crate::shared_dev_relay::AdminView>, ApiError> {
+    require_admin_owned(&claims, AREA, VIEW)?;
+    let view = crate::shared_dev_relay::admin_view(&state.pool, &state.settings_key, state.shipyard.is_some())
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    Ok(Json(view))
+}
+
+/// `POST /api/admin/configuration/relay/dev/provision`: provisions (or updates/retries) the single
+/// shared development Relay stack on Shipyard in the background and returns its updated status.
+pub async fn provision_shared_dev_relay(
+    State(state): State<AppState>,
+    AuthClaims(claims): AuthClaims,
+) -> Result<(StatusCode, Json<crate::shared_dev_relay::AdminView>), ApiError> {
+    require_admin_owned(&claims, AREA, MANAGE)?;
+    let shipyard = state
+        .shipyard
+        .clone()
+        .ok_or((StatusCode::UNPROCESSABLE_ENTITY, "Shipyard isn't configured on this Nomi.".to_string()))?;
+    let view = crate::shared_dev_relay::start_provision(state.pool.clone(), state.http_client.clone(), shipyard, state.settings_key, claims.sub).await?;
+    tracing::info!(user = %claims.sub, state = %view.state, "shared development Relay provisioning triggered");
+    Ok((StatusCode::ACCEPTED, Json(view)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

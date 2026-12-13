@@ -23,6 +23,7 @@ pub mod project_relays;
 pub mod relay_backend;
 pub mod relay_connection;
 pub mod relay_ops;
+pub mod shared_dev_relay;
 pub mod push;
 pub mod quota;
 pub mod sandbox_devserver;
