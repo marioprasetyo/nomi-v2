@@ -60,6 +60,8 @@ export type AgentStatus = {
 /** One chat in `GET /api/sessions` (`{ sessions }`), latest first. */
 export type SessionSummary = {
 	id: string;
+	channel?: string;
+	chat_type?: string;
 	title: string | null;
 	last_message: { content: string; created_at: string; agent_type?: string | null } | null;
 	updated_at: string;
@@ -74,6 +76,10 @@ export type SessionSummary = {
 	working_agent?: string | null;
 	working_since?: string | null;
 	agents?: string[];
+	parent_session_id?: string | null;
+	parent_title?: string | null;
+	external_ref_id?: string | null;
+	sub_session_count?: number;
 };
 
 export type OrgRole = 'owner' | 'admin' | 'member';

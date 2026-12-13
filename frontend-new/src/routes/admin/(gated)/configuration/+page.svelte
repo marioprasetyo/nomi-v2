@@ -13,6 +13,7 @@
 	import Button from '$lib/ds/actions/Button.svelte';
 	import LoadFailed from '$lib/admin/ui/LoadFailed.svelte';
 	import SandboxConfigSection from './SandboxConfigSection.svelte';
+	import SupportFeatureConfigSection from './SupportFeatureConfigSection.svelte';
 
 	let { data, form } = $props();
 
@@ -31,6 +32,16 @@
 	{#each data.configuration.data.sections as section (section.name)}
 		{#if section.name === 'sandbox'}
 			<SandboxConfigSection
+				{section}
+				{canManage}
+				feedback={mine('save', section.name)
+					? form?.ok
+						? { ok: true }
+						: { ok: false, detail: form && !form.ok ? form.problem?.message || undefined : undefined }
+					: null}
+			/>
+		{:else if section.name === 'support_feature'}
+			<SupportFeatureConfigSection
 				{section}
 				{canManage}
 				feedback={mine('save', section.name)

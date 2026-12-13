@@ -105,7 +105,7 @@
 	const isYou = $derived(page.route.id === '/(app)/settings' && !page.error);
 	// Settings pages that are their own phone screens (Flow / Mobile — You & Settings): they draw the
 	// back bar to You and their title; the rest keep the settings top bar with its back link.
-	const PHONE_SETTINGS = new Set(['/(app)/settings/general', '/(app)/settings/notifications', '/(app)/settings/profile', '/(app)/settings/plan', '/(app)/settings/crew', '/(app)/settings/models', '/(app)/settings/memory', '/(app)/settings/workspaces', '/(app)/settings/workspaces/[id]', '/(app)/settings/connections']);
+	const PHONE_SETTINGS = new Set(['/(app)/settings/general', '/(app)/settings/notifications', '/(app)/settings/profile', '/(app)/settings/plan', '/(app)/settings/crew', '/(app)/settings/models', '/(app)/settings/memory', '/(app)/settings/gen-ui', '/(app)/settings/workspaces', '/(app)/settings/workspaces/[id]', '/(app)/settings/connections']);
 	// A settings page that couldn't load draws its own way back too (+error.svelte); a 404 keeps the shell's.
 	const ownSettingsTop = $derived(PHONE_SETTINGS.has(page.route.id ?? '') && !(page.error && page.status === 404));
 	const path = $derived(page.url.pathname);
@@ -388,6 +388,7 @@
 					{ href: '/settings/crew', icon: 'users' as const, label: m.settings_crew() },
 					{ href: '/settings/models', icon: 'cpu' as const, label: m.settings_models() },
 					{ href: '/settings/memory', icon: 'brain' as const, label: m.settings_memory() },
+					{ href: '/settings/gen-ui', icon: 'settings-2' as const, label: m.settings_gen_ui() },
 				],
 			},
 			{

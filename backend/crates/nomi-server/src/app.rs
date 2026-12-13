@@ -100,6 +100,14 @@ pub fn build_router(state: AppState) -> Router {
             "/api/orgs/:org_id/members/:user_id",
             delete(crate::routes::orgs::remove_member).patch(crate::routes::orgs::set_member_role),
         )
+        .route(
+            "/api/orgs/:org_id/support/keys",
+            get(crate::routes::support::list_org_keys).post(crate::routes::support::create_org_key),
+        )
+        .route(
+            "/api/orgs/:org_id/support/keys/:key_id",
+            patch(crate::routes::support::update_org_key).delete(crate::routes::support::revoke_org_key),
+        )
         .route("/api/invites", get(crate::routes::orgs::list_my_invites))
         .route("/api/invites/:code", get(crate::routes::orgs::get_invite))
         .route("/api/invites/:code/accept", post(crate::routes::orgs::accept_invite))
@@ -110,7 +118,11 @@ pub fn build_router(state: AppState) -> Router {
             "/api/sessions",
             post(sessions_routes::create_session).get(sessions_routes::list_sessions),
         )
-        .route("/api/sessions/:id", delete(sessions_routes::delete_session).patch(sessions_routes::rename_session))
+        .route(
+            "/api/sessions/:id",
+            get(sessions_routes::get_session).delete(sessions_routes::delete_session).patch(sessions_routes::rename_session),
+        )
+        .route("/api/sessions/:id/sub-sessions", get(sessions_routes::list_sub_sessions))
         .route(
             "/api/sessions/:id/messages",
             get(sessions_routes::list_messages).post(sessions_routes::send_message),
@@ -272,6 +284,24 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/memory/:memory_id", delete(memory_routes::delete_my_memory).put(memory_routes::edit_my_memory))
         .route("/api/memory/:memory_id/confirm", post(memory_routes::confirm_my_memory))
         .route(
+            "/api/gen-ui-sources",
+            get(crate::routes::gen_ui_sources::list).post(crate::routes::gen_ui_sources::create),
+        )
+        .route(
+            "/api/gen-ui-sources/selected",
+            put(crate::routes::gen_ui_sources::select),
+        )
+        .route(
+            "/api/gen-ui-sources/:id",
+            get(crate::routes::gen_ui_sources::get_one)
+                .put(crate::routes::gen_ui_sources::update)
+                .delete(crate::routes::gen_ui_sources::delete),
+        )
+        .route(
+            "/api/gen-ui-sources/:id/refresh",
+            post(crate::routes::gen_ui_sources::refresh),
+        )
+        .route(
             "/api/personality/history",
             get(personality_routes::get_personality_history),
         )
@@ -295,6 +325,21 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/admin/shared-reports", get(crate::routes::shares::admin_list))
         .route("/api/shares", get(crate::routes::shares::list))
         .route("/api/admin/maintenance", get(crate::routes::maintenance::admin_get).put(crate::routes::maintenance::put))
+        .route("/api/waitlist", post(crate::routes::waitlist::join))
+        .route("/api/waitlist/verify", post(crate::routes::waitlist::verify))
+        .route("/api/waitlist/status", get(crate::routes::waitlist::status))
+        .route("/api/waitlist/events", post(crate::routes::waitlist::event))
+        .route("/api/platform/access", get(crate::routes::waitlist::access))
+        .route("/api/playground/session", post(crate::routes::playground::start))
+        .route("/api/playground/status", get(crate::routes::playground::status))
+        .route("/api/admin/waitlist/summary", get(crate::routes::admin_waitlist::summary))
+        .route("/api/admin/waitlist/entries", get(crate::routes::admin_waitlist::entries))
+        .route("/api/admin/waitlist/entries.csv", get(crate::routes::admin_waitlist::entries_csv))
+        .route("/api/admin/waitlist/settings", put(crate::routes::admin_waitlist::save_settings))
+        .route("/api/admin/waitlist/campaigns", get(crate::routes::admin_waitlist::campaigns).post(crate::routes::admin_waitlist::create_campaign))
+        .route("/api/admin/waitlist/campaigns/:id/test", post(crate::routes::admin_waitlist::test_campaign))
+        .route("/api/admin/waitlist/campaigns/:id/send", post(crate::routes::admin_waitlist::send_campaign))
+        .route("/api/admin/platform/beta", get(crate::routes::admin_waitlist::beta).put(crate::routes::admin_waitlist::set_beta))
         .route("/api/support/v1/ask", post(crate::routes::support::ask))
         .route("/api/support/v1/llm/models", get(crate::routes::llm_gateway::models))
         .route("/api/support/v1/llm/turn", post(crate::routes::llm_gateway::turn))
@@ -354,6 +399,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/admin/shipyard/webhook", post(crate::routes::deploy::admin_register_webhook))
         .route("/api/admin/crew", get(crate::routes::admin_crew::list))
         .route("/api/admin/projects", get(crate::routes::admin_projects::list))
+        .route(
+            "/api/admin/projects/:id",
+            patch(crate::routes::admin_projects::update).delete(crate::routes::admin_projects::delete),
+        )
         .route("/api/admin/projects/:id/issues", get(crate::routes::admin_projects::issues))
         .route("/api/admin/sandboxes", get(crate::routes::admin_projects::sandboxes))
         .route("/api/admin/crew/:agent_type", put(crate::routes::admin_crew::set_enabled))
@@ -373,6 +422,19 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/api/admin/users/:id",
             get(admin_users_routes::get_user_detail),
+        )
+        .route(
+            "/api/admin/users/:id/projects",
+            get(crate::routes::admin_projects::list_for_user),
+        )
+        .route(
+            "/api/admin/users/:id/storage",
+            get(crate::routes::admin_storage::list_user_storage),
+        )
+        .route(
+            "/api/admin/users/:id/storage/file",
+            get(crate::routes::admin_storage::get_user_storage_file)
+                .delete(crate::routes::admin_storage::delete_user_storage_file),
         )
         .route(
             "/api/admin/users/:id/profile",

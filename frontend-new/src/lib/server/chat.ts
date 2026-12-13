@@ -99,7 +99,24 @@ export async function listSessions(event: ApiEvent): Promise<SessionSummary[]> {
 
 /** A chat's name, pin and project: there's no single-chat endpoint, so from the list. */
 export async function findSession(event: ApiEvent, sessionId: string): Promise<SessionSummary | null> {
+	const single = await call(event, `/api/sessions/${encodeURIComponent(sessionId)}`);
+	if (single.ok) {
+		const data = (await single.json().catch(() => null)) as (SessionSummary & { sessions?: SessionSummary[] }) | null;
+		if (data && typeof data.id === 'string') return data;
+		if (data && Array.isArray(data.sessions)) return data.sessions.find((session) => session.id === sessionId) ?? null;
+	}
 	return (await listSessions(event)).find((session) => session.id === sessionId) ?? null;
+}
+
+export type SubSessionsResponse = {
+	parent: { id: string; title: string | null; chat_type: string; created_at: string };
+	sessions: SessionSummary[];
+};
+
+export async function listSubSessions(event: ApiEvent, parentId: string): Promise<SubSessionsResponse | null> {
+	const response = await call(event, `/api/sessions/${encodeURIComponent(parentId)}/sub-sessions`);
+	if (!response.ok) return null;
+	return (await response.json().catch(() => null)) as SubSessionsResponse | null;
 }
 
 export async function sendMessage(event: ApiEvent, sessionId: string, text: string): Promise<Outcome<{ message: MessageItem; reply: MessageItem | null; stopped: boolean }>> {

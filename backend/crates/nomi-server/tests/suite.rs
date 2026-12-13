@@ -91,6 +91,8 @@ mod orgs_routes;
 mod overview_routes;
 #[path = "suite/personality_routes.rs"]
 mod personality_routes;
+#[path = "suite/playground_routes.rs"]
+mod playground_routes;
 #[path = "suite/plan_run_routes.rs"]
 mod plan_run_routes;
 #[path = "suite/project_activity_routes.rs"]
@@ -169,3 +171,5 @@ mod user_events;
 mod user_llm_selection_routes;
 #[path = "suite/workspaces_routes.rs"]
 mod workspaces_routes;
+#[path = "suite/waitlist_routes.rs"]
+mod waitlist_routes;

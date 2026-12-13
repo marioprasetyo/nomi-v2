@@ -186,7 +186,7 @@ impl Tool for GenerateImage {
 
     async fn execute(&self, conn: &mut PoolConnection<Postgres>, ctx: &ToolContext<'_>, input: Value) -> Result<ToolOutcome, String> {
         use nomi_agent_core::design_images;
-        use nomi_agent_core::prompts::{DESIGN_IMAGES_ALLOWANCE, DESIGN_IMAGES_NOT_SET_UP, DESIGN_IMAGE_MADE};
+        use nomi_agent_core::prompts::{DESIGN_IMAGES_ALLOWANCE, DESIGN_IMAGES_DEMO, DESIGN_IMAGES_NOT_SET_UP, DESIGN_IMAGE_MADE};
         let (session_id, user_id) = (ctx.session_id, ctx.user_id);
         crate::reading::check(&mut **conn, session_id, crate::reading::Step::Image).await?;
         let prompts_list = parse_image_prompts(&input)?;
@@ -196,6 +196,9 @@ impl Tool for GenerateImage {
             None => (nomi_tools_images::base_url(), nomi_tools_images::current_key(&secrets)),
         };
         let key = key.ok_or(DESIGN_IMAGES_NOT_SET_UP)?;
+        if nomi_usage::playground::is_visitor_in(&mut **conn, user_id).await.unwrap_or(true) {
+            return Err(DESIGN_IMAGES_DEMO.to_string());
+        }
         if nomi_usage::allowance_used_up_in(&mut **conn, user_id).await.unwrap_or(false) {
             return Err(DESIGN_IMAGES_ALLOWANCE.to_string());
         }

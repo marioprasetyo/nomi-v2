@@ -128,11 +128,7 @@ pub async fn sandbox_config() -> Option<SandboxConfig> {
 }
 
 fn sandbox_from_section(section: &config::Section) -> Option<SandboxConfig> {
-    if section.get("enabled").as_deref() != Some("on") {
-        return None;
-    }
-    let provider_flag = if section.get("provider").as_deref() == Some("nirvana") { "nirvana_enabled" } else { "boat_enabled" };
-    if section.get(provider_flag).as_deref() == Some("off") {
+    if config::sandbox_setup(section) != config::SandboxSetup::Ready {
         return None;
     }
     parse_sandbox(section)
@@ -146,15 +142,20 @@ pub async fn sandbox_credentials() -> Option<SandboxConfig> {
 }
 
 fn parse_backend(section: &config::Section) -> Option<(SandboxBackend, String, String)> {
-    if section.get("provider").as_deref() == Some("nirvana") {
-        let backend = SandboxBackend::Nirvana {
-            vm_id: section.get("nirvana_vm_id").filter(|id| !id.trim().is_empty())?,
-            image: section.get("nirvana_image").filter(|i| !i.trim().is_empty()).unwrap_or_else(|| nomi_sandbox::nirvana::DEFAULT_IMAGE.to_string()),
-        };
-        let base = section.get("nirvana_api_base").unwrap_or_else(|| nomi_sandbox::nirvana::DEFAULT_API_BASE.to_string());
-        return Some((backend, base, section.get("nirvana_api_key")?));
+    if !config::sandbox_fields_missing(section).is_empty() {
+        return None;
     }
-    Some((SandboxBackend::Boat, section.get("api_base").unwrap_or_else(|| DEFAULT_API_BASE.to_string()), section.get("api_key")?))
+    match config::sandbox_provider(section) {
+        config::SandboxProvider::Nirvana => {
+            let backend = SandboxBackend::Nirvana {
+                vm_id: section.get("nirvana_vm_id")?,
+                image: section.get("nirvana_image").filter(|i| !i.trim().is_empty()).unwrap_or_else(|| nomi_sandbox::nirvana::DEFAULT_IMAGE.to_string()),
+            };
+            let base = section.get("nirvana_api_base").unwrap_or_else(|| nomi_sandbox::nirvana::DEFAULT_API_BASE.to_string());
+            Some((backend, base, section.get("nirvana_api_key")?))
+        }
+        config::SandboxProvider::Boat => Some((SandboxBackend::Boat, section.get("api_base").unwrap_or_else(|| DEFAULT_API_BASE.to_string()), section.get("api_key")?)),
+    }
 }
 
 fn parse_sandbox(section: &config::Section) -> Option<SandboxConfig> {
@@ -181,10 +182,52 @@ fn parse_sandbox(section: &config::Section) -> Option<SandboxConfig> {
     })
 }
 
+/// Whether `user_id` can use org-level Support keys according to Admin → Configuration → Support
+/// feature (`mode`: `off` | `whitelist` | `on`, `whitelist`: comma-separated user UUIDs).
+pub fn support_feature_enabled_for_section(section: &config::Section, user_id: uuid::Uuid) -> bool {
+    match section.get("mode").as_deref() {
+        Some("on") => true,
+        Some("whitelist") => section
+            .get("whitelist")
+            .unwrap_or_default()
+            .split(',')
+            .filter_map(|id| id.trim().parse::<uuid::Uuid>().ok())
+            .any(|id| id == user_id),
+        _ => false,
+    }
+}
+
+pub async fn support_feature_enabled_for(user_id: uuid::Uuid) -> bool {
+    let section = config::current(&config::SUPPORT_FEATURE).await;
+    support_feature_enabled_for_section(&section, user_id)
+}
+
+pub async fn support_feature_enabled_for_pool(pool: &sqlx::PgPool, settings_key: &[u8; 32], user_id: uuid::Uuid) -> bool {
+    match config::load(pool, Some(settings_key), &config::SUPPORT_FEATURE).await {
+        Ok(saved) => {
+            let section = saved.with_env(|key| std::env::var(key).ok());
+            support_feature_enabled_for_section(&section, user_id)
+        }
+        Err(_) => support_feature_enabled_for(user_id).await,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use uuid::Uuid;
+
+    #[test]
+    fn support_feature_respects_off_whitelist_and_on() {
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        assert!(!support_feature_enabled_for_section(&config::Section::from_pairs([("", ""); 0]), a));
+        assert!(!support_feature_enabled_for_section(&config::Section::from_pairs([("mode", "off")]), a));
+        assert!(support_feature_enabled_for_section(&config::Section::from_pairs([("mode", "on")]), a));
+        let wl = config::Section::from_pairs([("mode", "whitelist"), ("whitelist", &a.to_string())]);
+        assert!(support_feature_enabled_for_section(&wl, a));
+        assert!(!support_feature_enabled_for_section(&wl, b));
+    }
 
     #[test]
     fn rollout_includes_matches_allowlist_and_percent() {

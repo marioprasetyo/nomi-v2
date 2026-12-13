@@ -26,6 +26,7 @@ pub mod design_handoff;
 pub mod design_review;
 pub mod dynamic_agent;
 pub mod engine;
+pub mod gen_ui_sources;
 pub mod input_check;
 pub mod error;
 pub use nomi_tool::locale;

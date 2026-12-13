@@ -384,6 +384,12 @@ async fn run_agent_turn_in_reply(
         _ => system_prompt,
     };
 
+    // The person's selected Generative UI source (Settings › Gen UI source), shared across every agent in a turn.
+    let system_prompt = match crate::gen_ui_sources::load_selected(&mut **conn, user_id).await.and_then(|s| crate::gen_ui_sources::prompt_block(&s)) {
+        Some(block) => format!("{system_prompt}\n\n{block}"),
+        None => system_prompt,
+    };
+
     // Every agent sees what the rest of the crew is doing in this chat, so two never work the
     // same task or talk over each other.
     let system_prompt = match crate::crew::crew_board(&mut **conn, session_id, agent.agent_type().as_ref()).await {

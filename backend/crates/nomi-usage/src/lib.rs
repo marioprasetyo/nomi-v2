@@ -10,6 +10,7 @@ pub mod billing;
 pub mod embedding;
 pub mod entitlements;
 pub mod plans;
+pub mod playground;
 pub mod project;
 
 pub use embedding::MeteredEmbeddingProvider;
@@ -66,6 +67,16 @@ impl MeteredProvider {
 #[async_trait]
 impl LlmProvider for MeteredProvider {
     async fn complete_stream(&self, request: LlmRequest) -> Result<LlmEventStream, LlmError> {
+        match beta_blocks(&self.pool, self.user_id).await {
+            Ok(true) => return Err(LlmError::BetaClosed),
+            Ok(false) => {}
+            Err(e) => tracing::warn!(error = %e, user_id = %self.user_id, "failed to check whether the beta is closed to them"),
+        }
+        match playground::used_up(&self.pool, self.user_id).await {
+            Ok(true) => return Err(LlmError::PlaygroundUsedUp),
+            Ok(false) => {}
+            Err(e) => tracing::warn!(error = %e, user_id = %self.user_id, "failed to check the demo's tokens"),
+        }
         if !self.tag.own_key {
             match allowance_used_up(&self.pool, self.user_id).await {
                 Ok(true) => return Err(LlmError::QuotaExceeded),
@@ -98,6 +109,9 @@ impl LlmProvider for MeteredProvider {
                     let tokens = Tokens { input: *input_tokens, output: *output_tokens, cached_input: cached_input_tokens };
                     if let Err(e) = record(&pool, user_id, session_id, &tag, tokens).await {
                         tracing::warn!(error = %e, %user_id, "failed to record llm usage");
+                    }
+                    if let Err(e) = playground::count(&pool, user_id, tokens).await {
+                        tracing::warn!(error = %e, %user_id, "failed to count the demo's tokens");
                     }
                 }
                 yield event;
@@ -151,6 +165,13 @@ pub struct Tokens {
     pub input: u32,
     pub output: u32,
     pub cached_input: u32,
+}
+
+impl Tokens {
+    pub fn counted(&self) -> i64 {
+        let cached = self.cached_input.min(self.input);
+        (f64::from(self.input - cached) + f64::from(self.output) + f64::from(cached) * CACHED_INPUT_WEIGHT).round() as i64
+    }
 }
 
 /// Records one call. Spend comes from the admin model's current prices: cached input at its
@@ -328,6 +349,10 @@ async fn tokens_this_month_in(conn: &mut sqlx::PgConnection, user_id: Uuid) -> R
     .fetch_one(conn)
     .await?;
     Ok((month, tokens_used))
+}
+
+pub async fn beta_blocks(pool: &PgPool, user_id: Uuid) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT nomi_beta_blocks($1)").bind(user_id).fetch_one(pool).await
 }
 
 /// Whether `user_id` has used up this month's allowance on Nomi's own models.
