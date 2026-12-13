@@ -24,7 +24,7 @@ export type Summary = {
 
 export const RANGES = [7, 30, 90] as const;
 
-export const ENTRY_STATUSES = ['waiting', 'emailed', 'joined', 'unsubscribed'] as const;
+export const ENTRY_STATUSES = ['pending', 'waiting', 'emailed', 'joined', 'unsubscribed'] as const;
 export const SOURCES = ['form', 'beta'] as const;
 export const BUSINESS_TYPES = ['umkm', 'small_business', 'company', 'freelancer', 'other'] as const;
 

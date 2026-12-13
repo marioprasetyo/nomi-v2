@@ -1,4 +1,4 @@
-export type JoinProblem = 'email_invalid' | 'email_disposable' | 'closed' | 'rate_limited' | 'failed';
+export type JoinProblem = 'email_invalid' | 'email_disposable' | 'email_domain_invalid' | 'closed' | 'rate_limited' | 'failed';
 
 export const JOINED_COOKIE = 'nm_wl_joined';
 

@@ -10,7 +10,7 @@ use nomi_mail::Mailer;
 
 pub const BUSINESS_TYPES: [&str; 5] = ["umkm", "small_business", "company", "freelancer", "other"];
 pub const EVENT_KINDS: [&str; 6] = ["view", "manifesto_view", "cta_click", "submit", "submit_error", "playground_click"];
-pub const ENTRY_STATUSES: [&str; 4] = ["waiting", "emailed", "joined", "unsubscribed"];
+pub const ENTRY_STATUSES: [&str; 5] = ["pending", "waiting", "emailed", "joined", "unsubscribed"];
 pub const SUBMITS_PER_ADDRESS_PER_HOUR: i64 = 5;
 pub const SEND_ATTEMPTS: i32 = 3;
 
@@ -86,6 +86,7 @@ pub struct Join {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Joined {
     Added { id: Uuid, token: String },
+    Resend { id: Uuid },
     AlreadyOn,
     Closed,
     TooMany,
@@ -104,14 +105,15 @@ pub async fn join(pool: &PgPool, input: &Join, ip_hash: &str) -> Result<Joined, 
             return Ok(Joined::TooMany);
         }
     }
+    let email = input.email.trim().to_lowercase();
     let business_type = if BUSINESS_TYPES.contains(&input.business_type.as_str()) { input.business_type.as_str() } else { "other" };
     let locale = if input.locale == "en" { "en" } else { "id" };
     let row: Option<(Uuid, String)> = sqlx::query_as(
-        "INSERT INTO waitlist_entries (email, name, business_name, business_type, building, locale, utm_source, utm_medium, utm_campaign, referrer_host, ip_hash) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) \
+        "INSERT INTO waitlist_entries (email, name, business_name, business_type, building, locale, utm_source, utm_medium, utm_campaign, referrer_host, ip_hash, status) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'pending') \
          ON CONFLICT ((lower(email))) DO NOTHING RETURNING id, unsubscribe_token",
     )
-    .bind(input.email.trim().to_lowercase())
+    .bind(&email)
     .bind(clip(&input.name, SHORT_TEXT))
     .bind(clip(&input.business_name, SHORT_TEXT))
     .bind(business_type)
@@ -124,10 +126,84 @@ pub async fn join(pool: &PgPool, input: &Join, ip_hash: &str) -> Result<Joined, 
     .bind(ip_hash)
     .fetch_optional(pool)
     .await?;
-    Ok(match row {
-        Some((id, token)) => Joined::Added { id, token },
-        None => Joined::AlreadyOn,
+    if let Some((id, token)) = row {
+        return Ok(Joined::Added { id, token });
+    }
+    let existing: Option<(Uuid, String)> = sqlx::query_as("SELECT id, status FROM waitlist_entries WHERE lower(email) = $1")
+        .bind(&email)
+        .fetch_optional(pool)
+        .await?;
+    Ok(match existing {
+        Some((id, status)) if status == "pending" => Joined::Resend { id },
+        _ => Joined::AlreadyOn,
     })
+}
+
+pub fn verification_email(to: &str, name: &str, verify_token: &str, unsubscribe_token: &str, locale: Locale, launch_date: NaiveDate) -> nomi_mail::Email {
+    let date = short_date(launch_date, locale);
+    let app = crate::public_url::app_url();
+    let action = app.as_deref().map(|app| Action {
+        label: locale.t("waitlist.verify_action"),
+        url: format!("{app}/waitlist/verify/{verify_token}"),
+    });
+    let title = match name.trim() {
+        "" => locale.t("waitlist.verify_title"),
+        name => locale.tf("waitlist.verify_title_named", &[("name", name)]),
+    };
+    let paragraphs = vec![
+        locale.t("waitlist.verify_intro"),
+        locale.tf("waitlist.verify_launch", &[("date", &date)]),
+        locale.t("waitlist.verify_ignore"),
+    ];
+    branded(to, locale.t("waitlist.verify_subject"), title, paragraphs, action, locale, Some(unsubscribe_token), app.as_deref())
+}
+
+pub fn spawn_verification(pool: PgPool, entry_id: Uuid) {
+    tokio::spawn(async move {
+        let row: Result<Option<(String, String, String, String, String)>, _> =
+            sqlx::query_as("SELECT email, name, locale, verify_token, unsubscribe_token FROM waitlist_entries WHERE id = $1")
+                .bind(entry_id)
+                .fetch_optional(&pool)
+                .await;
+        let Ok(Some((email, name, locale, verify_token, unsubscribe_token))) = row else { return };
+        let Ok(launch) = settings(&pool).await.map(|s| s.launch_date) else { return };
+        let locale = Locale::from_code_or_default(Some(&locale));
+        if let Err(e) = crate::notifications::mailer()
+            .send(verification_email(&email, &name, &verify_token, &unsubscribe_token, locale, launch))
+            .await
+        {
+            tracing::warn!(error = %e, %entry_id, "couldn't send the waitlist verification email");
+        }
+    });
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, sqlx::FromRow)]
+pub struct VerifiedEntry {
+    pub email: String,
+    pub status: String,
+    pub already_verified: bool,
+}
+
+pub async fn verify(pool: &PgPool, token: &str) -> Result<Option<VerifiedEntry>, sqlx::Error> {
+    sqlx::query_as(
+        "WITH existing AS ( \
+             SELECT id, verified_at IS NOT NULL AS already_verified \
+             FROM waitlist_entries \
+             WHERE verify_token = $1 \
+         ), \
+         updated AS ( \
+             UPDATE waitlist_entries w \
+             SET status = CASE WHEN w.status = 'pending' THEN 'waiting' ELSE w.status END, \
+                 verified_at = COALESCE(w.verified_at, now()) \
+             FROM existing e \
+             WHERE w.id = e.id \
+             RETURNING w.email, w.status, e.already_verified \
+         ) \
+         SELECT email, status, already_verified FROM updated",
+    )
+    .bind(token)
+    .fetch_optional(pool)
+    .await
 }
 
 pub fn welcome_email(to: &str, name: &str, token: &str, locale: Locale, launch_date: NaiveDate) -> nomi_mail::Email {
@@ -363,11 +439,12 @@ pub struct Entry {
     pub utm_campaign: String,
     pub referrer_host: String,
     pub created_at: DateTime<Utc>,
+    pub verified_at: Option<DateTime<Utc>>,
     pub last_emailed_at: Option<DateTime<Utc>>,
 }
 
 const ENTRY_COLUMNS: &str =
-    "id, email, name, business_name, business_type, building, locale, source, priority, status, utm_source, utm_campaign, referrer_host, created_at, last_emailed_at";
+    "id, email, name, business_name, business_type, building, locale, source, priority, status, utm_source, utm_campaign, referrer_host, created_at, verified_at, last_emailed_at";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct EntryPage {
@@ -423,7 +500,7 @@ fn csv_cell(value: &str) -> String {
 }
 
 pub fn to_csv(entries: &[Entry]) -> String {
-    let mut out = String::from("email,name,business_name,business_type,building,locale,source,status,utm_source,utm_campaign,referrer_host,joined_at,last_emailed_at\n");
+    let mut out = String::from("email,name,business_name,business_type,building,locale,source,status,utm_source,utm_campaign,referrer_host,joined_at,verified_at,last_emailed_at\n");
     for e in entries {
         let row = [
             e.email.as_str(),
@@ -438,6 +515,7 @@ pub fn to_csv(entries: &[Entry]) -> String {
             &e.utm_campaign,
             &e.referrer_host,
             &e.created_at.to_rfc3339(),
+            &e.verified_at.map(|t| t.to_rfc3339()).unwrap_or_default(),
             &e.last_emailed_at.map(|t| t.to_rfc3339()).unwrap_or_default(),
         ];
         out.push_str(&row.iter().map(|c| csv_cell(c)).collect::<Vec<_>>().join(","));
@@ -446,7 +524,7 @@ pub fn to_csv(entries: &[Entry]) -> String {
     out
 }
 
-const AUDIENCE_SQL: &str = "status <> 'unsubscribed' AND ($1::text IS NULL OR email ILIKE '%' || $1 || '%' OR name ILIKE '%' || $1 || '%' OR business_name ILIKE '%' || $1 || '%') \
+const AUDIENCE_SQL: &str = "status NOT IN ('pending', 'unsubscribed') AND ($1::text IS NULL OR email ILIKE '%' || $1 || '%' OR name ILIKE '%' || $1 || '%' OR business_name ILIKE '%' || $1 || '%') \
      AND ($2::text IS NULL OR status = $2) AND ($3::text IS NULL OR source = $3) AND ($4::text IS NULL OR business_type = $4)";
 
 pub async fn reach(pool: &PgPool, audience: &Filter) -> Result<i64, sqlx::Error> {
@@ -706,13 +784,15 @@ pub async fn close_beta(pool: &PgPool, by: Uuid) -> Result<i64, sqlx::Error> {
     let mut tx = pool.begin().await?;
     sqlx::query("UPDATE platform_access SET beta = 'closed', changed_by = $1, changed_at = now() WHERE singleton").bind(by).execute(&mut *tx).await?;
     let moved = sqlx::query(
-        "INSERT INTO waitlist_entries (email, name, locale, source, priority, user_id, status) \
+        "INSERT INTO waitlist_entries (email, name, locale, source, priority, user_id, status, verified_at) \
          SELECT lower(wc.email), COALESCE(p.display_name, ''), COALESCE(pref.language, 'id'), 'beta', true, u.id, \
-                CASE WHEN COALESCE(pref.email_promos, false) THEN 'waiting' ELSE 'unsubscribed' END \
+                CASE WHEN COALESCE(pref.email_promos, false) THEN 'waiting' ELSE 'unsubscribed' END, now() \
          FROM users u JOIN web_credentials wc ON wc.user_id = u.id \
          LEFT JOIN user_profiles p ON p.user_id = u.id LEFT JOIN user_preferences pref ON pref.user_id = u.id \
          WHERE u.deleted_at IS NULL AND u.erased_at IS NULL AND NOT nomi_is_staff(u.id) \
-         ON CONFLICT ((lower(email))) DO UPDATE SET priority = true, user_id = EXCLUDED.user_id",
+         ON CONFLICT ((lower(email))) DO UPDATE SET priority = true, user_id = EXCLUDED.user_id, \
+             verified_at = COALESCE(waitlist_entries.verified_at, now()), \
+             status = CASE WHEN waitlist_entries.status = 'pending' THEN EXCLUDED.status ELSE waitlist_entries.status END",
     )
     .execute(&mut *tx)
     .await?

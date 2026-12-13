@@ -2,7 +2,7 @@
 
 - **Status:** `building`
 - **Domain:** MARKET
-- **Routes:** `/(public)/waitlist`, `/(public)/waitlist/joined`
+- **Routes:** `/(public)/waitlist`, `/(public)/waitlist/joined`, `/(public)/waitlist/verify/[token]`
 - **Backend:** `routes/waitlist.rs`, `waitlist.rs`, `routes/admin_waitlist.rs`, `nomi-worker/src/waitlist_mail.rs`
 - **Preview:** `/waitlist`
 - **PR:** #523

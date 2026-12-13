@@ -2,7 +2,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use chrono::NaiveDate;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use nomi_auth::extractor::AuthClaims;
@@ -39,15 +39,36 @@ pub async fn join(State(state): State<AppState>, headers: HeaderMap, Json(input)
     if crate::disposable_email::is_blocked(&email) {
         return Err(error(StatusCode::BAD_REQUEST, "disposable_email"));
     }
+    if let Some((_, domain)) = email.rsplit_once('@') {
+        if crate::dns::resolver().has_mx(domain).await == crate::dns::MxCheck::Missing {
+            return Err(error(StatusCode::BAD_REQUEST, "invalid_email_domain"));
+        }
+    }
     let ip_hash = waitlist::address_hash(client_address(&headers).as_deref());
     match waitlist::join(&state.pool, &input, &ip_hash).await.map_err(failed)? {
-        Joined::Added { id, .. } => {
-            waitlist::spawn_welcome(state.pool.clone(), id);
+        Joined::Added { id, .. } | Joined::Resend { id } => {
+            waitlist::spawn_verification(state.pool.clone(), id);
             Ok(StatusCode::ACCEPTED)
         }
         Joined::AlreadyOn => Ok(StatusCode::ACCEPTED),
         Joined::Closed => Err(error(StatusCode::CONFLICT, "waitlist_closed")),
         Joined::TooMany => Err(error(StatusCode::TOO_MANY_REQUESTS, "rate_limited")),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct VerifyInput {
+    pub token: String,
+}
+
+pub async fn verify(State(state): State<AppState>, Json(input): Json<VerifyInput>) -> Result<Json<waitlist::VerifiedEntry>, ApiError> {
+    let token = input.token.trim();
+    if token.is_empty() {
+        return Err(error(StatusCode::NOT_FOUND, "invalid_token"));
+    }
+    match waitlist::verify(&state.pool, token).await.map_err(failed)? {
+        Some(entry) => Ok(Json(entry)),
+        None => Err(error(StatusCode::NOT_FOUND, "invalid_token")),
     }
 }
 

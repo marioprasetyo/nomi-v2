@@ -1,4 +1,4 @@
-use crate::support::App;
+use crate::support::{self, App};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use nomi_mail::MemoryMailer;
@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use sqlx::PgPool;
 
 async fn join_from(app: &App, body: Value, address: &str) -> (StatusCode, Value) {
+    let _ = support::dns();
     let request = Request::builder()
         .method("POST")
         .uri("/api/waitlist")
@@ -37,6 +38,15 @@ async fn joining_twice_keeps_one_entry_and_answers_the_same(pool: PgPool) {
     assert!(!ip_hash.contains("198.51"), "the address is only kept hashed");
 }
 
+async fn verify_email(app: &App, pool: &PgPool, email: &str) -> (StatusCode, Value) {
+    let token: String = sqlx::query_scalar("SELECT verify_token FROM waitlist_entries WHERE lower(email) = lower($1)")
+        .bind(email)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    app.call("POST", "/api/waitlist/verify", None, Some(json!({ "token": token }))).await
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn bad_addresses_are_refused(pool: PgPool) {
     let app = App::new(pool);
@@ -44,6 +54,27 @@ async fn bad_addresses_are_refused(pool: PgPool) {
     assert_eq!((status, body["error"].as_str()), (StatusCode::BAD_REQUEST, Some("invalid_email")));
     let (status, body) = join_from(&app, json!({ "email": "x@mailinator.com" }), "198.51.100.7").await;
     assert_eq!((status, body["error"].as_str()), (StatusCode::BAD_REQUEST, Some("disposable_email")));
+    let (status, body) = join_from(&app, json!({ "email": "budi@no-mx.invalid" }), "198.51.100.7").await;
+    assert_eq!((status, body["error"].as_str()), (StatusCode::BAD_REQUEST, Some("invalid_email_domain")));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn verification_confirms_pending_entry_and_is_idempotent(pool: PgPool) {
+    let app = App::new(pool.clone());
+    assert_eq!(join(&app, "budi@kopisenja.id").await, StatusCode::ACCEPTED);
+    assert_eq!(entry_status(&pool, "budi@kopisenja.id").await.as_deref(), Some("pending"));
+
+    let (status, body) = verify_email(&app, &pool, "budi@kopisenja.id").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!((body["email"].as_str(), body["status"].as_str(), body["already_verified"].as_bool()), (Some("budi@kopisenja.id"), Some("waiting"), Some(false)));
+    assert_eq!(entry_status(&pool, "budi@kopisenja.id").await.as_deref(), Some("waiting"));
+
+    let (status, body) = verify_email(&app, &pool, "budi@kopisenja.id").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["already_verified"].as_bool(), Some(true));
+
+    let (status, body) = app.call("POST", "/api/waitlist/verify", None, Some(json!({ "token": "nonexistent" }))).await;
+    assert_eq!((status, body["error"].as_str()), (StatusCode::NOT_FOUND, Some("invalid_token")));
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -116,13 +147,17 @@ async fn entries_filter_and_export_without_formulas(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_wave_goes_to_its_audience_once_and_respects_unsubscribes(pool: PgPool) {
     let app = App::new(pool.clone());
-    for email in ["a@contoh.id", "b@contoh.id", "c@contoh.id"] {
+    for email in ["a@contoh.id", "b@contoh.id", "c@contoh.id", "unverified@contoh.id"] {
         join_from(&app, json!({ "email": email }), email).await;
+    }
+    for email in ["a@contoh.id", "b@contoh.id", "c@contoh.id"] {
+        assert_eq!(verify_email(&app, &pool, email).await.0, StatusCode::OK);
     }
     let token: String = sqlx::query_scalar("SELECT unsubscribe_token FROM waitlist_entries WHERE email = 'c@contoh.id'").fetch_one(&pool).await.unwrap();
     let (status, _) = app.call("POST", "/api/email/unsubscribe", None, Some(json!({ "token": token }))).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     assert_eq!(entry_status(&pool, "c@contoh.id").await.as_deref(), Some("unsubscribed"));
+    assert_eq!(entry_status(&pool, "unverified@contoh.id").await.as_deref(), Some("pending"));
 
     let admin = app.admin("mario@nomi.build").await;
     let (status, draft) = app
@@ -151,6 +186,7 @@ async fn a_wave_goes_to_its_audience_once_and_respects_unsubscribes(pool: PgPool
 async fn a_test_send_goes_only_to_the_admin(pool: PgPool) {
     let app = App::new(pool.clone());
     join(&app, "budi@kopisenja.id").await;
+    verify_email(&app, &pool, "budi@kopisenja.id").await;
     let admin = app.admin("mario@nomi.build").await;
     let (_, draft) = app.send("POST", "/api/admin/waitlist/campaigns", &admin, json!({ "subject": "Coba", "body": "Tes." })).await;
     let id = draft["id"].as_str().unwrap();

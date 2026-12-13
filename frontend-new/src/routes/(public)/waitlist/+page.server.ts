@@ -50,7 +50,9 @@ export const actions: Actions = {
 		}
 		if (response.status === 400) {
 			const { code } = await readApiError(response);
-			return reject(400, code === 'disposable_email' ? 'email_disposable' : 'email_invalid');
+			const problem: JoinProblem =
+				code === 'disposable_email' ? 'email_disposable' : code === 'invalid_email_domain' ? 'email_domain_invalid' : 'email_invalid';
+			return reject(400, problem);
 		}
 		if (response.status === 409) return reject(409, 'closed');
 		if (response.status === 429) return reject(429, 'rate_limited');

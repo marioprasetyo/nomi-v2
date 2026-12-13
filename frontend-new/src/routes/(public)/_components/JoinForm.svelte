@@ -40,7 +40,15 @@
 	const status: WaitlistStatus = $derived(
 		!open || shown === 'closed' ? 'closed' : submitting ? 'submitting' : offline ? 'offline' : shown === 'failed' || shown === 'rate_limited' ? 'error' : 'idle',
 	);
-	const emailError = $derived(shown === 'email_invalid' ? m.waitlist_email_invalid() : shown === 'email_disposable' ? m.waitlist_email_disposable() : undefined);
+	const emailError = $derived(
+		shown === 'email_invalid'
+			? m.waitlist_email_invalid()
+			: shown === 'email_disposable'
+				? m.waitlist_email_disposable()
+				: shown === 'email_domain_invalid'
+					? m.waitlist_email_domain_invalid()
+					: undefined,
+	);
 
 	const copy: WaitlistFormCopy = $derived({
 		emailLabel: m.waitlist_form_email(),

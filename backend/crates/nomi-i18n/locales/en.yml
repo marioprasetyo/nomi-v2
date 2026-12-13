@@ -287,6 +287,13 @@ export:
   ready_title: "Your data is ready"
   ready_body: "The copy of your Nomi data you asked for is ready. Download it from Settings › Terms & privacy within 7 days."
 waitlist:
+  verify_subject: "Confirm your email for the Nomi waiting list"
+  verify_title: "Confirm your email"
+  verify_title_named: "Confirm your email, %{name}"
+  verify_intro: "One quick click to confirm your email and lock in your spot on the Nomi waiting list."
+  verify_launch: "Nomi launches on %{date}. Once confirmed, we'll write before then — not often."
+  verify_ignore: "Didn't sign up? You can safely ignore this email."
+  verify_action: "Confirm my email"
   welcome_subject: "You're on the Nomi waiting list"
   welcome_title: "Thanks for joining!"
   welcome_title_named: "Thanks for joining, %{name}!"
