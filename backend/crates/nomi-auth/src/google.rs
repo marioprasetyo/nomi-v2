@@ -58,7 +58,7 @@ impl From<sqlx::Error> for SignInError {
 
 pub enum Purpose {
     /// Not signed in yet. `invite_code` joins that organization when the account is new.
-    SignIn { invite_code: Option<String> },
+    SignIn { invite_code: Option<String>, attribution: crate::onboarding::Attribution },
     /// Add Google to this signed-in user.
     Link { user_id: Uuid },
 }
@@ -71,18 +71,21 @@ pub async fn start(pool: &PgPool, config: &GoogleSignInConfig, purpose: Purpose)
         rand::thread_rng().fill_bytes(&mut bytes);
         hex::encode(bytes)
     };
-    let (kind, user_id, invite_code) = match purpose {
-        Purpose::SignIn { invite_code } => ("sign_in", None, invite_code.filter(|c| !c.trim().is_empty())),
-        Purpose::Link { user_id } => ("link", Some(user_id), None),
+    let (kind, user_id, invite_code, attribution) = match purpose {
+        Purpose::SignIn { invite_code, attribution } => {
+            ("sign_in", None, invite_code.filter(|c| !c.trim().is_empty()), Some(attribution.cleaned()).filter(|a| !a.is_empty()))
+        }
+        Purpose::Link { user_id } => ("link", Some(user_id), None, None),
     };
     sqlx::query("DELETE FROM google_sign_in_states WHERE created_at < now() - interval '10 minutes'").execute(pool).await?;
     // Kept with the state: the code is traded with the address Google was sent to.
-    sqlx::query("INSERT INTO google_sign_in_states (state, purpose, user_id, invite_code, redirect_uri) VALUES ($1, $2, $3, $4, $5)")
+    sqlx::query("INSERT INTO google_sign_in_states (state, purpose, user_id, invite_code, redirect_uri, attribution) VALUES ($1, $2, $3, $4, $5, $6)")
         .bind(&state)
         .bind(kind)
         .bind(user_id)
         .bind(&invite_code)
         .bind(&config.redirect_uri)
+        .bind(attribution.map(sqlx::types::Json))
         .execute(pool)
         .await?;
 
@@ -115,14 +118,16 @@ struct UserInfo {
 /// Finishes a Google sign-in: checks the state, asks Google who this is, then signs in, creates
 /// the account, or links Google, as the state's purpose says.
 pub async fn finish(pool: &PgPool, http: &reqwest::Client, config: &GoogleSignInConfig, code: &str, state: &str) -> Result<Finished, SignInError> {
-    let pending: Option<(String, Option<Uuid>, Option<String>, Option<String>)> = sqlx::query_as(
+    type Pending = (String, Option<Uuid>, Option<String>, Option<String>, Option<sqlx::types::Json<crate::onboarding::Attribution>>);
+    let pending: Option<Pending> = sqlx::query_as(
         "DELETE FROM google_sign_in_states WHERE state = $1 AND created_at > now() - interval '10 minutes' \
-         RETURNING purpose, user_id, invite_code, redirect_uri",
+         RETURNING purpose, user_id, invite_code, redirect_uri, attribution",
     )
     .bind(state)
     .fetch_optional(pool)
     .await?;
-    let (purpose, link_user, invite_code, sent_to) = pending.ok_or(SignInError::Expired)?;
+    let (purpose, link_user, invite_code, sent_to, attribution) = pending.ok_or(SignInError::Expired)?;
+    let attribution = attribution.map(|a| a.0).unwrap_or_default();
     let redirect_uri = sent_to.unwrap_or_else(|| config.redirect_uri.clone());
 
     let response = http
@@ -199,7 +204,7 @@ pub async fn finish(pool: &PgPool, http: &reqwest::Client, config: &GoogleSignIn
         .clone()
         .or_else(|| info.name.as_deref().and_then(|n| n.split_whitespace().next()).map(str::to_string))
         .unwrap_or_else(|| email.split('@').next().unwrap_or("My").to_string());
-    let user_id = create_account(pool, &email, &info.sub, info.name.as_deref(), &first_name, invite_code.as_deref()).await?;
+    let user_id = create_account(pool, &email, &info.sub, info.name.as_deref(), &first_name, invite_code.as_deref(), &attribution).await?;
     Ok(Finished::SignedIn { user_id, email, is_new: true })
 }
 
@@ -226,6 +231,7 @@ async fn create_account(
     name: Option<&str>,
     first_name: &str,
     invite_code: Option<&str>,
+    attribution: &crate::onboarding::Attribution,
 ) -> Result<Uuid, SignInError> {
     let unusable_password = {
         use rand::RngCore;
@@ -260,6 +266,7 @@ async fn create_account(
         return Err(SignInError::InvalidInvite);
     }
     crate::beta::note_signup(&mut tx, user_id, email).await?;
+    crate::onboarding::open(&mut tx, user_id, attribution).await?;
 
     if let Some(name) = name.map(str::trim).filter(|n| !n.is_empty()) {
         sqlx::query("INSERT INTO user_profiles (user_id, display_name) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING")

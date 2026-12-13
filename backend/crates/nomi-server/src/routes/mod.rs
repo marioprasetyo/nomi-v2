@@ -47,6 +47,7 @@ pub mod memory;
 pub mod gen_ui_sources;
 pub mod money;
 pub mod notifications;
+pub mod onboarding;
 pub mod orgs;
 pub mod usage;
 pub mod voice;

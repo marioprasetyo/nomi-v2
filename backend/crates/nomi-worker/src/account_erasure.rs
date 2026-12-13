@@ -90,6 +90,7 @@ pub const CLASSIFICATION: &[Classified] = &[
     erase("channel_identities", "user_id", "chat channel ids (anonymised instead while a workspace's kept chat still shows their messages)"),
     // Profile, settings and preferences.
     erase("user_profiles", "user_id", PERSONAL),
+    erase("user_onboarding", "user_id", PERSONAL),
     erase("user_preferences", "user_id", PERSONAL),
     erase("user_home_visits", "user_id", PERSONAL),
     erase("user_llm_selections", "user_id", PERSONAL),
@@ -375,6 +376,7 @@ pub const ERASE_STEPS: &[Step] = &[
     step("mcp_servers", "DELETE FROM mcp_servers WHERE user_id = $1"),
     step("user_preferences", "DELETE FROM user_preferences WHERE user_id = $1"),
     step("user_profiles", "DELETE FROM user_profiles WHERE user_id = $1"),
+    step("user_onboarding", "DELETE FROM user_onboarding WHERE user_id = $1"),
     step("user_home_visits", "DELETE FROM user_home_visits WHERE user_id = $1"),
     step("notifications", "DELETE FROM notifications WHERE user_id = $1"),
     step("notification_settings", "DELETE FROM notification_settings WHERE user_id = $1"),

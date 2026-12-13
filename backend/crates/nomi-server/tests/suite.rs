@@ -83,6 +83,8 @@ mod message_rerun_routes;
 mod message_steps;
 #[path = "suite/multi_device.rs"]
 mod multi_device;
+#[path = "suite/onboarding_routes.rs"]
+mod onboarding_routes;
 #[path = "suite/organizations.rs"]
 mod organizations;
 #[path = "suite/orgs_routes.rs"]
