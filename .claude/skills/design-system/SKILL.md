@@ -8,7 +8,7 @@ description: How Nomi's Design System (v4 $lib/ui and legacy v3 $lib/ds) is stru
 ## Structure & Source of Truth
 
 - **New Nomi v4 Design System (`frontend-new/src/lib/ui/`):** Single source of truth for the redesigned product (`/redesign`) and the Interfere-style visual portal (`/ds`).
-  - Ordered one-way layers: `tokens.css` → `primitives/` (14) → `blocks/` (21) → `shells/` (4) → routes.
+  - Ordered one-way layers: `tokens.css` → `primitives/` → `blocks/` → `shells/` → routes. `INDEX.md` lists every component.
   - Imports go strictly one way (`primitives` never import `blocks` or `shells`; `blocks` never import `shells`).
   - Two-way component index: `frontend-new/src/lib/ui/INDEX.md` (lint-enforced by `src/lib/ui/lint/uiSystemLint.test.ts`).
   - Visual showcase portal: `http://localhost:5175/ds` (`frontend-new/src/routes/ds/`).
@@ -45,6 +45,10 @@ description: How Nomi's Design System (v4 $lib/ui and legacy v3 $lib/ds) is stru
 - **Not `transition: all` or `h-screen`:** List exact transitioned properties and use `100dvh`.
 - **Not comments in component code:** Keep code self-explanatory via names, types, and structure.
 - **Exceptions:** `tokens.css` (OKLCH definitions), `src/lib/ds/agents/shapes.ts` (mascot SVG paths).
+
+## Craft
+
+- Judgment calls and v4 values for motion, multi-step flows, sheets, gates, forms, type, color and surfaces live in `nomi-interface-craft` (`.claude/skills/nomi-interface-craft/SKILL.md`). Read it before building a screen, form, transition or flow.
 
 ## Verification
 

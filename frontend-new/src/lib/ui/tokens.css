@@ -9,6 +9,8 @@
 	--nv-r-pill: 999px;
 	--nv-dur-fast: 120ms;
 	--nv-dur-base: 180ms;
+	--nv-dur-menu: 250ms;
+	--nv-dur-sheet: 400ms;
 	--nv-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
 	--nv-bg: oklch(0.142 0.006 260);
