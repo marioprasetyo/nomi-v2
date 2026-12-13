@@ -247,8 +247,12 @@ async fn org_support_keys_respect_admin_whitelist_and_track_sub_sessions(pool: P
     let creator = register(router.clone(), &pool, "creator@acme.test", false).await;
     let other = register(router.clone(), &pool, "other@acme.test", false).await;
 
-    let (_, creator_me) = send(router.clone(), "GET", "/api/auth/me", Some(&creator), None).await;
-    let creator_id = creator_me["sub"].as_str().unwrap().to_string();
+    let creator_id: String = sqlx::query_scalar::<_, Uuid>("SELECT user_id FROM web_credentials WHERE email = $1")
+        .bind("creator@acme.test")
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+        .to_string();
     let (_, creator_orgs) = send(router.clone(), "GET", "/api/orgs", Some(&creator), None).await;
     let creator_org_id = creator_orgs["orgs"][0]["id"].as_str().unwrap().to_string();
     let (_, other_orgs) = send(router.clone(), "GET", "/api/orgs", Some(&other), None).await;
