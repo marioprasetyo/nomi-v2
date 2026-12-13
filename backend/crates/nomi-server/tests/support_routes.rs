@@ -375,6 +375,36 @@ async fn org_support_keys_respect_admin_whitelist_and_track_sub_sessions(pool: P
         .unwrap();
     assert_eq!(msg_count, 4);
 
+    // Top-level GET /api/sessions shows the parent support chat (with sub_session_count = 1),
+    // NOT individual visitor sub-sessions.
+    let (status, top_sessions) = send(router.clone(), "GET", "/api/sessions", Some(&creator), None).await;
+    assert_eq!(status, StatusCode::OK, "{top_sessions}");
+    let sessions_arr = top_sessions["sessions"].as_array().unwrap();
+    assert!(sessions_arr.iter().any(|s| s["id"] == parent_session_id.to_string() && s["sub_session_count"] == 1));
+    assert!(!sessions_arr.iter().any(|s| s["id"] == sub_session_id.to_string()));
+
+    // GET /api/sessions/:parent_id/sub-sessions returns the visitor sub-session.
+    let (status, sub_list) = send(
+        router.clone(),
+        "GET",
+        &format!("/api/sessions/{parent_session_id}/sub-sessions"),
+        Some(&creator),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{sub_list}");
+    assert_eq!(sub_list["parent"]["id"], parent_session_id.to_string());
+    let sub_arr = sub_list["sessions"].as_array().unwrap();
+    assert_eq!(sub_arr.len(), 1);
+    assert_eq!(sub_arr[0]["id"], sub_session_id.to_string());
+    assert_eq!(sub_arr[0]["external_ref_id"], "visitor-42");
+
+    // GET /api/sessions/:sub_id returns metadata including parent_session_id and parent_title.
+    let (status, single_sub) = send(router.clone(), "GET", &format!("/api/sessions/{sub_session_id}"), Some(&creator), None).await;
+    assert_eq!(status, StatusCode::OK, "{single_sub}");
+    assert_eq!(single_sub["parent_session_id"], parent_session_id.to_string());
+    assert_eq!(single_sub["parent_title"], "Support: Portfolio AI");
+
     // PATCH rotates webhook secret and supports switching GenUI source to llms_txt/url.
     let (status, updated) = send(
         router.clone(),
