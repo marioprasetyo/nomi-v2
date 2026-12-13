@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { Bell, Brain, Building2, Cpu, LogOut, Plug, Scale, Settings2, User, Users } from '@lucide/svelte';
+	import { Bell, Brain, Building2, Cpu, Layers, LogOut, Plug, Scale, Settings2, User, Users } from '@lucide/svelte';
 	import { m } from '$lib/paraglide/messages';
 	import { phoneView } from '$lib/phone.svelte';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
@@ -38,6 +38,7 @@
 				{ href: '/settings/crew', icon: Users, label: m.settings_crew(), meta: data.crew.rows.length ? String(data.crew.rows.length) : undefined, mono: true },
 				{ href: '/settings/models', icon: Cpu, label: m.settings_models() },
 				{ href: '/settings/memory', icon: Brain, label: m.settings_memory() },
+				{ href: '/settings/gen-ui', icon: Layers, label: m.settings_gen_ui() },
 			],
 		},
 		{

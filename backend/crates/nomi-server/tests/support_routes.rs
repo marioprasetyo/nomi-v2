@@ -104,6 +104,7 @@ async fn support_answers_from_articles_and_drafts_the_gaps(pool: PgPool) {
     let (status, answer) = send(router.clone(), "POST", "/api/support/v1/ask", Some(&secret), Some(json!({ "question": "How do I get a refund?", "customer": "c-1" }))).await;
     assert_eq!(status, StatusCode::OK, "{answer}");
     assert_eq!(answer["answered"], true);
+    assert_eq!(answer["gen_ui_enabled"], false);
     assert_eq!(answer["sources"][0]["title"], "Getting a refund");
 
     // One it doesn't cover is drafted for the admins, once however often it's asked.
@@ -129,11 +130,22 @@ async fn support_answers_from_articles_and_drafts_the_gaps(pool: PgPool) {
     assert_eq!(status, StatusCode::OK, "{published}");
     let (_, open) = send(router.clone(), "GET", "/api/admin/support/drafts", Some(&admin), None).await;
     assert!(open.as_array().unwrap().is_empty());
+    let (status, _) = send(
+        router.clone(),
+        "POST",
+        "/api/gen-ui-sources",
+        Some(&admin),
+        Some(json!({ "name": "Support UI", "kind": "markdown", "content": "# Button", "select": true })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
     let (_, answer) = send(router.clone(), "POST", "/api/support/v1/ask", Some(&secret), Some(json!({ "question": "How do I export data?" }))).await;
     assert_eq!(answer["answered"], true);
+    assert_eq!(answer["gen_ui_enabled"], true);
 
     let (_, questions) = send(router.clone(), "GET", "/api/admin/support/questions", Some(&admin), None).await;
     assert_eq!(questions.as_array().unwrap().len(), 4);
+    assert_eq!(questions[0]["gen_ui_enabled"], true);
 
     // A revoked key stops working.
     let key_id = key["id"].as_str().unwrap();
@@ -331,6 +343,7 @@ async fn org_support_keys_respect_admin_whitelist_and_track_sub_sessions(pool: P
     .await;
     assert_eq!(status, StatusCode::OK, "{ans1}");
     assert_eq!(ans1["answered"], true);
+    assert_eq!(ans1["gen_ui_enabled"], true);
     assert_eq!(ans1["session_id"], "visitor-42");
     let sub_session_id: Uuid = ans1["sub_session_id"].as_str().unwrap().parse().unwrap();
 
@@ -362,17 +375,23 @@ async fn org_support_keys_respect_admin_whitelist_and_track_sub_sessions(pool: P
         .unwrap();
     assert_eq!(msg_count, 4);
 
-    // PATCH rotates webhook secret.
+    // PATCH rotates webhook secret and supports switching GenUI source to llms_txt/url.
     let (status, updated) = send(
         router.clone(),
         "PATCH",
         &format!("/api/orgs/{creator_org_id}/support/keys/{key_id}"),
         Some(&creator),
-        Some(json!({ "rotate_webhook_secret": true })),
+        Some(json!({
+            "rotate_webhook_secret": true,
+            "gen_ui_source_type": "llms_txt",
+            "gen_ui_url": "https://example.com/llms.txt"
+        })),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{updated}");
     assert_ne!(updated["webhook_secret"].as_str().unwrap(), webhook_secret);
+    assert_eq!(updated["gen_ui_source_type"], "llms_txt");
+    assert_eq!(updated["gen_ui_url"], "https://example.com/llms.txt");
 
     // Admin switches mode to "on" -> other user now sees feature enabled.
     let (status, _) = send(

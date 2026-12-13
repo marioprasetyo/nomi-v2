@@ -280,6 +280,24 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/memory/:memory_id", delete(memory_routes::delete_my_memory).put(memory_routes::edit_my_memory))
         .route("/api/memory/:memory_id/confirm", post(memory_routes::confirm_my_memory))
         .route(
+            "/api/gen-ui-sources",
+            get(crate::routes::gen_ui_sources::list).post(crate::routes::gen_ui_sources::create),
+        )
+        .route(
+            "/api/gen-ui-sources/selected",
+            put(crate::routes::gen_ui_sources::select),
+        )
+        .route(
+            "/api/gen-ui-sources/:id",
+            get(crate::routes::gen_ui_sources::get_one)
+                .put(crate::routes::gen_ui_sources::update)
+                .delete(crate::routes::gen_ui_sources::delete),
+        )
+        .route(
+            "/api/gen-ui-sources/:id/refresh",
+            post(crate::routes::gen_ui_sources::refresh),
+        )
+        .route(
             "/api/personality/history",
             get(personality_routes::get_personality_history),
         )

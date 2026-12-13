@@ -44,6 +44,7 @@ pub mod maintenance;
 pub mod waitlist;
 pub mod admin_waitlist;
 pub mod memory;
+pub mod gen_ui_sources;
 pub mod money;
 pub mod notifications;
 pub mod orgs;
