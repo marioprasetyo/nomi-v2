@@ -251,6 +251,14 @@ pub const PLAYGROUND: SectionDef = SectionDef {
     ],
 };
 
+pub const SUPPORT_FEATURE: SectionDef = SectionDef {
+    name: "support_feature",
+    fields: &[
+        saved_only("mode", Kind::Choice(&["off", "whitelist", "on"])),
+        saved_only("whitelist", Kind::Text),
+    ],
+};
+
 /// The built-in crew members an admin switched off for everyone (Admin → Agents): `off` is their
 /// agent types, comma-separated. Nothing saved: every member is on. Not one of `SECTIONS`: it
 /// has its own page, not a form in Admin → Configuration.
@@ -259,7 +267,8 @@ pub const CREW: SectionDef = SectionDef { name: "crew", fields: &[saved_only("of
 /// The field of `CREW` that lists the members switched off.
 const CREW_OFF: &str = "off";
 
-pub const SECTIONS: [&SectionDef; 14] = [&ATTACHMENTS, &STORAGE, &GOOGLE, &GITHUB, &SMTP, &AGENT_LOOP, &RELAY, &DOMAINS, &PAYMENT, &XENDIT, &DOKU, &BILLING, &SANDBOX, &PLAYGROUND];
+pub const SECTIONS: [&SectionDef; 15] =
+    [&ATTACHMENTS, &STORAGE, &GOOGLE, &GITHUB, &SMTP, &AGENT_LOOP, &RELAY, &DOMAINS, &PAYMENT, &XENDIT, &DOKU, &BILLING, &SANDBOX, &PLAYGROUND, &SUPPORT_FEATURE];
 
 pub fn section_named(name: &str) -> Option<&'static SectionDef> {
     SECTIONS.into_iter().find(|s| s.name == name)

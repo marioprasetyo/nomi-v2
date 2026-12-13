@@ -182,10 +182,52 @@ fn parse_sandbox(section: &config::Section) -> Option<SandboxConfig> {
     })
 }
 
+/// Whether `user_id` can use org-level Support keys according to Admin → Configuration → Support
+/// feature (`mode`: `off` | `whitelist` | `on`, `whitelist`: comma-separated user UUIDs).
+pub fn support_feature_enabled_for_section(section: &config::Section, user_id: uuid::Uuid) -> bool {
+    match section.get("mode").as_deref() {
+        Some("on") => true,
+        Some("whitelist") => section
+            .get("whitelist")
+            .unwrap_or_default()
+            .split(',')
+            .filter_map(|id| id.trim().parse::<uuid::Uuid>().ok())
+            .any(|id| id == user_id),
+        _ => false,
+    }
+}
+
+pub async fn support_feature_enabled_for(user_id: uuid::Uuid) -> bool {
+    let section = config::current(&config::SUPPORT_FEATURE).await;
+    support_feature_enabled_for_section(&section, user_id)
+}
+
+pub async fn support_feature_enabled_for_pool(pool: &sqlx::PgPool, settings_key: &[u8; 32], user_id: uuid::Uuid) -> bool {
+    match config::load(pool, Some(settings_key), &config::SUPPORT_FEATURE).await {
+        Ok(saved) => {
+            let section = saved.with_env(|key| std::env::var(key).ok());
+            support_feature_enabled_for_section(&section, user_id)
+        }
+        Err(_) => support_feature_enabled_for(user_id).await,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use uuid::Uuid;
+
+    #[test]
+    fn support_feature_respects_off_whitelist_and_on() {
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        assert!(!support_feature_enabled_for_section(&config::Section::from_pairs([("", ""); 0]), a));
+        assert!(!support_feature_enabled_for_section(&config::Section::from_pairs([("mode", "off")]), a));
+        assert!(support_feature_enabled_for_section(&config::Section::from_pairs([("mode", "on")]), a));
+        let wl = config::Section::from_pairs([("mode", "whitelist"), ("whitelist", &a.to_string())]);
+        assert!(support_feature_enabled_for_section(&wl, a));
+        assert!(!support_feature_enabled_for_section(&wl, b));
+    }
 
     #[test]
     fn rollout_includes_matches_allowlist_and_percent() {
