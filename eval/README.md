@@ -35,3 +35,8 @@ Dispatch `.github/workflows/release-eval.yml` (`workflow_dispatch`) with:
 - `agent`: optional filter (e.g. `design`, `coding`, `money`)
 - `backend_image`: optional pre-built release/staging image tag
 - `provider`, `model`, `replicates`, `judge`: live benchmarking parameters
+
+## Documentation & Baselines
+- [METRICS.md](./METRICS.md) — How per-agent metrics are determined, parameters measured per turn, 3-layer accuracy verification, exact scoring formulas, regression thresholds, and the 12-agent canonical prompt set.
+- [baselines/baseline.md](./baselines/baseline.md) & [baselines/baseline.json](./baselines/baseline.json) — Recorded 12-agent baseline scores used for before/after `--baseline` comparison.
+
