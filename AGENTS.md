@@ -30,5 +30,6 @@ Every non-trivial task is a card on the Nomi Portal board (MCP server `nomi-port
 2. **Branch and PR:** use the branch it returns (`feat/kan-62-…`) and put `Closes KAN-62` in the PR body.
 3. **After opening the PR**, call `nomi_link_pr`; the card moves to Review. On merge, the GitHub webhook moves it to Done.
 4. **Work without a PR** is closed with `nomi_complete_task`.
+5. **Handing a card to a teammate** is `nomi_assign_task` with their name or email; pass `status: todo` when nobody has started it.
 
 No MCP client? Use `scripts/nomi-task.sh` with `NOMI_PORTAL_URL` and `NOMI_PORTAL_TOKEN`.
