@@ -121,6 +121,9 @@ pub struct AskResponse {
     /// Structured GenUI blocks constructed from the key's or request's `ui_catalog`, when enabled.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ui: Option<serde_json::Value>,
+    /// Suggested follow-up questions the visitor can click next (always included when available).
+    #[serde(default)]
+    pub follow_ups: Vec<String>,
     /// External reference session_id echoed back when provided.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub session_id: Option<String>,
@@ -151,6 +154,27 @@ struct ModelReply {
     draft_body: String,
     #[serde(default)]
     ui: Option<serde_json::Value>,
+    #[serde(default)]
+    follow_ups: Vec<String>,
+}
+
+fn normalize_follow_ups(items: Vec<String>) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for item in items {
+        let trimmed = item.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let clipped = clip(trimmed, 160);
+        if seen.insert(clipped.to_lowercase()) {
+            out.push(clipped);
+            if out.len() == 4 {
+                break;
+            }
+        }
+    }
+    out
 }
 
 /// The JSON object in the model's text (it may wrap it in a code fence or a sentence).
@@ -343,16 +367,19 @@ fn system_prompt(
         Some(catalog) => format!(
             "\n\n## GenUI Block Catalog\n\
              Construct a \"ui\" object (`{{\"blocks\": [{{\"type\": \"...\", \"props\": {{...}}}}]}}`) using ONLY \
-             the component types and prop shapes below to visually answer the visitor alongside the short plain-text `answer`:\n\
+             the component types and prop shapes below to visually answer the visitor alongside the short plain-text `answer`.\n\
+             Every response MUST also end `ui.blocks` with a follow-up component block from the catalog below \
+             (using the follow-up / suggested-questions component type defined in the catalog, populated with the \
+             same prompts as `follow_ups`) so the visitor always has clickable next questions:\n\
              {}\n",
             clip(catalog.trim(), 8000)
         ),
         None => String::new(),
     };
     let json_shape = if ui_instruction.is_empty() {
-        "{\"answered\": bool, \"answer\": string, \"used\": [article numbers], \"draft_title\": string, \"draft_body\": string}"
+        "{\"answered\": bool, \"answer\": string, \"follow_ups\": [string], \"used\": [article numbers], \"draft_title\": string, \"draft_body\": string}"
     } else {
-        "{\"answered\": bool, \"answer\": string, \"ui\": {\"blocks\": [{\"type\": string, \"props\": object}]}, \"used\": [article numbers], \"draft_title\": string, \"draft_body\": string}"
+        "{\"answered\": bool, \"answer\": string, \"follow_ups\": [string], \"ui\": {\"blocks\": [{\"type\": string, \"props\": object}]}, \"used\": [article numbers], \"draft_title\": string, \"draft_body\": string}"
     };
     format!(
         "You are the customer support assistant for {product}. Answer ONLY from the knowledge base below; \
@@ -362,6 +389,9 @@ fn system_prompt(
          documented yet and the team has been told, without making anything up. Then draft a knowledge base article \
          for the team: draft_title (a short how-to style title) and draft_body (an outline of what the article should \
          cover, with open questions for the team marked TODO).\n\n\
+         In EVERY reply (whether answered is true or false), include 2 to 4 short, relevant next questions in \
+         `follow_ups` (in the customer's language, grounded in topics from the knowledge base) that help the visitor \
+         continue the conversation.\n\n\
          Reply with only this JSON: {json_shape}{ui_instruction}\n\n## Knowledge base{kb}"
     )
 }
@@ -501,6 +531,7 @@ struct AskOutcome {
     question_id: Uuid,
     ui: Option<serde_json::Value>,
     gen_ui_enabled: bool,
+    follow_ups: Vec<String>,
 }
 
 async fn execute_ask(
@@ -626,6 +657,7 @@ async fn execute_ask(
     let used: Vec<&FoundArticle> = reply.used.iter().filter_map(|n| n.checked_sub(1).and_then(|i| articles.get(i))).collect();
     let sources: Vec<Source> = if answered { used.iter().map(|a| Source { id: a.id, title: a.title.clone() }).collect() } else { Vec::new() };
     let ui = if ui_catalog_str.is_some() { reply.ui } else { None };
+    let follow_ups = normalize_follow_ups(reply.follow_ups);
 
     if let Some(sub_id) = sub_session_id {
         let _ = sqlx::query("INSERT INTO messages (session_id, sender_channel_identity_id, content, agent_display_name) VALUES ($1, NULL, $2, NULL)")
@@ -688,7 +720,7 @@ async fn execute_ask(
             .map_err(internal("failed to draft the knowledge base issue"))?;
     }
 
-    Ok(AskOutcome { answer, answered, sources, question_id, ui, gen_ui_enabled })
+    Ok(AskOutcome { answer, answered, sources, question_id, ui, gen_ui_enabled, follow_ups })
 }
 
 /// `POST /api/support/v1/ask` (support key in `Authorization: Bearer nsk_...`).
@@ -763,6 +795,7 @@ pub async fn ask(
                         "answered": outcome.answered,
                         "answer": outcome.answer,
                         "ui": outcome.ui,
+                        "follow_ups": outcome.follow_ups,
                         "sources": outcome.sources,
                         "metadata": bg_metadata,
                     });
@@ -797,6 +830,7 @@ pub async fn ask(
                 sources: Vec::new(),
                 question_id: request_id,
                 ui: None,
+                follow_ups: Vec::new(),
                 session_id: ext_session_id,
                 sub_session_id,
                 status: Some("pending"),
@@ -827,6 +861,7 @@ pub async fn ask(
             sources: outcome.sources,
             question_id: outcome.question_id,
             ui: outcome.ui,
+            follow_ups: outcome.follow_ups,
             session_id: ext_session_id,
             sub_session_id,
             status: Some("completed"),
@@ -1599,12 +1634,46 @@ mod tests {
 
     #[test]
     fn replies_are_read_from_wrapped_json() {
-        let reply = parse_reply("Sure:\n```json\n{\"answered\": true, \"answer\": \"Go to Settings.\", \"used\": [1], \"ui\": [{\"type\": \"card\"}]}\n```").unwrap();
+        let reply = parse_reply(
+            "Sure:\n```json\n{\"answered\": true, \"answer\": \"Go to Settings.\", \"follow_ups\": [\"How do I invite teammates?\"], \"used\": [1], \"ui\": {\"blocks\": [{\"type\": \"FollowUpChips\"}]}}\n```",
+        )
+        .unwrap();
         assert!(reply.answered);
         assert_eq!(reply.answer, "Go to Settings.");
+        assert_eq!(reply.follow_ups, vec!["How do I invite teammates?"]);
         assert_eq!(reply.used, vec![1]);
         assert!(reply.ui.is_some());
         assert!(parse_reply("no json here").is_none());
+    }
+
+    #[test]
+    fn normalize_follow_ups_trims_dedups_and_caps_at_four() {
+        let items = vec![
+            "  Show your Rust projects ".to_string(),
+            "".to_string(),
+            "show your rust projects".to_string(),
+            "How can I contact you?".to_string(),
+            "What is your tech stack?".to_string(),
+            "Are you open to freelance?".to_string(),
+            "Fifth question should be dropped".to_string(),
+        ];
+        assert_eq!(
+            normalize_follow_ups(items),
+            vec![
+                "Show your Rust projects",
+                "How can I contact you?",
+                "What is your tech stack?",
+                "Are you open to freelance?",
+            ]
+        );
+    }
+
+    #[test]
+    fn system_prompt_asks_for_follow_ups_and_catalog_block() {
+        let prompt = system_prompt("Portfolio", &[], Some("# Bio"), None, Some("- FollowUpChips { items: string[] }"));
+        assert!(prompt.contains("\"follow_ups\": [string]"));
+        assert!(prompt.contains("end `ui.blocks` with a follow-up component block"));
+        assert!(prompt.contains("FollowUpChips"));
     }
 
     #[test]
