@@ -287,6 +287,13 @@ export:
   ready_title: "Datamu sudah siap"
   ready_body: "Salinan data Nomi yang kamu minta sudah siap. Unduh dari Pengaturan › Ketentuan & privasi dalam 7 hari."
 waitlist:
+  verify_subject: "Konfirmasi email kamu untuk daftar tunggu Nomi"
+  verify_title: "Konfirmasi email kamu"
+  verify_title_named: "Konfirmasi email kamu, %{name}"
+  verify_intro: "Satu klik aja buat konfirmasi email dan ngunci tempat kamu di daftar tunggu Nomi."
+  verify_launch: "Nomi rilis %{date}. Setelah dikonfirmasi, kamu bakal dapet kabar dari kita sebelum rilis — nggak bakal sering kok."
+  verify_ignore: "Merasa nggak daftar? Abaikan aja email ini."
+  verify_action: "Konfirmasi email"
   welcome_subject: "Kamu udah gabung daftar tunggu Nomi"
   welcome_title: "Makasih udah gabung!"
   welcome_title_named: "Makasih udah gabung, %{name}!"

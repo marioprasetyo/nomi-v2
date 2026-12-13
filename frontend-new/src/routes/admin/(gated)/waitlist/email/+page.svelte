@@ -25,7 +25,19 @@
 	const canManage = $derived(can(data.access, 'waitlist', 'manage'));
 
 	const any = { value: '', label: m.admin_waitlist_any() };
-	const statusOptions = [any, ...ENTRY_STATUSES.map((value) => ({ value, label: { waiting: m.admin_waitlist_status_waiting, emailed: m.admin_waitlist_status_emailed, joined: m.admin_waitlist_status_joined, unsubscribed: m.admin_waitlist_status_unsubscribed }[value]() }))];
+	const statusOptions = [
+		any,
+		...ENTRY_STATUSES.map((value) => ({
+			value,
+			label: {
+				pending: m.admin_waitlist_status_pending,
+				waiting: m.admin_waitlist_status_waiting,
+				emailed: m.admin_waitlist_status_emailed,
+				joined: m.admin_waitlist_status_joined,
+				unsubscribed: m.admin_waitlist_status_unsubscribed,
+			}[value](),
+		})),
+	];
 	const sourceOptions = [any, ...SOURCES.map((value) => ({ value, label: { form: m.admin_waitlist_source_form, beta: m.admin_waitlist_source_beta }[value]() }))];
 	const typeOptions = [
 		any,

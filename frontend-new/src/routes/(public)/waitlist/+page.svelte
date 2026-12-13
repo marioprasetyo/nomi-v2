@@ -55,7 +55,7 @@
 		<h1 id="wl-title" class="wl-h1">{m.waitlist_hero_title()}</h1>
 		<p class="wl-lead">{lead}</p>
 		<div class="wl-form">
-			<JoinForm labelHidden open={data.status.open} closedMessage={data.status.closedMessage} email={initialEmail} {problem} bind:building />
+			<JoinForm labelHidden open={data.status.open} closedMessage={data.status.closedMessage} email={initialEmail} {problem} turnstileSiteKey={data.turnstileSiteKey} theme={data.theme} bind:building />
 		</div>
 	</div>
 </section>
@@ -109,7 +109,7 @@
 
 	<div class="wl-end">
 		<p class="wl-signoff">{m.waitlist_signoff({ date })}</p>
-		<JoinForm variant="inline" labelHidden open={data.status.open} closedMessage={data.status.closedMessage} email={initialEmail} />
+		<JoinForm variant="inline" labelHidden open={data.status.open} closedMessage={data.status.closedMessage} email={initialEmail} turnstileSiteKey={data.turnstileSiteKey} theme={data.theme} />
 		<p class="wl-signature">
 			<span class="wl-signers" aria-hidden="true">
 				{#each signers as agent (agent)}

@@ -21,12 +21,13 @@
 	const number = (value: number) => value.toLocaleString(language === 'en' ? 'en-GB' : 'id-ID');
 
 	const statusLabels: Record<Entry['status'], () => string> = {
+		pending: m.admin_waitlist_status_pending,
 		waiting: m.admin_waitlist_status_waiting,
 		emailed: m.admin_waitlist_status_emailed,
 		joined: m.admin_waitlist_status_joined,
 		unsubscribed: m.admin_waitlist_status_unsubscribed,
 	};
-	const statusKinds: Record<Entry['status'], 'idle' | 'working' | 'live' | 'failed'> = { waiting: 'idle', emailed: 'working', joined: 'live', unsubscribed: 'failed' };
+	const statusKinds: Record<Entry['status'], 'idle' | 'working' | 'live' | 'failed'> = { pending: 'idle', waiting: 'idle', emailed: 'working', joined: 'live', unsubscribed: 'failed' };
 	const sourceLabels: Record<Entry['source'], () => string> = { form: m.admin_waitlist_source_form, beta: m.admin_waitlist_source_beta };
 	const typeLabels: Record<Entry['business_type'], () => string> = {
 		umkm: m.waitlist_type_umkm,

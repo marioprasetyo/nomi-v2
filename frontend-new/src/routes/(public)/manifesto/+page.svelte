@@ -207,7 +207,7 @@
 	<h2 id="mf-join-title" class="mf-reply-title">{m.manifesto_join_title()}</h2>
 	<p class="mf-reply-lead">{m.manifesto_join_lead({ date })}</p>
 	<div class="mf-reply-form">
-		<JoinForm variant="inline" labelHidden open={data.status.open} closedMessage={data.status.closedMessage} />
+		<JoinForm variant="inline" labelHidden open={data.status.open} closedMessage={data.status.closedMessage} turnstileSiteKey={data.turnstileSiteKey} theme={data.theme} />
 	</div>
 {/snippet}
 
