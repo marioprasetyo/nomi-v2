@@ -11,10 +11,31 @@ function event(form?: Record<string, string>, reply: (call: BackendCall) => Resp
 }
 
 describe('configuration', () => {
-	it('reads every section and where each value comes from', async () => {
-		const { api, event: loading } = event();
-		expect(await load(loading)).toEqual({ configuration: { ok: true, data: { sections: [], can_manage: true } } });
-		expect(api.calls[0].url).toBe('http://api.test/api/admin/configuration');
+	it('reads every section and shared dev Relay status', async () => {
+		const devRelay = {
+			shipyard_configured: true,
+			images_configured: true,
+			can_provision: true,
+			state: 'not_provisioned',
+			url: null,
+			version: null,
+			shipyard_org: 'nomi-platform',
+			shipyard_app: 'nomi-dev-relay',
+			step: null,
+			error: null,
+			updated_at: null,
+		};
+		const { api, event: loading } = event(undefined, (call) =>
+			call.url.endsWith('/relay/dev') ? json(devRelay) : json({ sections: [], can_manage: true }),
+		);
+		expect(await load(loading)).toEqual({
+			configuration: { ok: true, data: { sections: [], can_manage: true } },
+			sharedDevRelay: devRelay,
+		});
+		expect(api.calls.map((c) => c.url)).toEqual([
+			'http://api.test/api/admin/configuration',
+			'http://api.test/api/admin/configuration/relay/dev',
+		]);
 	});
 
 	it('saves one section’s values, an empty one going back to the environment', async () => {
@@ -43,5 +64,28 @@ describe('configuration', () => {
 
 		const other = event({ section: 'smtp' });
 		expect(await actions.test(other.event)).toMatchObject({ status: 400 });
+	});
+
+	it('provisions the shared dev Relay on Shipyard', async () => {
+		const status = {
+			shipyard_configured: true,
+			images_configured: true,
+			can_provision: true,
+			state: 'creating',
+			url: null,
+			version: '0.1.5',
+			shipyard_org: 'nomi-platform',
+			shipyard_app: 'nomi-dev-relay',
+			step: 'preparing the backend app',
+			error: null,
+			updated_at: null,
+		};
+		const { api, event: provisioning } = event(undefined, () => json(status, 202));
+		expect(await actions.provisionRelayDev(provisioning)).toMatchObject({
+			action: 'provisionRelayDev',
+			ok: true,
+			data: { section: 'relay', status },
+		});
+		expect(api.calls[0]).toMatchObject({ method: 'POST', url: 'http://api.test/api/admin/configuration/relay/dev/provision' });
 	});
 });

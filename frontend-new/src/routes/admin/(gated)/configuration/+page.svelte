@@ -12,6 +12,7 @@
 	import TextField from '$lib/ds/inputs/TextField.svelte';
 	import Button from '$lib/ds/actions/Button.svelte';
 	import LoadFailed from '$lib/admin/ui/LoadFailed.svelte';
+	import RelayConfigSection from './RelayConfigSection.svelte';
 	import SandboxConfigSection from './SandboxConfigSection.svelte';
 	import SupportFeatureConfigSection from './SupportFeatureConfigSection.svelte';
 
@@ -35,6 +36,24 @@
 				{section}
 				{canManage}
 				feedback={mine('save', section.name)
+					? form?.ok
+						? { ok: true }
+						: { ok: false, detail: form && !form.ok ? form.problem?.message || undefined : undefined }
+					: null}
+			/>
+		{:else if section.name === 'relay'}
+			<RelayConfigSection
+				{section}
+				{canManage}
+				sharedDevRelay={mine('provisionRelayDev', section.name) && form?.ok && 'status' in form.data
+					? (form.data as { status: import('$lib/admin/api').SharedDevRelayStatus }).status
+					: data.sharedDevRelay}
+				feedback={mine('save', section.name)
+					? form?.ok
+						? { ok: true }
+						: { ok: false, detail: form && !form.ok ? form.problem?.message || undefined : undefined }
+					: null}
+				provisionFeedback={mine('provisionRelayDev', section.name)
 					? form?.ok
 						? { ok: true }
 						: { ok: false, detail: form && !form.ok ? form.problem?.message || undefined : undefined }
