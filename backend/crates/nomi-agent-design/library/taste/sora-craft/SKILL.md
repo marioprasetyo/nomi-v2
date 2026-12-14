@@ -1,8 +1,8 @@
 ---
 name: sora-craft
-description: "Read first: Nomi's unified craft rulebook blending Taste Skill, Impeccable, Interface Design, Emil Kowalski, and DS v4 Interface Craft — Operate/Persuade/Read modes, 14 trade-matched palettes, concentric radii, typography, anti-slop copy, and collision-free .pen execution."
-license: "MIT / Apache-2.0 (adapted from Leonxlnx/taste-skill, pbakaus/impeccable, Dammyjay93/interface-design, emilkowalski/skills, and Nomi DS v4 Interface Craft)"
-source: "Nomi Design Library (taste-skill, impeccable, interface-design, emilkowalski/skills, and nomi-interface-craft)"
+description: "Read first: Nomi's unified craft rulebook blending Taste Skill, Impeccable, Interface Design, Emil Kowalski, Tactile Design, and DS v4 Interface Craft — Operate/Persuade/Read modes, 14 trade-matched palettes, tactile surface layering, typography, anti-slop copy, and collision-free .pen execution."
+license: "MIT / Apache-2.0 (adapted from Leonxlnx/taste-skill, pbakaus/impeccable, Dammyjay93/interface-design, emilkowalski/skills, kosta4a/tactile-design, and Nomi DS v4 Interface Craft)"
+source: "Nomi Design Library (taste-skill, impeccable, interface-design, emilkowalski/skills, tactile-design, and nomi-interface-craft)"
 ---
 # Sora Craft: Build With Taste, Precision & Conviction
 
@@ -43,8 +43,8 @@ Pick ONE committed palette below (or the user's brand colors). Fill **exactly on
 - Semantic status colors (`#16A34A` / `#34D399` healthy, `#D97706` / `#F59E0B` warning, `#DC2626` / `#F87171` error) carry operational meaning only, paired with an icon or text label (never color alone).
 - Verify WCAG AA contrast (`>= 4.5:1` body, `>= 3:1` display/UI/chart marks) against the **actual surface behind the text** (never put dark hex labels on dark swatches or light text over bright un-scrimmed photos).
 
-## 3. Interface Precision (Concentric Geometry, Type & Copy)
-- **Concentric radius:** `outer_radius = inner_radius + padding` (up to `24px` padding; e.g., `8px` button inside `6px` padding sits inside a `14px` container). Shadows express elevation; borders express structure. Outline photos at `1px` `rgba(0,0,0,0.1)` (light) or `rgba(255,255,255,0.12)` (dark).
+## 3. Interface Precision (Concentric Geometry, Tactile Roles, Type & Copy)
+- **Concentric radius & tactile controls:** `outer_radius = inner_radius + padding` (up to `24px` padding; e.g., `8px` button inside `6px` padding sits inside a `14px` container). Shadows express elevation; borders express structure. **No grey-filled secondary buttons in light mode** (they read as disabled — use crisp white + subtle ring/shadow). **Rectangles belong to the surface** (page/dialog actions); **round pills belong to content** (filters, copy, inline chips). **Destructive triggers** stay quiet white/secondary with red ink on the page — reserve solid red fill strictly for the final confirm inside a dialog. **Match the neighbor** (sibling controls/cards match height, radius, and padding) and place actions **above** the data they act on. Outline photos at `1px` `rgba(0,0,0,0.1)` (light) or `rgba(255,255,255,0.12)` (dark).
 - **Typography & rhythm:** Pick ONE Google Fonts pairing (`Plus Jakarta Sans` / `Inter` + `IBM Plex Mono` for software/fintech; `Fraunces` / `Newsreader` + `Plus Jakarta Sans` for editorial/cafe; `Space Grotesk` + `Inter` + `IBM Plex Mono` for devtools). Max `5-6` size steps, display `>= 2.2x` body, readable floor `>= 12px` captions / `>= 15-16px` mobile body, display line-height `~1.05-1.15` with tight negative tracking (`-0.025em`), body line-height `1.45-1.6`, measure `45-75ch`.
 - **Aligned numbers & columns:** Always set `tabularNums: true` and right-align amounts/prices (`+ Rp 150.000`, `- Rp 189.000`) in a fixed or `justifyContent: "space-between"` row with `width: "fill_container"` on the left column so numbers align vertically down every ledger/table!
 - **Icons:** Match stroke weight (`1.5-1.75px`) to text weight, align optically (`2px` tighter padding on icon side of icon+label buttons), and use verified Lucide icon names (`qr-code`, `scan-line`, `smartphone`, `wifi`, `gamepad-2`, `shield-check`, `heart-pulse`, `layout-grid`, `percent`, `tag`, `arrow-up-right`, `arrow-down-left`, `plus-circle`, `home`, `clock`, `user`, `bell`, `zap`, `trending-up`, `shopping-bag`, etc.). Never leave empty boxes where an icon belongs.
