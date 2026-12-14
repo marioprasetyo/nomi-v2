@@ -139,6 +139,14 @@ const LUCIDE_PATHS: Record<string, string> = {
 	'x': 'M18 6L6 18M6 6l12 12',
 	'x-circle': 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM15 9l-6 6M9 9l6 6',
 	'zap': 'M13 2L3 14h9l-1 8 10-12h-9l1-8Z',
+	'calendar-check': 'M3 4h18v18H3zM16 2v4M8 2v4M3 10h18M9 16l2 2 4-4',
+	'clipboard-check': 'M8 2h8v4H8zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14l2 2 4-4',
+	'flask-conical': 'M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2M8.5 2h7M7 16h10',
+	'microscope': 'M6 18h8M3 22h18M14 22a7 7 0 1 0 0-14h-1M9 14h2M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2ZM12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3',
+	'monitor': 'M2 3h20v14H2zM8 21h8M12 17v4',
+	'pill': 'M10.5 20.5l10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7ZM8.5 8.5l7 7',
+	'stethoscope': 'M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4M20 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
+	'video': 'M23 7l-7 5 7 5V7ZM2 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z',
 };
 
 const LUCIDE_ALIASES: Record<string, string> = {
@@ -222,6 +230,12 @@ const LUCIDE_ALIASES: Record<string, string> = {
 	'transfer': 'arrow-up-right',
 	'trash': 'trash-2',
 	'triangle-alert': 'alert-triangle',
+	'desktop': 'monitor',
+	'doctor': 'stethoscope',
+	'lab': 'flask-conical',
+	'medicine': 'pill',
+	'screen': 'monitor',
+	'telehealth': 'video',
 	'voucher': 'ticket',
 	'wallet-cards': 'wallet',
 	'water': 'droplets',
