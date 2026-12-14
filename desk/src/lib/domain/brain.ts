@@ -125,7 +125,7 @@ export const BRAIN_SECTIONS: BrainSectionMeta[] = [
 	{ id: 'overview', label: 'Overview', summary: 'Product promise, legal operator, domains, and stealth naming rule.' },
 	{ id: 'crew', label: 'The Crew', summary: '12 built-in specialist agents, crates, approvals, and custom crew.' },
 	{ id: 'architecture', label: 'Architecture', summary: '5 workspaces, 48 backend crates, Relay BaaS, Desk, and Native KMP.' },
-	{ id: 'design', label: 'UX & Design', summary: 'Code-first DS v4: user stories, design loop, lint and guards, 20 skills, tokens, and craft rules.' },
+	{ id: 'design', label: 'UX & Design', summary: 'Code-first DS v4: user stories, design loop, lint and guards, bundled skills, tokens, and craft rules.' },
 	{ id: 'playbook', label: 'Playbook', summary: 'Local dev boot, staging PR base, Desk releases, and code rules.' },
 	{ id: 'roadmap', label: 'Team & Roadmap', summary: 'Live portal roster, live GTM plan, shipped milestones, and open backlog.' },
 	{ id: 'onboarding', label: 'Onboarding', summary: 'Interactive Day 0 to Week 1 checklist by role.' },
@@ -414,7 +414,7 @@ export const SOURCE_OF_TRUTH_ORDER = [
 	{ rank: '2', source: 'frontend-new/src/lib/ui/INDEX.md', role: 'Two-way CI-enforced component index listing every primitive, block, shell, and when not to use each one.' },
 	{ rank: '3', source: 'http://localhost:5175/ds & /redesign', role: 'Live interactive Design System Portal (Desktop/Tablet/Mobile switcher + Copy code) and full redesigned app preview.' },
 	{ rank: '4', source: 'docs/ux/INDEX.md + docs/ux/flows/', role: 'One user story per page: routes, happy path, five states, viewports, and the $lib/ui blocks used. Status follows production; add one with node scripts/new-user-story.mjs.' },
-	{ rank: '5', source: 'AGENTS.md + docs/design-engineering-guide.md', role: 'Code-first craft rules, zero-to-PR designer playbook, and 20 pre-bundled skills in .agents/skills/ and .claude/skills/.' },
+	{ rank: '5', source: 'AGENTS.md + docs/design-engineering-guide.md', role: 'Code-first craft rules, zero-to-PR designer playbook, and the pre-bundled design skills in .agents/skills/ and .claude/skills/.' },
 ];
 
 export const UX_GATES = [
@@ -463,6 +463,7 @@ export type DesignSkillDoc = { name: string; group: 'craft' | 'workflow' | 'nomi
 
 export const DESIGN_SKILLS: DesignSkillDoc[] = [
 	{ name: 'design-system', group: 'nomi', use: 'Nomi DS v4 structure, user stories, Rule 0 and the "not X, use Y" rules. Loads for any UI work in frontend-new or desk.' },
+	{ name: 'nomi-interface-craft', group: 'nomi', use: 'Judgment and v4 values learned from the Interfaces magazine: when to animate, motion tokens, multi-step flows, sheets, gates, forms and the hand-off checklist.' },
 	{ name: 'build-design', group: 'nomi', use: 'Turn a Figma frame or a design image into UI built from $lib/ui tokens and components.' },
 	{ name: 'better-interface', group: 'craft', use: 'One ranked review of a screen or flow across accessibility, layout, writing, type, colour, UI and motion.' },
 	{ name: 'better-accessibility', group: 'craft', use: 'Keyboard and focus, ARIA, accessible names, forms, announcements, motion and zoom against WCAG 2.2.' },
@@ -544,7 +545,7 @@ export const LOCAL_DEV_COMMANDS: CommandStep[] = [
 	{
 		title: 'Zero-setup designer & agent bootstrap (fresh clone)',
 		command: './scripts/bootstrap-designer.sh',
-		detail: 'Wires .githooks/commit-msg (zero AI attribution), verifies all 20 bundled skills, installs frontend-new deps, and prints /ds & /redesign URLs.',
+		detail: 'Wires .githooks/commit-msg (zero AI attribution), verifies every bundled skill, installs frontend-new deps, and prints /ds & /redesign URLs.',
 	},
 	{
 		title: 'Create a feature branch off latest staging',
@@ -633,7 +634,7 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
 		phase: 'Day 0',
 		roles: ['engineer', 'product'],
 		title: 'Clone the monorepo and run the 1-command bootstrap',
-		detail: 'Wires .githooks (enforcing zero AI attribution), installs frontend-new dependencies, and verifies all 20 pre-bundled design & engineering skills.',
+		detail: 'Wires .githooks (enforcing zero AI attribution), installs frontend-new dependencies, and verifies every pre-bundled design & engineering skill.',
 		command: './scripts/bootstrap-designer.sh',
 	},
 	{
@@ -706,8 +707,8 @@ export const AGENT_HARNESS_STEPS = [
 	},
 	{
 		step: '3',
-		title: 'Use the 20 pre-bundled skills & code-first gates',
-		detail: 'Opening the repo auto-loads AGENTS.md and all 20 skills (.agents/skills/ & .claude/skills/). Read the page\'s story in docs/ux/INDEX.md, build UI from src/lib/ui/INDEX.md, pass uiSystemLint.test.ts + uxFlowLint.test.ts + svelte-check, keep zero code comments, and enforce zero AI attribution.',
+		title: 'Use the pre-bundled skills & code-first gates',
+		detail: 'Opening the repo auto-loads AGENTS.md and every bundled skill (.agents/skills/ & .claude/skills/). Read the page\'s story in docs/ux/INDEX.md, build UI from src/lib/ui/INDEX.md, pass uiSystemLint.test.ts + uxFlowLint.test.ts + svelte-check, keep zero code comments, and enforce zero AI attribution.',
 	},
 	{
 		step: '4',
@@ -750,10 +751,10 @@ Repo rules:
 	{
 		id: 'design-engineer',
 		role: 'Design Engineer · Zero-Setup (Page Flows & DS v4)',
-		whenToUse: 'Use for any UI, user story, or Design System PR in frontend-new/. The 20 design skills load on clone.',
+		whenToUse: `Use for any UI, user story, or Design System PR in frontend-new/. The ${DESIGN_SKILLS.length} design skills load on clone.`,
 		prompt: `Role: Nomi Design Engineer (code-first).
 Read first: AGENTS.md, docs/ux/INDEX.md (user stories), frontend-new/src/lib/ui/INDEX.md, and docs/design-engineering-guide.md.
-Skills: the 20 design skills (design-system + 19 interfaces.dev skills) are bundled in .agents/skills/ and .claude/skills/.
+Skills: the ${DESIGN_SKILLS.length} design skills (design-system, nomi-interface-craft and 19 interfaces.dev skills) are bundled in .agents/skills/ and .claude/skills/. Read .claude/skills/nomi-interface-craft/SKILL.md before building a screen, form, transition or flow.
 
 Track the work on Portal:
 - Call nomi_start_task before writing code and use the branch it returns. Put "Closes KAN-<n>" in the PR body and call nomi_link_pr right after opening the PR. No MCP client: scripts/nomi-task.sh.
@@ -775,6 +776,7 @@ Backend boundary:
 
 Done means:
 - All 5 states (Empty, Loading, Error, Populated, Mobile), checked at Desktop 1280×800, Tablet 820×1180, and Mobile 390×844 with 320px reflow, in Dark and Light.
+- Every animation has a reduced-motion form and was watched at 0.125× speed. The PR lists what you saw running and what you did not; anything unseen is called unverified.
 - cd frontend-new && npx vitest run --project unit src/lib/ui/lint/ src/lib/ds/lint/ && npm run check, plus npm run test:twins when $lib/ds changed.
 - Branch from origin/$(.github/scripts/pr-base.sh) and open one PR into that staging branch with Desktop and Mobile screenshots, CI green, zero code comments, and zero AI attribution.`,
 	},

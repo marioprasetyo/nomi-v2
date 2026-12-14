@@ -14,7 +14,9 @@
 - **One-way layers & closed props:** `tokens.css` → `primitives/` → `blocks/` → `shells/` → `routes`. Keep `$lib/ui/` presentational (no `$app/*`, `$lib/server/*`, or `fetch()`). Use closed TypeScript unions only (no boolean look flags); `class` is for external placement only.
 - **5 mandatory states & 3 viewports:** Every user-facing screen ships **Empty, Loading, Error, Populated, Mobile** and is checked at **Desktop (`1280×800`)**, **Tablet (`820×1180`)**, and **Mobile (`390×844` / `320px` reflow)** in **Dark & Light** modes.
 - **Mechanical gates (Edit → Lint → Visual QA):** Before pushing UI changes, run `cd frontend-new && npx vitest run --project unit src/lib/ui/lint/ src/lib/ds/lint/` and `npx svelte-check --tsconfig ./tsconfig.json`. Zero code comments, zero raw hex in `<style>`, zero `transition: all`, zero AI attribution.
-- **Bundled skills & playbook:** All 20 design skills (`design-system` + 19 `interfaces.dev` skills) are pre-bundled in `.agents/skills/` and `.claude/skills/`. Full zero-to-PR workflow: [docs/design-engineering-guide.md](docs/design-engineering-guide.md).
+- **Interface craft:** Read `.claude/skills/nomi-interface-craft/SKILL.md` before building a screen, form, transition or flow. It holds what we learned from every Interfaces issue, mapped onto `--nv-*` tokens and Svelte 5: when not to animate, motion tokens, multi-step flows, sheets, gates and forms.
+- **Report what you saw:** After a visual change, screenshot it at 390 and 1280 wide and look. List what you saw running and what you did not; anything unseen is "unverified".
+- **Bundled skills & playbook:** The design skills (`design-system`, `nomi-interface-craft` and 19 `interfaces.dev` skills) are pre-bundled in `.agents/skills/` and `.claude/skills/`. Full zero-to-PR workflow: [docs/design-engineering-guide.md](docs/design-engineering-guide.md).
 ## Backend boundary for `frontend-new`
 
 - A branch that starts in `frontend-new/` edits only `frontend-new/**` and `.github/workflows/frontend-new.yml`. The backend is read, never changed — not even when the API lacks what a designed flow needs.
