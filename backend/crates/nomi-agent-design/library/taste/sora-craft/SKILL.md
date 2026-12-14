@@ -1,22 +1,24 @@
 ---
 name: sora-craft
-description: "Read first: Nomi's unified craft rulebook blending Taste Skill, Impeccable, and DS v4 Interface Craft — Operate vs Persuade architecture, 14 trade-matched palettes, concentric radii, typography, anti-slop copy, and collision-free .pen execution."
-license: "MIT / Apache-2.0 (adapted from Leonxlnx/taste-skill, pbakaus/impeccable, and Nomi DS v4 Interface Craft)"
-source: "Nomi Design Library (github.com/Leonxlnx/taste-skill, github.com/pbakaus/impeccable, and .claude/skills/nomi-interface-craft)"
+description: "Read first: Nomi's unified craft rulebook blending Taste Skill, Impeccable, Interface Design, Emil Kowalski, and DS v4 Interface Craft — Operate/Persuade/Read modes, 14 trade-matched palettes, concentric radii, typography, anti-slop copy, and collision-free .pen execution."
+license: "MIT / Apache-2.0 (adapted from Leonxlnx/taste-skill, pbakaus/impeccable, Dammyjay93/interface-design, emilkowalski/skills, and Nomi DS v4 Interface Craft)"
+source: "Nomi Design Library (taste-skill, impeccable, interface-design, emilkowalski/skills, and nomi-interface-craft)"
 ---
 # Sora Craft: Build With Taste, Precision & Conviction
 
-Read this alongside `styles-index` before proposing directions, and alongside `sora-critique` and `pen-format` before drawing. Decide mode, palette, type, icons, and real copy BEFORE placing a single node.
+Read this alongside `styles-index` before proposing directions, and alongside `sora-critique` and `pen-format` before drawing. Decide mode, domain concepts, palette, type, icons, one unmistakable product signature, and real copy BEFORE placing a single node.
 
-## 1. Choose the Mode First (Operate vs. Persuade)
+## 1. Choose the Mode First (Operate vs. Persuade vs. Read)
 - **OPERATE** (*POS, fintech wallets, SaaS dashboards, admin tools, booking/ops apps*):
   - The screen must read immediately as a sharp, usable product of its category: clear navigation (`<= 5` top-level items), scannable work areas, `tabular-nums` on every price/metric/counter, real operational states, and `>= 44px` touch targets.
-  - Keep `90-95%` of surfaces crisp neutral (`#FFFFFF` / `#F8F9FA` light; `#09090B` / `#141416` dark). Separate groups with space, tonal surface shifts, or single-edge hairlines (`{"bottom": 1}`) — **NEVER** wrap every quick-action, service tile, KPI, and row in uniform 1px 4-sided grey boxes ("border soup").
+  - Keep `90-95%` of surfaces crisp neutral (`#FFFFFF` / `#F8F9FA` light; `#09090B` / `#141416` dark), stepping elevation by a few percent lightness within **one** subtle hue family (sidebar shares the canvas + subtle hairline rather than an unrelated color). Separate groups with space, tonal surface shifts, or single-edge hairlines (`{"bottom": 1}`) — **NEVER** wrap every quick-action, service tile, KPI, and row in uniform 1px 4-sided grey boxes ("border soup").
   - The visual world lends **ONLY four things**: typography, committed palette, density, and **one signature move** (e.g., an obsidian balance card, a crisp timeline rail, a quiet live ledger).
 - **PERSUADE** (*hospitality, cafes, roasteries, studios, product launches, marketing sites*):
   - The visual world owns the ground, surface material, and editorial rhythm — never a generic white template with one accent sticker.
   - Expose the real primary action in the first viewport (booking slots, menu order, live interactive preview) paired with bespoke `_images/...` imagery.
   - Vary composition across sections (asymmetric editorial lead, full-bleed photo band, hairline ledger, direct action band). Never repeat identical 3-column card grids.
+- **READ** (*docs, knowledge bases, specs, changelogs, long-form reading tools*):
+  - The frame (masthead, TOC rail, ground, section openers) carries the product's world so covering the logo still tells you whose docs you are reading, while the reading column stays quiet (`65-75ch` measure, crisp anchor hierarchy, generous heading top margin) so nothing competes with prose.
 
 ## 2. Deal a Trade-Matched Palette (One Color, One Meaning)
 Pick ONE committed palette below (or the user's brand colors). Fill **exactly one primary action per view** with the accent; neutral ink handles active tabs and secondary buttons:

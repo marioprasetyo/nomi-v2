@@ -1,12 +1,19 @@
-# Design-System & Motion Spec Reference (DS v4 Craft for Koda Handoff)
+# Design-System & Motion Spec Reference (DS v4 + Emil Kowalski Craft for Koda Handoff)
 
-Distilled from Nomi's `better-design-system`, `better-motion`, and `nomi-interface-craft` skills. Attach relevant specs verbatim in `create_handoff` when the approved design includes multi-step flows, bottom sheets, or rich transitions.
+Distilled from Nomi's `better-design-system`, `better-motion`, `nomi-interface-craft`, and `emilkowalski/skills` (MIT). Attach relevant specs verbatim in `create_handoff` when the approved design includes multi-step flows, bottom sheets, mobile web screens, or rich transitions.
 
-## 1. Exact Motion Timings & Easing
-- **Duration follows size:** Small micro-controls (`120-160ms`), popovers/dropdowns (`160-200ms`), sheets/dialogs/page swaps (`240-320ms`). Exits are `20-30%` shorter and travel less distance than enters.
-- **Easing:** Always ease-out (`cubic-bezier(0.16, 1, 0.3, 1)` or `cubic-bezier(0.2, 0.8, 0.2, 1)`) for entrances; never ease-in on an entrance, never elastic bounce.
-- **Scale follows element size:** Small button press `0.96-0.97`; menu/popover enter `0.96 -> 1`; full dialog/gate enter `0.98 -> 1`. Scale strictly from the trigger side (popover from trigger edge, centered dialog from center, corner badge from corner).
-- **First render stays still:** Default initial page state never animates in on mount. Disable transitions during light/dark theme switches so surfaces flip cleanly together.
+## 1. Animation Frequency Decision Framework (Should It Animate At All?)
+| Interaction Frequency | Motion Decision |
+|---|---|
+| **100+×/day** (keyboard shortcuts, command palette toggle, fast list nav) | **Zero animation.** Instant response always beats decoration. |
+| **10s/day** (hover fills, tab switches, row focus) | Minimal or none (`100-150ms` color/opacity only). |
+| **Occasional** (modals, drawers, dropdowns, toasts) | Standard purposeful transition (`< 300ms`; drawers/toasts up to `400ms`). |
+| **Rare / first-run** (onboarding, completion receipt, celebrations) | Measured delight (staggered entrance, gentle spring). |
+
+- **Exact timings & easing:** Small micro-controls (`100-160ms`), tooltips/popovers (`125-200ms`), dropdowns/selects (`150-250ms`), sheets/dialogs/page swaps (`240-320ms`). Exits are `20-30%` shorter and travel less distance than enters.
+- **Custom curves (never `ease-in` on entrances, never cartoon bounce):** Enter/interactive `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`; on-screen movement `--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1)`; mobile drawer `--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1)`. Prefer interruptible springs for drag/gesture-driven motion.
+- **Scale & perceived speed:** Button press `scale(0.97)` on `:active`; never animate from `scale(0)` (start at `scale(0.95-0.96)` + `opacity: 0` from trigger `transform-origin`; modals stay centered). Add `filter: blur(2px)` briefly during subtle icon/label swaps if the cut feels abrupt. Make subsequent toolbar tooltips open **instantly** (skip delay & animation) once one is already open.
+- **First render stays still:** Default initial page state never animates in on mount. Disable transitions during light/dark theme switches so surfaces flip cleanly together. Only animate GPU-composited properties (`transform`, `opacity`, `clip-path`, `filter`) — never `transition: all`.
 - **Review at 0.25x speed:** Remind Koda to verify complex multi-step transitions slowed down to spot clipped labels, blank overlap frames, or 1px layout shifts.
 
 ## 2. Standard Flow Patterns (Svelte 5 Cues)
@@ -15,6 +22,13 @@ Distilled from Nomi's `better-design-system`, `better-motion`, and `nomi-interfa
 - **Mobile bottom sheets:** Sheet rises while backdrop fades; vertical drag-to-dismiss activates after `3px` from handle/header (`touch-action: none`), follows 1:1 downward with `5%` upward resistance, commits past 50% height or fast flick; trap focus inside and restore on close.
 - **Mandatory gates (consent / terms / payment confirm):** No drag-to-dismiss, no backdrop click close, no Escape close; calm entrance (`opacity + 8px rise + scale 0.98`).
 
-## 3. Agent-Friendly Component Library Rules
+## 3. Mobile-Native Web Polish (For Koda Handoff)
+- **No sticky hover after tap:** Gate hover styles behind `@media (hover: hover) and (pointer: fine)` and set `-webkit-tap-highlight-color: transparent` with explicit `:active` feedback (`scale(0.97)`).
+- **No iOS input auto-zoom:** Keep every `<input>`, `<textarea>`, and `<select>` at `>= 16px` font size on mobile viewports.
+- **Real mobile viewport & safe areas:** Use `100dvh` (not `100vh`) and pad sticky headers/tab bars with `env(safe-area-inset-top)` / `env(safe-area-inset-bottom)`.
+- **Clean touch & scroll containment:** `touch-action: pan-y` on horizontal carousels, `overscroll-behavior: contain` on scrollable drawers/modals, `user-select: none` on buttons/tabs, and `Intl.PluralRules` for dynamic counts (never `"1 members"`).
+- **Theme browser surfaces:** Match `::selection`, `caret-color`, focus rings, scrollbars, and `text-underline-offset` to the product palette.
+
+## 4. Agent-Friendly Component Library Rules
 - Keep one flat component index listing every primitive and composite with its file path, closed variant props, and explicit "when NOT to use" boundary.
 - Pair every visual token with a single semantic purpose so Koda never hardcodes arbitrary Tailwind colors (`bg-[#...]`) over system tokens.
