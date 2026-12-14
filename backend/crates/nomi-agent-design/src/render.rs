@@ -327,7 +327,7 @@ fn layout_pen_screens(
         let expanded = expand_node(raw_screen, &ctx, 0, &mut diagnostics);
         let screen_x = resolve_number(expanded.get("x"), &ctx, &mut diagnostics).unwrap_or(0.0);
         let screen_y = resolve_number(expanded.get("y"), &ctx, &mut diagnostics).unwrap_or(0.0);
-        let node = layout_node(&expanded, &ctx, None, None, &mut diagnostics);
+        let node = layout_node(&expanded, &ctx, None, None, None, &mut diagnostics);
 
         laid_out_screens.push(LaidOutScreen {
             id,
@@ -1136,6 +1136,7 @@ fn layout_node(
     ctx: &ResolveCtx<'_>,
     avail_w: Option<f64>,
     avail_h: Option<f64>,
+    parent_bg: Option<[f64; 3]>,
     diagnostics: &mut Vec<String>,
 ) -> LaidOutNode {
     let kind = node_str(raw, "type").unwrap_or("frame").to_string();
@@ -1147,6 +1148,19 @@ fn layout_node(
     let radii = parse_radii(raw.get("cornerRadius"), ctx, diagnostics);
     let stroke = parse_stroke(raw.get("stroke"), ctx, diagnostics);
     let shadows = parse_shadows(raw.get("effect"), ctx, diagnostics);
+
+    let mut effective_bg = parent_bg;
+    for fill in &fills {
+        if let ResolvedFill::Solid(hex) = fill {
+            if let Some((rgb, alpha)) = parse_rgb_alpha(hex) {
+                let a = alpha * opacity;
+                effective_bg = Some(match effective_bg {
+                    Some(prev) => blend_rgb(rgb, a, prev),
+                    None => rgb,
+                });
+            }
+        }
+    }
 
     let w_spec = parse_size(raw.get("width"), ctx, diagnostics);
     let h_spec = parse_size(raw.get("height"), ctx, diagnostics);
@@ -1175,11 +1189,13 @@ fn layout_node(
         };
         let icon_stroke = stroke.unwrap_or_else(|| {
             let mut color_diag = Vec::new();
+            let on_dark_parent = parent_bg.is_some_and(|bg| relative_luminance(bg) < 0.25);
             let color = fills
                 .last()
                 .and_then(ResolvedFill::solid_hex)
                 .map(str::to_string)
                 .or_else(|| resolve_color(raw.get("color").or_else(|| raw.get("fill")), ctx, &mut color_diag))
+                .or_else(|| if on_dark_parent { Some("#FFFFFF".to_string()) } else { None })
                 .or_else(|| lookup_var("$color-foreground", ctx).and_then(Value::as_str).map(str::to_string))
                 .unwrap_or_else(|| "#111111".to_string());
             let thickness = resolve_number(raw.get("strokeWidth"), ctx, diagnostics).unwrap_or(1.75);
@@ -1414,7 +1430,7 @@ fn layout_node(
                 for rc in &raw_children {
                     let cx = resolve_number(rc.get("x"), ctx, diagnostics).unwrap_or(0.0);
                     let cy = resolve_number(rc.get("y"), ctx, diagnostics).unwrap_or(0.0);
-                    let mut child = layout_node(rc, ctx, inner_w, inner_h, diagnostics);
+                    let mut child = layout_node(rc, ctx, inner_w, inner_h, effective_bg, diagnostics);
                     child.x = cx;
                     child.y = cy;
                     content_w = content_w.max(cx + child.w);
@@ -1467,9 +1483,9 @@ fn layout_node(
                     first_pass.push(None);
                 } else {
                     let child = if is_vertical {
-                        layout_node(rc, ctx, inner_w, None, diagnostics)
+                        layout_node(rc, ctx, inner_w, None, effective_bg, diagnostics)
                     } else {
-                        layout_node(rc, ctx, None, inner_h, diagnostics)
+                        layout_node(rc, ctx, None, inner_h, effective_bg, diagnostics)
                     };
                     fixed_main += if is_vertical { child.h } else { child.w };
                     first_pass.push(Some(child));
@@ -1493,9 +1509,9 @@ fn layout_node(
                     Some(c) => c,
                     None => {
                         if is_vertical {
-                            layout_node(rc, ctx, inner_w, fill_share, diagnostics)
+                            layout_node(rc, ctx, inner_w, fill_share, effective_bg, diagnostics)
                         } else {
-                            layout_node(rc, ctx, fill_share, inner_h, diagnostics)
+                            layout_node(rc, ctx, fill_share, inner_h, effective_bg, diagnostics)
                         }
                     }
                 };
@@ -2512,6 +2528,19 @@ fn walk_taste(
                 }
             }
         }
+    } else if node.kind == "path" && node.geometry.is_some() && node.w <= 48.0 && node.h <= 48.0 {
+        if let Some(stroke) = &node.stroke {
+            if let Some((fg_rgb, fg_alpha)) = parse_rgb_alpha(&stroke.color) {
+                let composited_fg = blend_rgb(fg_rgb, fg_alpha * node.opacity, effective_bg);
+                let ratio = contrast_ratio(composited_fg, effective_bg);
+                if ratio < 3.0 && stats.low_contrast_texts.len() < 3 {
+                    stats.low_contrast_texts.push(format!(
+                        "`{}` icon ({:.1}:1, needs ≥3.0:1)",
+                        node.id, ratio
+                    ));
+                }
+            }
+        }
     }
 
     let next_stroked_parent = if is_uniform_stroked_frame {
@@ -3420,7 +3449,7 @@ mod tests {
         let empty = HashMap::new();
         let ctx = ResolveCtx { vars: &doc.variables, components: &doc.components, theme: "light", images: &empty, fontdb: db.as_ref() };
         let mut diag = Vec::new();
-        let node = layout_node(&doc.children[0], &ctx, None, None, &mut diag);
+        let node = layout_node(&doc.children[0], &ctx, None, None, None, &mut diag);
         let screen = LaidOutScreen { id: "primitives-screen".into(), name: "Primitives".into(), x: 0.0, y: 0.0, theme: "light".into(), node };
         let (svg, _, _, _, _, _, _) = render_screen_svg(&screen);
         assert!(svg.contains("<radialGradient"), "expected <radialGradient> in {svg}");
@@ -3480,7 +3509,7 @@ mod tests {
         let empty = HashMap::new();
         let ctx = ResolveCtx { vars: &doc.variables, components: &doc.components, theme: "light", images: &empty, fontdb: db.as_ref() };
         let mut diag = Vec::new();
-        let node = layout_node(&doc.children[0], &ctx, None, None, &mut diag);
+        let node = layout_node(&doc.children[0], &ctx, None, None, None, &mut diag);
         let ellipsis_node = node.children[0].text.as_ref().unwrap();
         assert_eq!(ellipsis_node.lines.len(), 1);
         assert!(ellipsis_node.lines[0].ends_with('…'), "expected ellipsis in {:?}", ellipsis_node.lines);

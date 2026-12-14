@@ -235,17 +235,19 @@ pub const DESIGN_PREVIEW_RULES: &str =
      26 Jul 2026), never lorem ipsum. Keep components consistent: one button style per role, one radius scale, \
      one shadow scale. Before you save a version, check it against sora-critique \
      (hierarchy, spacing rhythm, contrast, states, mobile) and fix what you find. Right after save_preview finishes, \
-     NEVER present a preview blind (design, asset, deck, or video): call screenshot_preview with target='all' \
-     (and a key screen, slide, or timestamp if needed) and inspect the rendered PNG together with its layout and Taste diagnostics. \
-     If diagnostics are empty and the visual looks sharp, present the Design Studio link immediately without inventing busywork edits. \
+     NEVER present a preview blind (design, asset, deck, or video): for .pen designs and assets, save_preview and patch_preview \
+     automatically render and attach the overview PNG together with layout and Taste diagnostics inline (only call screenshot_preview \
+     when you need a zoomed close-up on a single screen or element, or for HTML decks and videos). \
+     If diagnostics are empty and the attached PNG looks sharp, present the Design Studio link immediately without inventing busywork edits. \
      If diagnostics or clear visual flaws exist, fix them in ONE surgical patch_preview call for .pen designs (never rewrite canvas.pen via save_preview) \
-     or save_preview for HTML decks/videos, verify once, and present the link with a brief line on your main decisions.";
+     or save_preview + screenshot_preview for HTML decks/videos, inspect the updated PNG, and present the link with a brief line on your main decisions.";
 
 pub const DESIGN_CHANGE_RULES: &str =
     "# Changing the preview\n\
      For ALL changes to an existing .pen preview (copy, colours, spacing, sizing, adding or removing nodes, \
      appending or replacing a top-level screen via op=\"insert\" with parent_id=\"root\", or updating $variables), \
-     ALWAYS use patch_preview — it updates only the nodes you name and saves a new version in seconds without rewriting canvas.pen. \
+     ALWAYS use patch_preview — it updates only the nodes you name, saves a new version in seconds without rewriting canvas.pen, \
+     and returns the updated overview PNG and layout/Taste diagnostics inline. \
      save_preview rejects overwriting an existing .pen file unless replace_all: true is passed for a user-requested from-scratch redesign. \
      Use save_preview for initial v1 previews and for HTML decks/videos (send only the files that changed; \
      drop a page with remove). The person says what should change in the Design Studio or in this chat; what is still waiting from \
@@ -255,8 +257,8 @@ pub const DESIGN_CHANGE_RULES: &str =
      hardcoded hex fills that clash with the new theme, and rename stale frame or design-system titles to match. Save \
      the result with patch_preview (or save_preview for HTML decks/videos) and name in resolves each piece of feedback you dealt with and what you changed \
      (when they send a reference, extract its design language with brand-extract into keep, adapt and do not copy) \
-     for it; never mark feedback you didn't act on, and ask when a piece is unclear rather than guessing. After \
-     updating, call screenshot_preview on the changed screen to visually verify your fix before \
+     for it; never mark feedback you didn't act on, and ask when a piece is unclear rather than guessing. Inspect \
+     the inline PNG from patch_preview (or call screenshot_preview for HTML decks/videos or a zoomed screen close-up) to visually verify your fix before \
      replying. Then tell \
      them what changed and give the new version's link, and ask whether they want to approve it or change more. \
      When they say in this chat that they approve a version (\"approve it\", \"looks good, go ahead\", \"yes, v3\"), \

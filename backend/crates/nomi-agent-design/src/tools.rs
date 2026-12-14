@@ -674,47 +674,8 @@ impl Tool for ScreenshotPreview {
         let target = input.get("target").and_then(Value::as_str);
         let theme = input.get("theme").and_then(Value::as_str);
 
-        let mut unique_paths = std::collections::BTreeSet::new();
-        for f in &files {
-            for path in extract_design_image_paths(&f.content) {
-                unique_paths.insert(path);
-            }
-        }
-        let store = nomi_storage::blob::attachment_store();
-        let fetched_images: Vec<(String, (String, Vec<u8>))> = {
-            use futures::stream::{self, StreamExt};
-            stream::iter(unique_paths.into_iter().filter_map(|path| {
-                let (key, mime) = nomi_agent_core::design_images::file_of(&path).map(|file| {
-                    (
-                        nomi_agent_core::design_images::key(session_id, file),
-                        nomi_agent_core::design_images::content_type(file).to_string(),
-                    )
-                })?;
-                Some((path, key, mime))
-            }))
-            .map(|(path, key, mime)| {
-                let store = store.clone();
-                async move {
-                    match store.get_bytes(&key).await {
-                        Ok(Some(bytes)) => Some((path, (mime, bytes))),
-                        _ => None,
-                    }
-                }
-            })
-            .buffer_unordered(16)
-            .filter_map(|item| async move { item })
-            .collect()
-            .await
-        };
-        let image_bytes: std::collections::HashMap<String, (String, Vec<u8>)> = fetched_images.into_iter().collect();
-
-        let slug = target
-            .map(str::trim)
-            .filter(|t| !t.is_empty())
-            .unwrap_or("all")
-            .chars()
-            .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c.to_ascii_lowercase() } else { '-' })
-            .collect::<String>();
+        let image_bytes = fetch_preview_images(session_id, &files).await;
+        let slug = target_slug(target);
 
         match manifest.kind {
             design_artifact::Kind::Deck | design_artifact::Kind::Video => {
@@ -752,29 +713,109 @@ impl Tool for ScreenshotPreview {
                 }]))
             }
             design_artifact::Kind::Design | design_artifact::Kind::Asset => {
-                let file_refs: Vec<(&str, &str)> = files.iter().map(|f| (f.path.as_str(), f.content.as_str())).collect();
-                let families = crate::fonts::extract_font_families(&file_refs);
-                let fontdb = crate::fonts::FontCache::global().ensure_loaded(&families).await;
-                let images: std::collections::HashMap<String, String> = image_bytes
-                    .into_iter()
-                    .map(|(path, (mime, bytes))| (path, format!("data:{mime};base64,{}", nomi_tools_images::to_base64(&bytes))))
-                    .collect();
-                let owned_files: Vec<(String, String)> = files.into_iter().map(|f| (f.path, f.content)).collect();
-                let owned_target = target.map(str::to_string);
-                let owned_theme = theme.map(str::to_string);
-                let shot = tokio::task::spawn_blocking(move || {
-                    let refs: Vec<(&str, &str)> = owned_files.iter().map(|(p, c)| (p.as_str(), c.as_str())).collect();
-                    crate::render::render_pen_screenshot_with_assets(&refs, owned_target.as_deref(), owned_theme.as_deref(), &images, fontdb)
-                })
-                .await
-                .map_err(|e| format!("screenshot worker failed: {e}"))??;
-                let summary = screenshot_message(version, &shot);
-                Ok(ToolOutcome::text(summary).with_media(vec![ToolMedia {
-                    media_type: "image/png".to_string(),
-                    data: shot.png_base64,
-                    name: format!("preview-v{version}-{slug}.png"),
-                }]))
+                let (summary, media) = render_pen_preview_attachment_with_images(version, &files, target, theme, image_bytes).await?;
+                Ok(ToolOutcome::text(summary).with_media(vec![media]))
             }
+        }
+    }
+}
+
+fn target_slug(target: Option<&str>) -> String {
+    target
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .unwrap_or("all")
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c.to_ascii_lowercase() } else { '-' })
+        .collect()
+}
+
+async fn fetch_preview_images(session_id: Uuid, files: &[ArtifactFile]) -> std::collections::HashMap<String, (String, Vec<u8>)> {
+    let mut unique_paths = std::collections::BTreeSet::new();
+    for f in files {
+        for path in extract_design_image_paths(&f.content) {
+            unique_paths.insert(path);
+        }
+    }
+    if unique_paths.is_empty() {
+        return std::collections::HashMap::new();
+    }
+    let store = nomi_storage::blob::attachment_store();
+    use futures::stream::{self, StreamExt};
+    let fetched_images: Vec<(String, (String, Vec<u8>))> = stream::iter(unique_paths.into_iter().filter_map(|path| {
+        let (key, mime) = nomi_agent_core::design_images::file_of(&path).map(|file| {
+            (
+                nomi_agent_core::design_images::key(session_id, file),
+                nomi_agent_core::design_images::content_type(file).to_string(),
+            )
+        })?;
+        Some((path, key, mime))
+    }))
+    .map(|(path, key, mime)| {
+        let store = store.clone();
+        async move {
+            match store.get_bytes(&key).await {
+                Ok(Some(bytes)) => Some((path, (mime, bytes))),
+                _ => None,
+            }
+        }
+    })
+    .buffer_unordered(16)
+    .filter_map(|item| async move { item })
+    .collect()
+    .await;
+    fetched_images.into_iter().collect()
+}
+
+async fn render_pen_preview_attachment_with_images(
+    version: i32,
+    files: &[ArtifactFile],
+    target: Option<&str>,
+    theme: Option<&str>,
+    image_bytes: std::collections::HashMap<String, (String, Vec<u8>)>,
+) -> Result<(String, ToolMedia), String> {
+    let file_refs: Vec<(&str, &str)> = files.iter().map(|f| (f.path.as_str(), f.content.as_str())).collect();
+    let families = crate::fonts::extract_font_families(&file_refs);
+    let fontdb = crate::fonts::FontCache::global().ensure_loaded(&families).await;
+    let images: std::collections::HashMap<String, String> = image_bytes
+        .into_iter()
+        .map(|(path, (mime, bytes))| (path, format!("data:{mime};base64,{}", nomi_tools_images::to_base64(&bytes))))
+        .collect();
+    let owned_files: Vec<(String, String)> = files.iter().map(|f| (f.path.clone(), f.content.clone())).collect();
+    let owned_target = target.map(str::to_string);
+    let owned_theme = theme.map(str::to_string);
+    let shot = tokio::task::spawn_blocking(move || {
+        let refs: Vec<(&str, &str)> = owned_files.iter().map(|(p, c)| (p.as_str(), c.as_str())).collect();
+        crate::render::render_pen_screenshot_with_assets(&refs, owned_target.as_deref(), owned_theme.as_deref(), &images, fontdb)
+    })
+    .await
+    .map_err(|e| format!("screenshot worker failed: {e}"))??;
+    let summary = screenshot_message(version, &shot);
+    let media = ToolMedia {
+        media_type: "image/png".to_string(),
+        data: shot.png_base64,
+        name: format!("preview-v{version}-{}.png", target_slug(target)),
+    };
+    Ok((summary, media))
+}
+
+async fn auto_attach_pen_screenshot(
+    session_id: Uuid,
+    version: i32,
+    kind: design_artifact::Kind,
+    files: &[ArtifactFile],
+) -> (Option<String>, Vec<ToolMedia>) {
+    if !matches!(kind, design_artifact::Kind::Design | design_artifact::Kind::Asset)
+        || !files.iter().any(|f| f.path.ends_with(".pen"))
+    {
+        return (None, Vec::new());
+    }
+    let image_bytes = fetch_preview_images(session_id, files).await;
+    match render_pen_preview_attachment_with_images(version, files, None, None, image_bytes).await {
+        Ok((summary, media)) => (Some(summary), vec![media]),
+        Err(err) => {
+            tracing::warn!(%session_id, version, error = %err, "design preview: auto-attached screenshot failed");
+            (Some(format!("Auto-screenshot unavailable ({err}); call {SCREENSHOT_PREVIEW} to inspect visually.")), Vec::new())
         }
     }
 }
@@ -824,7 +865,7 @@ fn screenshot_message(version: i32, shot: &crate::render::RenderedScreenshot) ->
         }
         out.push_str(
             "\nFix the diagnostics above (and any obvious visual flaw in the PNG) in one surgical patch_preview call — \
-             never rewrite the full canvas.pen with save_preview — then take one quick screenshot_preview and present to the user.",
+             never rewrite the full canvas.pen with save_preview — patch_preview returns the updated PNG and diagnostics inline so you can verify immediately and present to the user.",
         );
     }
     out
@@ -911,10 +952,11 @@ impl Tool for SavePreview {
             name: SAVE_PREVIEW.to_string(),
             description: format!(
                 "Save a preview: for kind design or asset (sites, apps, posters, social cards), build the initial lean v1 OpenPencil scene graph ({PEN_ENTRY}) \
-                 as compact single-line minified JSON (no indentation/newlines) and do not build raw HTML pages; for kind deck or video, save index.html following the deck or video skills. \
+                 as zero-indentation compact JSON (one short node per line, no leading spaces) and do not build raw HTML pages; for kind deck or video, save index.html following the deck or video skills. \
                  For {PEN_ENTRY} v1, include design variables ($color-*, typography, spacing), a tiny compact design-system strip, and ONLY the 1 primary screen \
                  with a {ID_ATTRIBUTE} / id slug on each frame, section and component (a lowercase slug, unique in its screen/frame, the same across \
                  screens that share the element) — then append every extra screen (mobile, secondary views) via {PATCH_PREVIEW} (op: \"insert\", parent_id: \"root\"). \
+                 For .pen previews, {SAVE_PREVIEW} automatically renders and attaches the overview PNG screenshot together with layout and taste diagnostics inline so you can visually inspect immediately without an extra {SCREENSHOT_PREVIEW} round-trip. \
                  A multi-file HTML preview can be sent in pieces with finished false, and finished true on the last call. \
                  Once a .pen preview exists, ALWAYS use {PATCH_PREVIEW} for every fix, polish pass, user feedback change, or extra screen — \
                  {SAVE_PREVIEW} rejects rewriting an existing .pen file unless replace_all is explicitly true for a complete from-scratch redesign. \
@@ -1015,7 +1057,12 @@ impl Tool for SavePreview {
             said.push_str(&format!("\nThis chat is a {project_type} project now: \"{}\". The person was shown its card and taken to it.", artifact.manifest.title));
             ContentBlock::ProjectLink { project_id, session_id, name: artifact.manifest.title.clone(), project_type: project_type.to_string() }
         });
-        Ok(ToolOutcome { display_text: said, block, media: Vec::new() })
+        let (shot_summary, media) = auto_attach_pen_screenshot(session_id, version, artifact.manifest.kind, &artifact.files).await;
+        if let Some(summary) = shot_summary {
+            said.push_str("\n\n");
+            said.push_str(&summary);
+        }
+        Ok(ToolOutcome { display_text: said, block, media })
     }
 }
 
@@ -1147,8 +1194,13 @@ pub fn apply_pen_patch(files: &[ArtifactFile], ops: &[Value]) -> Result<Vec<Arti
                     if let Some(doc_obj) = pen_docs[target_idx].1.as_object_mut() {
                         let entry = doc_obj.entry("children".to_string()).or_insert_with(|| Value::Array(Vec::new()));
                         if let Some(frames) = entry.as_array_mut() {
-                            let pos = index.map(|i| i.min(frames.len())).unwrap_or(frames.len());
-                            frames.insert(pos, new_node.clone());
+                            let new_id = new_node.get("id").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
+                            if let Some(existing_pos) = new_id.and_then(|nid| frames.iter().position(|f| f.get("id").and_then(Value::as_str) == Some(nid))) {
+                                frames[existing_pos] = new_node.clone();
+                            } else {
+                                let pos = index.map(|i| i.min(frames.len())).unwrap_or(frames.len());
+                                frames.insert(pos, new_node.clone());
+                            }
                             inserted = true;
                         }
                     }
@@ -1209,9 +1261,10 @@ impl Tool for PatchPreview {
     fn definition(&self) -> ToolDefinition {
         ToolDefinition {
             name: PATCH_PREVIEW.to_string(),
-            description: "ALWAYS use this tool for ANY edit to an existing .pen preview (visual fixes after screenshot_preview, \
+            description: "ALWAYS use this tool for ANY edit to an existing .pen preview (visual fixes after inspecting the rendered PNG, \
                           user feedback, copy/color/spacing tweaks, adding or removing nodes, appending or replacing top-level screens \
-                          with parent_id=\"root\", or updating $variables). Saves a new version in seconds without rewriting canvas.pen."
+                          with parent_id=\"root\", or updating $variables). Saves a new version in seconds without rewriting canvas.pen \
+                          and automatically attaches the updated overview PNG screenshot with layout and taste diagnostics inline."
                 .to_string(),
             input_schema: json!({
                 "type": "object",
@@ -1304,7 +1357,12 @@ impl Tool for PatchPreview {
         let still_open = feedback.iter().filter(|f| f.status == Status::Open && !resolved.contains(&f.number)).count();
         let mut said = format!("Patched {} op(s) from version {base_version}. {}", ops.len(), saved_message(session_id, version, &artifact.manifest, &missing, None));
         said.push_str(&resolved_message(version, &resolved, still_open));
-        Ok(ToolOutcome::text(said))
+        let (shot_summary, media) = auto_attach_pen_screenshot(session_id, version, artifact.manifest.kind, &artifact.files).await;
+        if let Some(summary) = shot_summary {
+            said.push_str("\n\n");
+            said.push_str(&summary);
+        }
+        Ok(ToolOutcome { display_text: said, block: None, media })
     }
 }
 

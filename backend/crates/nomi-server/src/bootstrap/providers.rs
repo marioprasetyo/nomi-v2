@@ -30,17 +30,21 @@ fn embedding_provider_kind_from_str(s: &str) -> Result<EmbeddingProviderKind, St
 }
 
 /// What a model is wanted for: most work runs on the person's chat model; Koda builds projects
-/// with the coding model (theirs, or the one an admin picked).
+/// with the coding model (theirs, or the one an admin picked); Sora runs with design-aware routing
+/// that avoids known `.pen`-breaking models and supports `NOMI_DESIGN_MODEL_ID`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModelPurpose {
     Chat,
     Coding,
+    Design,
 }
 
 /// The purpose an agent's runs are for.
 pub fn purpose_for_agent(agent_type: &str) -> ModelPurpose {
     if agent_type == nomi_agent_coding::CODING_AGENT_TYPE {
         ModelPurpose::Coding
+    } else if agent_type == nomi_agent_core::crew::DESIGN_AGENT_TYPE {
+        ModelPurpose::Design
     } else {
         ModelPurpose::Chat
     }
@@ -355,6 +359,11 @@ async fn resolve_regular(
             return resolved;
         }
     }
+    if purpose == ModelPurpose::Design {
+        if let Some(resolved) = resolve_design_model(pool, user_id, settings_key).await {
+            return resolved;
+        }
+    }
     resolve_llm_model_with_media(pool, user_id, settings_key).await
 }
 
@@ -451,6 +460,52 @@ async fn resolve_coding_model(pool: &PgPool, user_id: uuid::Uuid, settings_key: 
     let (id, label, connection) = (model.id, model.label.clone(), admin_connection(&model));
     let support = media_support_for(&model.provider, &model.model_id, model.media_inputs.as_deref());
     let config = admin_model_config(pool, settings_key, model).await?;
+    let tag = tag_for(&config, Some(id), false, label, connection);
+    Some((config, tag, support))
+}
+
+/// The model Sora builds `.pen` designs with: honors an explicit `NOMI_DESIGN_MODEL_ID` pin when
+/// configured, and automatically upgrades away from known `.pen`-breaking models
+/// (`SoraModelTier::Avoid`, such as `GLM-5.4`, `Kimi-K2.7-Code`, or retired `gemini-3.8-flash`)
+/// to the highest-ranked enabled, plan-allowed Sora model (`Qwen4-Max` > `deepseek-v4.1-flash-fast`
+/// > `claude-sonnet-5-5`). Returns `None` to keep the person's normal chat model otherwise.
+async fn resolve_design_model(pool: &PgPool, user_id: uuid::Uuid, settings_key: &[u8; 32]) -> Option<(ModelConfig, ModelTag, MediaSupport)> {
+    use nomi_llm::catalog::{sora_model_tier, sora_routing_priority, SoraModelTier};
+
+    let models = settings::llm_models::list_admin_llm_models(pool).await.ok()?;
+    let mut allowed = Vec::new();
+    for model in models.into_iter().filter(|m| m.enabled) {
+        if plan_allows(pool, user_id, model.id).await {
+            allowed.push(model);
+        }
+    }
+
+    if let Ok(pinned) = var("NOMI_DESIGN_MODEL_ID") {
+        let pinned = pinned.trim();
+        if !pinned.is_empty() {
+            if let Some(model) = allowed.iter().find(|m| m.model_id.eq_ignore_ascii_case(pinned)).cloned() {
+                let (id, label, connection) = (model.id, model.label.clone(), admin_connection(&model));
+                let support = media_support_for(&model.provider, &model.model_id, model.media_inputs.as_deref());
+                let config = admin_model_config(pool, settings_key, model).await?;
+                let tag = tag_for(&config, Some(id), false, label, connection);
+                return Some((config, tag, support));
+            }
+        }
+    }
+
+    let (current, _, _) = resolve_llm_model_with_media(pool, user_id, settings_key).await;
+    if sora_model_tier(&current.model_id) != SoraModelTier::Avoid {
+        return None;
+    }
+
+    let best = allowed
+        .into_iter()
+        .filter(|m| matches!(sora_model_tier(&m.model_id), SoraModelTier::Standard | SoraModelTier::Premium))
+        .max_by_key(|m| sora_routing_priority(&m.model_id))?;
+
+    let (id, label, connection) = (best.id, best.label.clone(), admin_connection(&best));
+    let support = media_support_for(&best.provider, &best.model_id, best.media_inputs.as_deref());
+    let config = admin_model_config(pool, settings_key, best).await?;
     let tag = tag_for(&config, Some(id), false, label, connection);
     Some((config, tag, support))
 }

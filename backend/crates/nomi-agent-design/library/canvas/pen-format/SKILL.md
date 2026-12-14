@@ -74,4 +74,6 @@ Standard Lucide names also work on `icon_font`; unknown icon names still need a 
 ## Limits (Hard Validation)
 - Max `1500` elements total, `200 KB`/file, `600 KB` total, `20` files.
 - Every `id` must be lowercase (`a-z`, `0-9`, `-`), unique per top-level frame, and stable across edits.
+- For right-aligned prices, Rupiah amounts, and short badges inside horizontal rows, set `"textGrowth": "auto"` with `"width": "fit_content"` (never a narrow fixed width) so numbers like `+ Rp 150.000` never wrap across two lines.
+- Both `save_preview` and `patch_preview` automatically attach the rendered overview PNG + layout/taste diagnostics inline — inspect them immediately and reserve `screenshot_preview` for zoomed single-screen or element close-ups.
 - For concrete gold-standard screen structures, read one matching reference below: `app-pos-light`, `app-saas-dark`, `app-mobile-consumer`, or `web-editorial-landing`.
