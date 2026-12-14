@@ -4,6 +4,7 @@
 	import { madeFacts, type MadeSummary } from '$lib/projects/made';
 	import { onMount, tick } from 'svelte';
 	import { goto, invalidate } from '$app/navigation';
+	import { refreshInBackground } from '$lib/navigation/refresh';
 	import { page } from '$app/state';
 	import { m } from '$lib/paraglide/messages';
 	import { pageAction } from '$lib/pageAction';
@@ -103,7 +104,7 @@
 			if (ids.length) now = new Date();
 			if (document.visibilityState !== 'visible') return;
 			if (ids.length && beats % 3 === 0) for (const id of ids) void followDeploy(id);
-			if (beats % 5 === 0 && cards.some((card) => card.next === 'stop')) void invalidate('app:projects');
+			if (beats % 5 === 0 && cards.some((card) => card.next === 'stop')) void refreshInBackground('app:projects');
 		}, 1000);
 		return () => clearInterval(timer);
 	});

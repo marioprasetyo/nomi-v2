@@ -47,6 +47,8 @@ pub struct StartRequest {
     pub invite_code: Option<String>,
     /// The web app this started on (`https://new.nomi.example.com`): Google comes back there.
     pub origin: Option<String>,
+    #[serde(default)]
+    pub attribution: nomi_auth::onboarding::Attribution,
 }
 
 #[derive(Deserialize, Default)]
@@ -62,9 +64,9 @@ pub struct StartResponse {
 
 /// Public: the Google page for signing in or signing up.
 pub async fn start(State(state): State<AppState>, body: Option<Json<StartRequest>>) -> Result<Json<StartResponse>, (StatusCode, String)> {
-    let Json(StartRequest { invite_code, origin }) = body.unwrap_or_default();
+    let Json(StartRequest { invite_code, origin, attribution }) = body.unwrap_or_default();
     let config = sign_in_config(origin.as_deref()).await?;
-    let url = google_sign_in::start(&state.pool, &config, Purpose::SignIn { invite_code }).await.map_err(sign_in_error)?;
+    let url = google_sign_in::start(&state.pool, &config, Purpose::SignIn { invite_code, attribution }).await.map_err(sign_in_error)?;
     Ok(Json(StartResponse { url }))
 }
 

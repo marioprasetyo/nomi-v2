@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ChevronDown, FolderCheck, FolderInput, MessageSquare, Pencil, Pin, PinOff, SearchX, SquarePen, Trash2 } from '@lucide/svelte';
 	import { goto, invalidate } from '$app/navigation';
+	import { refreshInBackground } from '$lib/navigation/refresh';
 	import { m } from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { chatList, isWorking, type ChatListFilter, type ChatListRow as Row } from '$lib/chat/chatList';
@@ -64,7 +65,7 @@
 	$effect(() => {
 		if (!anyWorking) return;
 		const second = setInterval(() => (tick = new Date()), 1000);
-		const poll = setInterval(() => void invalidate('app:shell'), 15_000);
+		const poll = setInterval(() => void refreshInBackground('app:shell'), 15_000);
 		return () => {
 			clearInterval(second);
 			clearInterval(poll);

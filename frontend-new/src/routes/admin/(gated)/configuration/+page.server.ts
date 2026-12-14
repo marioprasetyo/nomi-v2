@@ -1,15 +1,24 @@
 import { fail } from '@sveltejs/kit';
 import { m } from '$lib/paraglide/messages';
-import type { Configuration, TestResult } from '$lib/admin/api';
+import type { Configuration, SharedDevRelayStatus, TestResult } from '$lib/admin/api';
 import { getJson, mustLoad, refuse, send } from '$lib/server/admin';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
  * Configuration (configuration: view; manage changes it): every setting Nomi reads, section by
  * section, each saved here or from the environment. A section saves on its own; storage and Xendit
- * can be tested.
+ * can be tested, and the shared development Relay can be provisioned on Shipyard.
  */
-export const load: PageServerLoad = async (event) => ({ configuration: mustLoad(await getJson<Configuration>(event, '/api/admin/configuration')) });
+export const load: PageServerLoad = async (event) => {
+	const [configuration, sharedDevRelay] = await Promise.all([
+		getJson<Configuration>(event, '/api/admin/configuration'),
+		getJson<SharedDevRelayStatus>(event, '/api/admin/configuration/relay/dev'),
+	]);
+	return {
+		configuration: mustLoad(configuration),
+		sharedDevRelay: sharedDevRelay.ok ? sharedDevRelay.data : null,
+	};
+};
 
 /** A section's name, as the backend names them (lower case, underscores). */
 const SECTION = /^[a-z][a-z_]{0,31}$/;
@@ -44,5 +53,12 @@ export const actions: Actions = {
 				: await send<TestResult>(event, `/api/admin/payment/${read.section}/test`, 'POST');
 		if (!tested.ok) return failed('test', read.section, tested.problem);
 		return { action: 'test', ok: true as const, data: { section: read.section, ...tested.data } };
+	},
+
+	/** Provisions (or updates/retries) the single shared development Relay stack on Shipyard. */
+	provisionRelayDev: async (event) => {
+		const provisioned = await send<SharedDevRelayStatus>(event, '/api/admin/configuration/relay/dev/provision', 'POST');
+		if (!provisioned.ok) return failed('provisionRelayDev', 'relay', provisioned.problem);
+		return { action: 'provisionRelayDev', ok: true as const, data: { section: 'relay', status: provisioned.data } };
 	},
 };

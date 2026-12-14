@@ -231,7 +231,7 @@ Users own the apps and content they build while granting Nomi the license needed
 		space: 'design',
 		audience: 'everyone',
 		title: 'Code-First Design Engineering Workflow',
-		summary: 'Zero-to-PR playbook for designers and design engineers shipping directly in code with Nomi DS v4, deterministic lint, and 20 bundled skills.',
+		summary: 'Zero-to-PR playbook for designers and design engineers shipping directly in code with Nomi DS v4, deterministic lint, and the bundled design skills.',
 		brainTab: 'design',
 		position: 1,
 		body: `# Code-First Design Engineering Workflow
@@ -243,11 +243,11 @@ Nomi retired the legacy \`Nomi.pen\` 3-gate blocker so designers and design engi
 1. \`frontend-new/src/lib/ui/\` — OKLCH \`tokens.css\`, 14 primitives, 21 product blocks, and 4 responsive shells
 2. \`frontend-new/src/lib/ui/INDEX.md\` — Two-way CI-enforced component index (including when not to use each block)
 3. \`http://localhost:5175/ds\` & \`/redesign\` — Interactive Design System Portal (\`Desktop | Tablet | Mobile\` + \`Copy code\`) and live app preview
-4. \`AGENTS.md\` & \`docs/design-engineering-guide.md\` — Craft rules, zero-setup onboarding, and 20 bundled skills
+4. \`AGENTS.md\` & \`docs/design-engineering-guide.md\` — Craft rules, zero-setup onboarding, and the bundled skills
 
 ## Zero-to-PR in five steps
 
-1. **Bootstrap once:** Run \`./scripts/bootstrap-designer.sh\` on a fresh clone. It wires \`.githooks\` (zero AI attribution), verifies all 20 bundled skills, and installs \`frontend-new\` deps.
+1. **Bootstrap once:** Run \`./scripts/bootstrap-designer.sh\` on a fresh clone. It wires \`.githooks\` (zero AI attribution), verifies every bundled skill, and installs \`frontend-new\` deps.
 2. **Story first, then reuse:** Read the page's user story in \`docs/ux/INDEX.md\` (one file per story in \`docs/ux/flows/\`). Check \`src/lib/ui/INDEX.md\` and \`/ds\`, then port a \`$lib/ds\` twin before creating anything new. Keep single-screen UI beside its route; promote into \`$lib/ui/\` only when a second story needs it.
 3. **Build with strict layers:** \`tokens.css\` → \`primitives/\` → \`blocks/\` → \`shells/\` → \`routes/\`. Keep \`$lib/ui/\` presentational (no \`$app/*\`, \`$lib/server/*\`, or \`fetch()\`) with closed TypeScript union props.
 4. **Lint & Visual QA:** Run \`npx vitest run --project unit src/lib/ui/lint/ src/lib/ds/lint/\` and \`npx svelte-check --tsconfig ./tsconfig.json\`, then check Desktop (\`1280×800\`), Tablet (\`820×1180\`), and Mobile (\`390×844\` + \`320px\` reflow) in Dark & Light modes.
@@ -443,14 +443,14 @@ A new page needs a user story: \`node scripts/new-user-story.mjs <DOMAIN> <slug>
 		space: 'engineering',
 		audience: 'technical',
 		title: 'Zero-Setup AI Agents & Bundled Skill Playbook',
-		summary: 'Zero-setup repo boot with 20 bundled skills, how to invoke each skill, Source Brain APIs, and zero-attribution git rules.',
+		summary: 'Zero-setup repo boot with the bundled skills, how to invoke each skill, Source Brain APIs, and zero-attribution git rules.',
 		brainTab: 'agents',
 		position: 3,
 		body: `# Zero-Setup AI Agents & Bundled Skill Playbook
 
-Opening \`nomi-v2\` in **Antigravity, Claude Code, Cursor, or Codex** requires zero manual plugin setup. Root rules (\`AGENTS.md\` + \`CLAUDE.md\`), session hooks (\`.claude/hooks/session-start.sh\` + \`design-guard.sh\`), and all **20 design & workflow skills** (\`.claude/skills/\` symlinked into \`.agents/skills/\`) load automatically.
+Opening \`nomi-v2\` in **Antigravity, Claude Code, Cursor, or Codex** requires zero manual plugin setup. Root rules (\`AGENTS.md\` + \`CLAUDE.md\`), session hooks (\`.claude/hooks/session-start.sh\` + \`design-guard.sh\`), and every **design & workflow skill** (\`.claude/skills/\` symlinked into \`.agents/skills/\`) loads automatically. Read \`/nomi-interface-craft\` before building a screen, form, transition or flow.
 
-## How to use the 20 bundled skills
+## How to use the bundled skills
 
 - **Explore & prototype:** \`/explain-interface\` (study a URL or screenshot), \`/variant\` (compare 3 UI directions), \`/build-design\` (convert a Figma frame or mockup into Nomi \`$lib/ui/\` tokens & components).
 - **Build & polish (auto-loaded or \`/skill-name\`):** \`/design-system\` (Nomi v4 rules, user stories and Rule 0; loads by itself for UI work), \`/better-design-system\`, \`/better-layout\`, \`/better-ui\`, \`/better-colors\`, \`/better-typography\`, \`/better-motion\`, \`/better-writing\`.

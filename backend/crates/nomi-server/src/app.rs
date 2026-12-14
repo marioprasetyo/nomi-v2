@@ -356,6 +356,8 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/admin/support/questions", get(crate::routes::support::list_questions))
         .route("/api/admin/configuration", get(crate::routes::admin_configuration::get))
         .route("/api/admin/configuration/storage/test", post(crate::routes::admin_configuration::test_storage))
+        .route("/api/admin/configuration/relay/dev", get(crate::routes::admin_configuration::get_shared_dev_relay))
+        .route("/api/admin/configuration/relay/dev/provision", post(crate::routes::admin_configuration::provision_shared_dev_relay))
         .route("/api/admin/configuration/:section", axum::routing::put(crate::routes::admin_configuration::save))
         .route(
             "/api/admin/payment/xendit",
@@ -490,6 +492,8 @@ pub fn build_router(state: AppState) -> Router {
             get(profile_routes::get_profile).put(profile_routes::put_profile),
         )
         .route("/api/profile/check-username", get(profile_routes::check_username))
+        .route("/api/onboarding", get(crate::routes::onboarding::get).put(crate::routes::onboarding::put))
+        .route("/api/onboarding/complete", post(crate::routes::onboarding::complete))
         .route("/api/public/profile/:username", get(profile_routes::get_public_profile))
         .route(
             "/api/attachments",

@@ -565,6 +565,34 @@ export type DatabaseTable = { schema: string; name: string; rows_estimate: numbe
 /** What reading the database answered (`/database/query`). */
 export type QueryResult = { columns: string[]; rows: unknown[][]; truncated: boolean; rows_affected: number | null; took_ms: number };
 
+export type RelayRule = 'anyone' | 'signed_in' | 'owner' | 'service';
+export type RelayColumn = { name: string; type: string; nullable: boolean };
+export type RelayPolicy = { name: string; command: string; using: string | null; check: string | null };
+export type RelayTable = { name: string; rls_enabled: boolean; columns: RelayColumn[]; policies: RelayPolicy[] };
+export type RelayBucket = { name: string; public: boolean; read: RelayRule; write: RelayRule; max_size_mb: number; types: string[] };
+export type RelayFunctionSetting = { auth: 'required' | 'public'; timeout: number; schedule?: string | null };
+export type RelayFunctions = { version: number; functions: Record<string, RelayFunctionSetting> };
+export type RelayAuth = {
+	methods: string[];
+	oidc?: { id: string; issuer: string; client_id: string }[];
+	redirect_urls?: string[];
+	session_ttl_days?: number;
+	smtp?: { host: string; port: number; from: string } | null;
+	missing_secrets: string[];
+};
+export type RelaySetup = { state: 'creating' | 'waking' | 'sleeping' | 'failed'; step: string | null; error: string | null };
+export type RelayReady = {
+	backend: 'relay';
+	url: string;
+	anon_key: string;
+	tables: RelayTable[];
+	buckets: RelayBucket[];
+	realtime: string[];
+	functions: RelayFunctions | null;
+	auth: RelayAuth;
+};
+export type RelayOverview = { backend: 'drizzle' } | { backend: 'relay'; setup: RelaySetup } | RelayReady;
+
 /** Someone in the project's workspace and their place on the project (`GET /api/projects/:id/members`). */
 export type ProjectPerson = { user_id: string; name: string; email: string | null; avatar_url: string | null; org_role: OrgRole; project_role: 'admin' | 'member' | 'viewer' | null; is_owner: boolean; added_at: string | null };
 /** `org`: everyone in the workspace opens it; `members`: only the people added. */

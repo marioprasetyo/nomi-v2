@@ -83,6 +83,8 @@ mod message_rerun_routes;
 mod message_steps;
 #[path = "suite/multi_device.rs"]
 mod multi_device;
+#[path = "suite/onboarding_routes.rs"]
+mod onboarding_routes;
 #[path = "suite/organizations.rs"]
 mod organizations;
 #[path = "suite/orgs_routes.rs"]
@@ -145,6 +147,8 @@ mod sessions_routes;
 mod settings_routes;
 #[path = "suite/shares_routes.rs"]
 mod shares_routes;
+#[path = "suite/shared_dev_relay.rs"]
+mod shared_dev_relay;
 #[path = "suite/shipyard_quota.rs"]
 mod shipyard_quota;
 #[path = "suite/showcase_routes.rs"]

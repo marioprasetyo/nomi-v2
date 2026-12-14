@@ -23,7 +23,7 @@ cd nomi-v2
 
 `bootstrap-designer.sh` automatically:
 1. Wires `git config core.hooksPath .githooks` (enforces **zero AI attribution** on every commit locally).
-2. Verifies Node.js, GitHub CLI auth, and all **20 pre-bundled repo skills**.
+2. Verifies Node.js, GitHub CLI auth, and every **pre-bundled repo skill**.
 3. Installs `frontend-new` dependencies (`npm ci`) if missing.
 4. Prints your active staging branch (`staging/0.1.xx`) and live URLs.
 
@@ -38,25 +38,26 @@ npm run dev
 ### 4. Zero-setup for any new AI agent
 Opening `nomi-v2` in **Antigravity, Claude Code, Cursor, or Codex** works out of the box with zero extra downloads:
 - **Root rules:** `AGENTS.md` and `CLAUDE.md` (`@AGENTS.md`) load automatically on turn 1.
-- **20 pre-bundled skills:** Canonical copies live in `.claude/skills/` and are symlinked into `.agents/skills/`, so every agent sees the exact same skill suite immediately.
+- **Pre-bundled skills:** Canonical copies live in `.claude/skills/` and are symlinked into `.agents/skills/`, so every agent sees the exact same skill suite immediately.
 - **Session & edit guards:** `.claude/hooks/session-start.sh` wires `.githooks` and prints the active staging base; `.claude/hooks/design-guard.sh` nudges on `INDEX.md` sync, presentational boundaries, raw hex, `transition: all`, and OTP input semantics after UI edits without blocking iteration.
 - **Zero AI attribution (enforced everywhere):** `.claude/settings.json` sets `"attribution": { "commit": "", "pr": "", "sessionUrl": false }` and `"includeCoAuthoredBy": false`; `.githooks/commit-msg` rejects commits locally; `.github/workflows/no-ai-attribution.yml` blocks PRs in CI.
 - **Optional Portal MCP:** Connect `nomi-portal` (`https://portal.nomi.build/api/mcp`) in your editor if you want automatic Kanban board updates (`nomi_start_task` / `nomi_link_pr`).
 
 ---
 
-## Part 2 — How to Use the 20 Bundled Skills
+## Part 2 — How to Use the Bundled Skills
 
-All 20 skills are already in `.agents/skills/` and `.claude/skills/`. They fall into two groups:
+Every skill is already in `.agents/skills/` and `.claude/skills/`. Read `nomi-interface-craft` before building a screen, form, transition or flow: it holds the judgment calls and v4 motion, form and flow values. They fall into two groups:
 
-1. **12 Craft & System Skills (auto-triggered or `/skill-name`):** Agents load these automatically when relevant, or you can invoke them explicitly by name (e.g. `/better-layout`, `/better-accessibility`).
-2. **8 Workflow Slash-Command Skills (invoke explicitly with `/skill-name`):** Marked `disable-model-invocation: true` so they only run when you explicitly ask for them (e.g. `/variant`, `/viewport-audit`, `/interface-review`).
+1. **Craft & System Skills (auto-triggered or `/skill-name`):** Agents load these automatically when relevant, or you can invoke them explicitly by name (e.g. `/better-layout`, `/better-accessibility`).
+2. **Workflow Slash-Command Skills (invoke explicitly with `/skill-name`):** Marked `disable-model-invocation: true` so they only run when you explicitly ask for them (e.g. `/variant`, `/viewport-audit`, `/interface-review`).
 
 ### Skill Lookup Table
 
 | Stage | Skill | Mode | When to use it |
 |---|---|---|---|
 | **Foundation** | `design-system` | Auto | Always-on Nomi DS v4 & v3 rules, OKLCH tokens, responsive contracts, and lint gates |
+| **Foundation** | `nomi-interface-craft` | Auto | Judgment and v4 values learned from the Interfaces magazine: when to animate, motion tokens, multi-step flows, sheets, gates, forms, and the hand-off checklist |
 | **Explore** | `/explain-interface` | Manual | Reverse-engineer how a live website, visual effect, or interaction works from a URL or screenshot |
 | **Explore** | `/variant` | Manual | Generate 3 distinct UI explorations of a Nomi component or section side-by-side to pick a direction |
 | **Explore** | `/build-design` | Auto | Translate a Figma frame or screenshot directly into code using Nomi's `$lib/ui/` tokens & components |
