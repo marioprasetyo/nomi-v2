@@ -35,6 +35,14 @@ test('a visitor at the front door gets the waiting list while the public beta is
 	expect(errors).toEqual([]);
 });
 
+test('counting a visit stores nothing in the browser', async ({ page, context }) => {
+	const event = page.waitForRequest((request) => request.url().endsWith('/waitlist/events') && request.method() === 'POST');
+	await page.goto('/waitlist', { waitUntil: 'networkidle' });
+	expect((await event).postDataJSON()).not.toHaveProperty('visitor_id');
+	expect((await context.cookies()).map((cookie) => cookie.name).sort()).toEqual(['PARAGLIDE_LOCALE', 'device_id']);
+	expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+});
+
 test('the welcome page sends a visitor who hasn’t joined back to the form', async ({ page }) => {
 	await page.goto('/waitlist/joined', { waitUntil: 'networkidle' });
 	await expect(page).toHaveURL('/waitlist');
