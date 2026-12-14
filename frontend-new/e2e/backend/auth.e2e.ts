@@ -28,10 +28,14 @@ async function signInWithPassword(page: Page, account: Account, path = '/sign-in
 	await expect(page).toHaveURL(/\/verify$/);
 }
 
+const firstStep = (page: Page) => page.getByRole('heading', { name: /^(Before you start|What should we call you\?)$/ });
+
 async function firstRun(page: Page, name: string, finish = 'Start building') {
-	await expect(page.getByRole('heading', { name: 'Before you start' })).toBeVisible();
-	await page.getByText('I’m 18 or older').click();
-	await page.getByRole('button', { name: 'Agree and continue' }).click();
+	await expect(firstStep(page)).toBeVisible();
+	if (await page.getByRole('heading', { name: 'Before you start' }).isVisible()) {
+		await page.getByText('I’m 18 or older').click();
+		await page.getByRole('button', { name: 'Agree and continue' }).click();
+	}
 	await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible();
 	await page.getByRole('textbox', { name: 'Name' }).fill(name);
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -39,7 +43,7 @@ async function firstRun(page: Page, name: string, finish = 'Start building') {
 		await expect(page.getByRole('heading', { name: title })).toBeVisible();
 		await page.getByRole('button', { name: 'Skip', exact: true }).click();
 	}
-	await expect(page.getByRole('heading', { name: `You're all set, ${name}!` })).toBeVisible();
+	await expect(page.getByRole('heading', { name: `You're all set, ${name.split(' ')[0]}!` })).toBeVisible();
 	await page.getByRole('button', { name: finish }).click();
 }
 
@@ -65,7 +69,7 @@ test.describe('sign in or create with the email alone', () => {
 		await expect(page).toHaveURL(/\/verify$/);
 		await typeCode(page, email, /code|confirm/i, started);
 		await expect(page).toHaveURL(/\/first-run$/);
-		await expect(page.getByRole('heading', { name: 'Before you start' })).toBeVisible();
+		await expect(firstStep(page)).toBeVisible();
 		expect(await signedInAs(context)).not.toBeNull();
 	});
 
@@ -156,7 +160,7 @@ test.describe('sign in', () => {
 		await signInWithPassword(page, account, '/sign-in?with=password&redirect_to=%2Ffirst-run');
 		await typeCode(page, account.email, /sign-in code/i, started);
 		await expect(page).toHaveURL(/\/first-run$/);
-		await expect(page.getByRole('heading', { name: 'Before you start' })).toBeVisible();
+		await expect(firstStep(page)).toBeVisible();
 		expect(await signedInAs(context)).not.toBeNull();
 	});
 

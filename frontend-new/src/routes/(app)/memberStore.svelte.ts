@@ -122,20 +122,23 @@ export class MemberStore extends NomiRedesignStore {
 
 	liveSearch = true;
 	#searchTimer: ReturnType<typeof setTimeout> | undefined;
+	#searchingFor = '';
 
 	lookUp(query: string) {
 		clearTimeout(this.#searchTimer);
 		const wanted = query.trim();
+		this.#searchingFor = wanted;
 		this.found = null;
 		this.searchFailed = false;
 		this.searching = Boolean(wanted);
 		if (!wanted) return;
 		this.#searchTimer = setTimeout(async () => {
 			const response = await fetch(`/search?q=${encodeURIComponent(wanted)}`).catch(() => null);
-			if (!this.searching) return;
+			const answer = response?.ok ? ((await response.json().catch(() => null)) as { results: SearchHit[] } | null) : null;
+			if (this.#searchingFor !== wanted) return;
 			this.searching = false;
-			if (!response?.ok) return void (this.searchFailed = true);
-			this.found = searchGroups(((await response.json()) as { results: SearchHit[] }).results, new Date());
+			if (!answer) return void (this.searchFailed = true);
+			this.found = searchGroups(answer.results, new Date());
 		}, 250);
 	}
 
@@ -144,6 +147,7 @@ export class MemberStore extends NomiRedesignStore {
 	}
 
 	openFound(href: string) {
+		this.#searchingFor = '';
 		this.searchOpen = false;
 		this.found = null;
 		void goto(href);

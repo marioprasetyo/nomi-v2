@@ -40,7 +40,7 @@ test('finds a chat, a memory and a project’s file, and opens each where it liv
 	await expect(page).toHaveURL(/\/$/);
 	await expect(page.getByRole('searchbox', { name: 'Search chats, memory, files' })).toBeFocused();
 	await page.keyboard.type('Oktober');
-	await expect(page.getByRole('dialog', { name: 'Quick search' }).getByRole('button').filter({ hasNotText: 'Close search' }).first()).toBeVisible();
+	await expect(page.getByRole('dialog', { name: 'Quick search' }).getByRole('button', { name: /Budget belanja Oktober/ })).toBeVisible();
 	await page.keyboard.press('ArrowDown');
 	await page.keyboard.press('Enter');
 	await expect(page).toHaveURL(new RegExp(`/chat/${chat.session_id}$`));
