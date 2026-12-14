@@ -2668,6 +2668,163 @@ fn audit_taste_diagnostics(screens: &[LaidOutScreen], diagnostics: &mut Vec<Stri
                 screen.id, stats.photo_placeholders
             ));
         }
+
+        if !is_ds {
+            let mut caps = LayoutGuardCaps::default();
+            let mut raised_fabs: Vec<(String, String, f64, f64, f64, f64)> = Vec::new();
+            let mut screen_texts: Vec<(String, String, f64, f64, f64, f64)> = Vec::new();
+            walk_layout_guardrails(
+                &screen.node,
+                &screen.id,
+                0.0,
+                0.0,
+                diagnostics,
+                &mut caps,
+                &mut raised_fabs,
+                &mut screen_texts,
+            );
+            for (fab_id, bar_id, fx, fy, fw, fh) in &raised_fabs {
+                for (txt_id, parent_id, tx, ty, tw, th) in &screen_texts {
+                    if caps.collisions >= 3 || parent_id == bar_id {
+                        continue;
+                    }
+                    let ow = (fx + fw).min(tx + tw) - fx.max(*tx);
+                    let oh = (fy + fh).min(ty + th) - fy.max(*ty);
+                    if ow > 4.0 && oh > 4.0 {
+                        caps.collisions += 1;
+                        diagnostics.push(format!(
+                            "Layout (collision) on `{}`: raised control `{}` overlaps `{}` by {:.0}x{:.0}px — add >= 24px bottom clearance above the tab bar or keep the button flush.",
+                            screen.id, fab_id, txt_id, ow, oh
+                        ));
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+struct LayoutGuardCaps {
+    collisions: usize,
+    clipped: usize,
+    alignment: usize,
+}
+
+fn contains_text_node(node: &LaidOutNode) -> bool {
+    node.kind == "text" || node.children.iter().any(contains_text_node)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn walk_layout_guardrails(
+    node: &LaidOutNode,
+    screen_id: &str,
+    abs_x: f64,
+    abs_y: f64,
+    diagnostics: &mut Vec<String>,
+    caps: &mut LayoutGuardCaps,
+    raised_fabs: &mut Vec<(String, String, f64, f64, f64, f64)>,
+    screen_texts: &mut Vec<(String, String, f64, f64, f64, f64)>,
+) {
+    // 1. Sibling text-vs-text collisions within the same parent.
+    let children = &node.children;
+    for i in 0..children.len() {
+        let a = &children[i];
+        if a.kind == "text" && a.w > 0.0 && a.h > 0.0 {
+            screen_texts.push((a.id.clone(), node.id.clone(), abs_x + a.x, abs_y + a.y, a.w, a.h));
+        }
+        if a.y < -4.0 && a.w >= 32.0 && a.w <= 96.0 && a.h >= 32.0 && a.h <= 96.0 {
+            raised_fabs.push((a.id.clone(), node.id.clone(), abs_x + a.x, abs_y + a.y, a.w, a.h));
+        }
+        if a.kind != "text" || caps.collisions >= 3 {
+            continue;
+        }
+        for b in &children[(i + 1)..] {
+            if b.kind != "text" || caps.collisions >= 3 {
+                continue;
+            }
+            let ow = (a.x + a.w).min(b.x + b.w) - a.x.max(b.x);
+            let oh = (a.y + a.h).min(b.y + b.h) - a.y.max(b.y);
+            if ow > 4.0 && oh > 4.0 {
+                caps.collisions += 1;
+                diagnostics.push(format!(
+                    "Layout (collision) on `{}`: `{}` overlaps `{}` by {:.0}x{:.0}px — give wrapped text `height: \"fit_content\"` and increase gap/clearance.",
+                    screen_id, a.id, b.id, ow, oh
+                ));
+            }
+        }
+    }
+
+    // 2. Clipped content inside `clip: true` frames (catches sliced bottom list rows and overflowing text).
+    if node.clip && node.kind == "frame" && node.w > 0.0 && node.h > 0.0 {
+        for c in children {
+            if caps.clipped >= 3 {
+                break;
+            }
+            let is_decorative = matches!(c.kind.as_str(), "rectangle" | "ellipse" | "path")
+                || c.fills.iter().any(|f| matches!(f, ResolvedFill::Image { .. }));
+            if is_decorative || !contains_text_node(c) {
+                continue;
+            }
+            let text_has_intentional_overflow = c
+                .text
+                .as_ref()
+                .and_then(|td| td.overflow.as_deref())
+                .is_some_and(|ov| ov == "ellipsis" || ov == "clip");
+            if text_has_intentional_overflow {
+                continue;
+            }
+            let starts_inside = c.x < node.w - 2.0 && c.y < node.h - 2.0;
+            let over_bottom = (c.y + c.h) - node.h;
+            let over_right = (c.x + c.w) - node.w;
+            if starts_inside && (over_bottom > 6.0 || over_right > 6.0) {
+                caps.clipped += 1;
+                diagnostics.push(format!(
+                    "Layout (clipped) on `{}`: `{}` is clipped by `{}` ({:.0}x{:.0}) — tighten spacing, reduce item count, or give the container more room.",
+                    screen_id, c.id, node.id, node.w, node.h
+                ));
+            }
+        }
+    }
+
+    // 3. Top-aligned single-line label inside filled/bordered fixed-height pills/buttons (`alignItems: "center"` missing).
+    let has_surface = !node.fills.is_empty() || node.stroke.is_some();
+    let is_vertical_stack =
+        children.len() >= 2 && (children[1].y - children[0].y).abs() >= 8.0;
+    if node.kind == "frame"
+        && has_surface
+        && !is_vertical_stack
+        && caps.alignment < 3
+        && (26.0..=52.0).contains(&node.h)
+        && node.w > 0.0
+        && node.w <= 280.0
+        && !children.is_empty()
+        && children.len() <= 2
+    {
+        for c in children {
+            if let Some(td) = &c.text {
+                if td.lines.len() == 1 && c.y <= 4.0 && (node.h - c.h) >= 12.0 {
+                    caps.alignment += 1;
+                    diagnostics.push(format!(
+                        "Layout (alignment) on `{}`: button/pill `{}` label `{}` is stuck to the top edge — add `\"alignItems\": \"center\"` so labels sit vertically centered.",
+                        screen_id, node.id, c.id
+                    ));
+                    break;
+                }
+            }
+        }
+    }
+
+    for c in children {
+        walk_layout_guardrails(
+            c,
+            screen_id,
+            abs_x + c.x,
+            abs_y + c.y,
+            diagnostics,
+            caps,
+            raised_fabs,
+            screen_texts,
+        );
     }
 }
 
@@ -3379,5 +3536,133 @@ mod tests {
 
         let missing = render_pen_pdf_with_assets(&[("canvas.pen", pen)], Some("nonexistent"), None, &empty, db).unwrap_err();
         assert!(missing.contains("no screen or element `nonexistent`"), "{missing}");
+    }
+
+    #[test]
+    fn flags_text_collision_clipped_content_and_top_aligned_pills() {
+        let pen = json!({
+            "version": "1.0",
+            "themes": { "theme": ["light"] },
+            "children": [
+                {
+                    "type": "frame",
+                    "id": "broken-mobile",
+                    "name": "Broken Mobile",
+                    "x": 0,
+                    "y": 0,
+                    "width": 390,
+                    "height": 220,
+                    "clip": true,
+                    "layout": "none",
+                    "theme": { "theme": "light" },
+                    "fill": "#FFFFFF",
+                    "children": [
+                        {
+                            "type": "text",
+                            "id": "promo-title",
+                            "x": 16,
+                            "y": 16,
+                            "width": 120,
+                            "height": 40,
+                            "content": "Cashback 20% Weekend",
+                            "textGrowth": "fixed-width",
+                            "fontSize": 16,
+                            "fontWeight": 700,
+                            "fill": "#111827"
+                        },
+                        {
+                            "type": "text",
+                            "id": "promo-sub",
+                            "x": 16,
+                            "y": 28,
+                            "width": 200,
+                            "content": "Coffee shops, until 31 Jul",
+                            "textGrowth": "fixed-width",
+                            "fontSize": 13,
+                            "fill": "#4B5563"
+                        },
+                        {
+                            "type": "frame",
+                            "id": "filter-pill",
+                            "x": 16,
+                            "y": 84,
+                            "width": 110,
+                            "height": 40,
+                            "cornerRadius": 20,
+                            "fill": "#111827",
+                            "layout": "horizontal",
+                            "padding": [0, 12],
+                            "children": [
+                                {
+                                    "type": "text",
+                                    "id": "pill-lbl",
+                                    "content": "Semua (6)",
+                                    "fontSize": 13,
+                                    "fontWeight": 600,
+                                    "fill": "#FFFFFF"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "frame",
+                            "id": "tx-details",
+                            "x": 140,
+                            "y": 84,
+                            "width": 180,
+                            "height": 42,
+                            "layout": "vertical",
+                            "gap": 2,
+                            "children": [
+                                { "type": "text", "id": "tx-name", "content": "Budi Santoso", "fontSize": 14, "fontWeight": 600, "fill": "#111827" },
+                                { "type": "text", "id": "tx-meta", "content": "Transfer in · 25 Jul", "fontSize": 11, "fill": "#6B7280" }
+                            ]
+                        },
+                        {
+                            "type": "frame",
+                            "id": "sliced-row",
+                            "x": 16,
+                            "y": 190,
+                            "width": 358,
+                            "height": 64,
+                            "layout": "horizontal",
+                            "alignItems": "center",
+                            "fill": "#F8F9FA",
+                            "children": [
+                                {
+                                    "type": "text",
+                                    "id": "sliced-title",
+                                    "content": "PLN Electricity",
+                                    "fontSize": 14,
+                                    "fill": "#111827"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        })
+        .to_string();
+
+        let shot = render_pen_screenshot(&[("canvas.pen", pen.as_str())], Some("broken-mobile"), None).unwrap();
+        assert!(
+            shot.diagnostics.iter().any(|d| d.contains("Layout (collision)") && d.contains("promo-title") && d.contains("promo-sub")),
+            "expected text collision diagnostic, got: {:?}",
+            shot.diagnostics
+        );
+        assert!(
+            shot.diagnostics.iter().any(|d| d.contains("Layout (alignment)") && d.contains("filter-pill")),
+            "expected top-aligned pill diagnostic, got: {:?}",
+            shot.diagnostics
+        );
+        assert!(
+            !shot.diagnostics.iter().any(|d| d.contains("Layout (alignment)") && d.contains("tx-details")),
+            "vertical 2-line text stack must not emit pill alignment warning: {:?}",
+            shot.diagnostics
+        );
+        assert!(
+            shot.diagnostics.iter().any(|d| d.contains("Layout (clipped)") && d.contains("sliced-row")),
+            "expected clipped-row diagnostic on clip:true frame, got: {:?}",
+            shot.diagnostics
+        );
     }
 }

@@ -66,7 +66,10 @@ Standard Lucide names also work on `icon_font`; unknown icon names still need a 
 
 ## Themes & Reusable Components
 - Set `"theme": { "theme": "light" }` or `"theme": { "theme": "dark" }` on every top-level frame and bind all surfaces/text/borders to `$color-*` tokens.
-- Keep one compact design system strip on the left with `"reusable": true` frames (`Button / Primary / Default`), instantiated via `"type": "ref"` + `"descendants"`.
+- Keep one compact design system strip on the left with `"reusable": true` frames (`button-primary`, `menu-card`, `tx-row`, `kpi-tile`). Whenever a screen has **>= 3 repeated cards or rows**, define the template once (`"reusable": true`) and instantiate each item via compact `"type": "ref"` + `"descendants"` overrides — cuts `.pen` tokens and latency by ~40–50%:
+  ```json
+  {"type":"ref","id":"card-2","ref":"menu-card","width":"fill_container","descendants":{"card-title":{"content":"Matcha Latte"},"card-price":{"content":"Rp 32.000"}}}
+  ```
 
 ## Limits (Hard Validation)
 - Max `1500` elements total, `200 KB`/file, `600 KB` total, `20` files.
