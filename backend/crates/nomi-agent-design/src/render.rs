@@ -2846,6 +2846,18 @@ mod tests {
             .unwrap();
         let bytes = base64::engine::general_purpose::STANDARD.decode(&shot.png_base64).unwrap();
         assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+        let decoded = tiny_skia::Pixmap::decode_png(&bytes).expect("valid rendered PNG");
+        // The 1x1 test PNG is RGBA(255, 0, 0, 127) blended over dark #111318-#1E2430 (red <= 30),
+        // producing blended red pixels ~135 while background/text never have red > 100 with green/blue < 40.
+        let red_pixels = decoded
+            .pixels()
+            .iter()
+            .filter(|p| p.red() > 100 && p.green() < 40 && p.blue() < 40)
+            .count();
+        assert!(
+            red_pixels > 1000,
+            "expected resvg raster-images to render the embedded red PNG fill, found only {red_pixels} red pixels"
+        );
         assert!(!shot.diagnostics.iter().any(|d| d.contains("could not be loaded")));
     }
 

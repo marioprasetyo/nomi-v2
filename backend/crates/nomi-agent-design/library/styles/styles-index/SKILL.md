@@ -6,7 +6,7 @@ source: "Nomi Design Library"
 ---
 # Styles Index: Eight 2026 Visual Directions
 
-Read this alongside `taste-core` before calling `propose_directions`. Offer **2 to 4 genuinely distinct directions** (differing in ground tone, typography mood, and layout structure, not just accent swaps) and mark one as recommended.
+Read this alongside `sora-craft` before calling `propose_directions`. Offer **2 to 4 genuinely distinct directions** (differing in ground tone, typography mood, and layout structure, not just accent swaps) and mark one as recommended.
 
 Every direction below works with linear gradients, crisp shadows, reusable components, and bespoke `_images/...` photography generated via `generate_image`.
 
@@ -29,4 +29,4 @@ Every direction below works with linear gradients, crisp shadows, reusable compo
 - If the user supplied references (site, Instagram, logo), read `brand-extract` first and anchor at least one direction directly to their existing brand tokens.
 
 ## Out of scope
-Full `.pen` token blocks live in `starter-systems`; slide deck themes live in `decks-runtime-notes`.
+Full `.pen` token blocks live in `starter-systems`; slide deck themes live in `decks-html-ppt`.
