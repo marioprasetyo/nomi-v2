@@ -342,8 +342,8 @@ mod tests {
     #[test]
     fn sora_studies_taste_before_directions_and_the_canvas_format_before_drawing() {
         let core = DesignAgent::new().system_prompt();
-        assert!(core.contains("read_design_skill") && core.contains("taste-core") && core.contains("styles-index"), "{core}");
-        for said in ["read_design_skill", "pen-format", "components-kit", "slop-audit", "screenshot_preview"] {
+        assert!(core.contains("read_design_skill") && core.contains("sora-craft") && core.contains("styles-index"), "{core}");
+        for said in ["read_design_skill", "pen-format", "sora-craft", "sora-critique", "screenshot_preview"] {
             assert!(DESIGN_PREVIEW_RULES.contains(said), "her preview rules say {said:?}");
         }
         assert!(DESIGN_PREVIEW_RULES.contains("Taste wins"), "where her craft notes and Taste differ, Taste decides");
@@ -351,7 +351,7 @@ mod tests {
 
     #[test]
     fn each_stage_points_sora_at_the_skills_it_needs() {
-        for said in ["ux-states", "slop-audit"] {
+        for said in ["sora-craft", "sora-critique"] {
             assert!(DESIGN_PREVIEW_RULES.contains(said), "her preview rules say {said:?}");
         }
         assert!(DESIGN_CHANGE_RULES.contains("brand-extract"), "a reference the person sends goes through brand-extract");
@@ -362,7 +362,7 @@ mod tests {
     #[test]
     fn sora_makes_decks_and_videos_as_well_as_designs() {
         let rules = DESIGN_MEDIA_RULES;
-        for said in ["kind", "deck", "decks-html-ppt", "decks-runtime-notes", "decks-storytelling", "video", "video-composition", "video-motion-craft", "__nomiSeek", "@keyframes", "visual-assets", "image-art-direction"] {
+        for said in ["kind", "deck", "decks-html-ppt", "decks-storytelling", "video", "video-composition", "video-motion-craft", "__nomiSeek", "@keyframes", "visual-assets", "image-art-direction"] {
             assert!(rules.contains(said), "she always knows {said:?}, before any directions");
         }
         assert!(rules.contains("never GSAP"), "compositions stay off GSAP until its licence is cleared");

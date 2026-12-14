@@ -20,7 +20,7 @@ fn code_sent_to(mailer: &MemoryMailer, to: &str) -> String {
     mailer.last_to(to).expect("an email was sent").subject.rsplit(' ').next().unwrap().to_string()
 }
 
-const NO_ANSWERS: &str = r#"{"goal":null,"code_comfort":null,"heard_from":null,"heard_from_other":null,"business_description":null,"business_link":null}"#;
+const NO_ANSWERS: &str = r#"{"goal":null,"code_comfort":null,"heard_from":null,"heard_from_other":null,"business_description":null,"business_link":null,"role":null,"business_type":null,"team_size":null}"#;
 
 type SignupSource = (Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>);
 
@@ -93,6 +93,20 @@ async fn answers_are_saved_step_by_step_and_a_return_visit_resumes_there(pool: P
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn who_you_are_and_the_size_of_your_business_are_saved(pool: PgPool) {
+    let app = App::new(pool);
+    let budi = app.person("budi@warungkopi.id").await;
+
+    let (status, body) = app.send("PUT", "/api/onboarding", &budi, json!({ "step": 3, "role": "business_owner" })).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (_, body) = app.send("PUT", "/api/onboarding", &budi, json!({ "step": 4, "business_type": "food_beverage", "team_size": "6_10" })).await;
+
+    assert_eq!(body["answers"]["role"], "business_owner");
+    assert_eq!(body["answers"]["business_type"], "food_beverage");
+    assert_eq!(body["answers"]["team_size"], "6_10");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn answers_outside_the_choices_or_too_long_are_refused(pool: PgPool) {
     let app = App::new(pool);
     let budi = app.person("budi@warungkopi.id").await;
@@ -100,6 +114,9 @@ async fn answers_outside_the_choices_or_too_long_are_refused(pool: PgPool) {
         (json!({ "goal": "crypto" }), "invalid_goal"),
         (json!({ "code_comfort": "expert" }), "invalid_code_comfort"),
         (json!({ "heard_from": "radio" }), "invalid_heard_from"),
+        (json!({ "role": "astronaut" }), "invalid_role"),
+        (json!({ "business_type": "casino" }), "invalid_business_type"),
+        (json!({ "team_size": "1000" }), "invalid_team_size"),
         (json!({ "step": 0 }), "invalid_step"),
         (json!({ "step": 6 }), "invalid_step"),
         (json!({ "business_description": "x".repeat(1001) }), "business_description_too_long"),
