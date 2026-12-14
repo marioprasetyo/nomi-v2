@@ -17,12 +17,11 @@ export async function callAuth(fetchFn: typeof fetch, path: string, body?: unkno
 	return fetchFn(apiUrl(path), init).catch(() => null);
 }
 
-/** Whether the server offers "Continue with Google". */
-export async function googleAvailable(fetchFn: typeof fetch): Promise<boolean> {
+export async function offerGoogle(fetchFn: typeof fetch): Promise<boolean> {
 	const response = await callAuth(fetchFn, '/api/auth/google/available');
-	if (!response?.ok) return false;
+	if (!response?.ok) return true;
 	const body = (await response.json().catch(() => ({}))) as { available?: unknown };
-	return body.available === true;
+	return body.available !== false;
 }
 
 /** Why Google came back without a sign-in, from the callback's answer. */
@@ -40,7 +39,13 @@ export async function googleErrorFor(response: Response): Promise<GoogleError> {
 export async function alertFor(response: Response, fallback: AlertKind): Promise<Alert> {
 	const error = await readApiError(response);
 	const kind: AlertKind =
-		error.code === 'too_many_codes' || response.status === 429 ? 'too_many_codes' : error.code === 'email_failed' || response.status === 502 ? 'email_failed' : fallback;
+		error.code === 'too_many_codes'
+			? 'too_many_codes'
+			: response.status === 429
+				? 'rate_limited'
+				: error.code === 'email_failed' || response.status === 502
+					? 'email_failed'
+					: fallback;
 	return { kind, status: response.status, ...(error.code && { code: error.code }) };
 }
 

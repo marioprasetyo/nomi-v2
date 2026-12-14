@@ -36,6 +36,7 @@
 	import CrewRow from '$lib/ui/blocks/CrewRow.svelte';
 	import ThinkingTimeline from '$lib/ui/blocks/ThinkingTimeline.svelte';
 	import ModelPicker from '$lib/ui/blocks/ModelPicker.svelte';
+	import FileChip from '$lib/ui/blocks/FileChip.svelte';
 	import MessageArtifactCard from '$lib/ui/blocks/MessageArtifactCard.svelte';
 	import ChatTurn from '$lib/ui/blocks/ChatTurn.svelte';
 	import PreviewBar from '$lib/ui/blocks/PreviewBar.svelte';
@@ -45,7 +46,9 @@
 	import ProjectCard from '$lib/ui/blocks/ProjectCard.svelte';
 	import AuthCard from '$lib/ui/blocks/AuthCard.svelte';
 	import OtpInput from '$lib/ui/blocks/OtpInput.svelte';
-	import OnboardingFlow from '$lib/ui/blocks/OnboardingFlow.svelte';
+	import AuthStep from '$lib/ui/blocks/AuthStep.svelte';
+	import WorkspacePreview from '$lib/ui/blocks/WorkspacePreview.svelte';
+	import ChoiceChips from '$lib/ui/primitives/ChoiceChips.svelte';
 	import SettingsShell from '$lib/ui/blocks/SettingsShell.svelte';
 	import SettingRow from '$lib/ui/blocks/SettingRow.svelte';
 	import PlanCard from '$lib/ui/blocks/PlanCard.svelte';
@@ -53,6 +56,7 @@
 	import StateBanner from '$lib/ui/blocks/StateBanner.svelte';
 	import WaitlistForm, { type WaitlistFormCopy, type WaitlistStatus } from '$lib/ui/blocks/WaitlistForm.svelte';
 	import PublicShell from '$lib/ui/shells/PublicShell.svelte';
+	import AuthShell, { type AuthShellMember } from '$lib/ui/shells/AuthShell.svelte';
 	import MobileTabBar from '$lib/ui/shells/MobileTabBar.svelte';
 	import TopBar from '$lib/ui/shells/TopBar.svelte';
 	import CommandPalette from '$lib/ui/shells/CommandPalette.svelte';
@@ -89,6 +93,27 @@
 	let demoSettingsTab = $state<'general' | 'profile' | 'workspaces' | 'crew' | 'models' | 'connections' | 'memory' | 'notifications' | 'plan' | 'legal'>('general');
 	let demoMobileTab = $state<'home' | 'crew' | 'apps' | 'inbox' | 'settings'>('home');
 	let demoOtp = $state('482');
+	let demoRole = $state('business_owner');
+	let demoAuthEmail = $state('budi@warungkopi.id');
+	const demoAuthCopy = {
+		title: 'Masuk atau buat akun',
+		subtitle: 'Kami kirim kode 6 digit ke email kamu. Kalau belum punya akun, kami buatkan sekalian.',
+		email: 'Email',
+		emailPlaceholder: 'cth. budi@warungkopi.id',
+		password: 'Kata sandi',
+		submit: 'Lanjutkan dengan email',
+		submitting: 'Mengirim kode…',
+		or: 'atau',
+	};
+	const demoGoogle = { label: 'Lanjutkan dengan Google', action: '#', fields: {} };
+	const demoAuthPoints = ['Mulai gratis', 'Tanpa setup ribet'];
+	const demoAuthCrew: AuthShellMember[] = [
+		{ agent: 'koda', name: 'Koda', role: 'Builder' },
+		{ agent: 'dana', name: 'Dana', role: 'Keuangan' },
+		{ agent: 'kala', name: 'Kala', role: 'Jadwal' },
+		{ agent: 'sora', name: 'Sora', role: 'Desain' },
+		{ agent: 'rena', name: 'Rena', role: 'Riset' },
+	];
 	let demoInboxDone = $state(false);
 	let copiedToken = $state('');
 
@@ -649,6 +674,19 @@
 								<ModelPicker />
 							</div>
 						</SpecimenCard>
+						<SpecimenCard
+							title="Composer file chips"
+							responsive
+							code={`<FileChip name="bca-sep-2026.pdf" status="uploading" detail="42% · 1,8 of 4,2 MB" progress={0.42} removeLabel="Remove" onremove={remove} />`}
+							onCopy={() => pushToast('Copied code', undefined, 'info')}
+						>
+							<div class="row-wrap">
+								<FileChip name="bca-sep-2026.pdf" status="uploading" detail="42% · 1,8 of 4,2 MB" progress={0.42} removeLabel="Remove" onremove={() => pushToast('Removed bca-sep-2026.pdf', undefined, 'info')} />
+								<FileChip name="menu-foto.png" status="ready" detail="PNG · 860 KB" removeLabel="Remove" onremove={() => pushToast('Removed menu-foto.png', undefined, 'info')} />
+								<FileChip name="nota-september.heic" status="failed" detail="Upload failed · connection lost" removeLabel="Remove" retryLabel="Retry" onremove={() => pushToast('Removed nota-september.heic', undefined, 'info')} onretry={() => pushToast('Uploading again', undefined, 'info')} />
+								<FileChip name="laporan.exe" status="rejected" detail=".exe files can’t be read" removeLabel="Remove" onremove={() => pushToast('Removed laporan.exe', undefined, 'info')} />
+							</div>
+						</SpecimenCard>
 					{:else if activePage === 'chat-blocks'}
 						<SpecimenCard
 							title="Turns & live artifact preview"
@@ -726,25 +764,142 @@
 						</SpecimenCard>
 					{:else if activePage === 'auth-onboarding'}
 						<SpecimenCard
-							title="AuthCard & OtpInput"
+							title="AuthShell · split with AuthCard"
 							responsive
 							align="stretch"
-							code={`<AuthCard onsubmit={handleSignIn} />\n<OtpInput bind:value={code} length={6} />`}
+							code={`<AuthShell layout="split" homeHref="/" homeLabel="Nomi" valueLine={m.auth_value_line()} {points} {crew} footer={legal}>\n  <AuthCard method="code" copy={copy} google={google} attach={submit} />\n</AuthShell>`}
+							onCopy={() => pushToast('Copied code', undefined, 'info')}
+						>
+							<AuthShell layout="split" homeHref="#" homeLabel="Nomi" valueLine="Buat aplikasi apa saja untuk usahamu, cukup lewat chat dengan kru Nomi." crewTitle="Kenalan sama kru" points={demoAuthPoints} crew={demoAuthCrew}>
+								{#snippet footer()}
+									<span>Ketentuan · Kebijakan Privasi</span>
+								{/snippet}
+								<AuthCard
+									method="code"
+									copy={demoAuthCopy}
+									bind:email={demoAuthEmail}
+									google={demoGoogle}
+									lastUsed={{ method: 'google', label: 'Terakhir kamu masuk dengan Google' }}
+								/>
+							</AuthShell>
+						</SpecimenCard>
+
+						<SpecimenCard
+							title="AuthCard · error, password and pending states"
+							responsive
+							align="stretch"
+							code={`<AuthCard method="password" copy={copy} errors={{ password: m.signin_wrong() }} />\n<AuthCard method="code" copy={copy} pending alert={{ title: m.signin_too_many_codes(), code: '429 · too_many_codes' }} />`}
 							onCopy={() => pushToast('Copied code', undefined, 'info')}
 						>
 							<div class="block-stack">
-								<AuthCard onsubmit={({ email }) => pushToast('Signed in', email)} />
-								<OtpInput bind:value={demoOtp} oncomplete={(c) => pushToast('Code verified', c)} />
+								<AuthCard
+									method="password"
+									copy={{ ...demoAuthCopy, title: 'Masuk ke Nomi', subtitle: 'Selamat datang kembali.', submit: 'Masuk', submitting: 'Sedang masuk…' }}
+									email="budi@warungkopi.id"
+									errors={{ password: 'Kata sandinya belum cocok. Coba lagi, atau masuk dengan kode lewat email.' }}
+									links={[{ label: 'Masuk dengan kode lewat email', href: '#' }, { label: 'Lupa kata sandi?', href: '#forgot' }]}
+								/>
+								<AuthCard
+									method="code"
+									copy={demoAuthCopy}
+									email="budi@warungkopi.id"
+									pending
+									alert={{ title: 'Kamu sudah meminta terlalu banyak kode. Coba lagi sekitar 1 jam lagi.', code: '429 · too_many_codes' }}
+								/>
 							</div>
 						</SpecimenCard>
 
 						<SpecimenCard
-							title="OnboardingFlow"
+							title="AuthStep & OtpInput"
 							responsive
-							code={`<OnboardingFlow oncomplete={enterWorkspace} />`}
+							align="stretch"
+							code={`<AuthStep title={m.verify_title()} subtitle={m.verify_sub({ email, minutes })}>\n  <OtpInput name="code" label={m.code_label()} digitLabel={(n) => m.code_digit({ n: String(n) })} bind:value={code} />\n</AuthStep>`}
 							onCopy={() => pushToast('Copied code', undefined, 'info')}
 						>
-							<OnboardingFlow oncomplete={({ workspaceName }) => pushToast('Workspace ready', workspaceName)} />
+							<div class="block-stack">
+								<AuthStep
+									title="Cek email kamu"
+									subtitle="Masukkan 6 digit kode yang kami kirim ke b•••@warungkopi.id. Kodenya berlaku 10 menit."
+								>
+									<OtpInput label="Kode 6 digit" digitLabel={(n) => `Digit ${n} dari 6`} bind:value={demoOtp} oncomplete={(c) => pushToast('Kode lengkap', c)} />
+								</AuthStep>
+								<AuthStep title="Cek email kamu" alert={{ title: 'Kode ini sudah tidak berlaku. Mulai lagi untuk dapat kode baru.', code: '410 · expired', actionLabel: 'Mulai lagi', onAction: () => pushToast('Mulai lagi') }} />
+								<OtpInput label="Kode 6 digit" digitLabel={(n) => `Digit ${n} dari 6`} value="123456" error="Kodenya belum cocok. Sisa 4 kali coba." />
+							</div>
+						</SpecimenCard>
+
+						<SpecimenCard
+							title="AuthShell steps, ChoiceChips & WorkspacePreview"
+							responsive
+							align="stretch"
+							code={`<AuthShell layout="steps" homeHref="/" homeLabel="Nomi" progress={{ step: 2, total: 4, label: 'Langkah 2 dari 4' }} back={{ href: '?step=name', label: 'Kembali' }} previewLabel="Pratinjau workspace kamu">\n  <AuthStep size="lg" title="Apa peran kamu?">\n    <ChoiceChips name="role" label="Peran kamu" labelVisibility="hidden" options={roles} bind:value={role} />\n  </AuthStep>\n  {#snippet preview()}<WorkspacePreview ... />{/snippet}\n  {#snippet actions()}<Button variant="ghost">Lewati</Button><Button variant="primary">Lanjut</Button>{/snippet}\n</AuthShell>`}
+							onCopy={() => pushToast('Copied code', undefined, 'info')}
+						>
+							<div class="block-stack">
+								<AuthShell
+									layout="steps"
+									homeHref="#"
+									homeLabel="Nomi"
+									progress={{ step: 2, total: 4, label: 'Langkah 2 dari 4' }}
+									back={{ href: '#', label: 'Kembali' }}
+									previewLabel="Pratinjau workspace kamu"
+								>
+									<AuthStep size="lg" title="Apa peran kamu?" subtitle="Kru Nomi menyesuaikan saran dan cara menjelaskan dengan peran kamu.">
+										<ChoiceChips
+											name="ds-role"
+											label="Peran kamu"
+											labelVisibility="hidden"
+											options={[
+												{ value: 'business_owner', label: 'Pemilik usaha' },
+												{ value: 'founder', label: 'Founder' },
+												{ value: 'engineer', label: 'Engineer' },
+												{ value: 'designer', label: 'Desainer' },
+												{ value: 'marketer', label: 'Marketer' },
+											]}
+											bind:value={demoRole}
+										/>
+									</AuthStep>
+									{#snippet preview()}
+										<WorkspacePreview
+											workspace="Kopi Budi"
+											name="Budi Santoso"
+											role={demoRole ? 'Pemilik usaha' : ''}
+											greeting="Mau buat apa, Budi?"
+											composer="Ceritakan aplikasi yang kamu mau…"
+											starters={[
+												{ label: 'Kasir dan pre-order QRIS', prompt: 'Kasir dan pre-order QRIS', agent: 'koda' },
+												{ label: 'Stok bahan harian', prompt: 'Stok bahan harian', agent: 'dana' },
+											]}
+											nav={['Beranda', 'Obrolan', 'Proyek']}
+											highlight="profile"
+										/>
+									{/snippet}
+									{#snippet actions()}
+										<Button variant="ghost">Lewati</Button>
+										<Button variant="primary" onclick={() => pushToast('Lanjut')}>Lanjut</Button>
+									{/snippet}
+								</AuthShell>
+								<ChoiceChips
+									name="ds-size"
+									label="Berapa orang di tim kamu?"
+									options={[
+										{ value: '1_5', label: '1–5 orang' },
+										{ value: '6_10', label: '6–10 orang' },
+										{ value: '11_50', label: '11–50 orang' },
+									]}
+									value=""
+									error="Pilih salah satu dulu."
+								/>
+								<WorkspacePreview
+									workspace=""
+									name=""
+									role=""
+									greeting="Mau buat apa hari ini?"
+									composer="Ceritakan aplikasi yang kamu mau…"
+									starters={[{ label: 'Website usaha', prompt: 'Website usaha', agent: 'koda' }]}
+									nav={['Beranda', 'Obrolan', 'Proyek']}
+								/>
+							</div>
 						</SpecimenCard>
 					{:else if activePage === 'settings-plan'}
 						<SpecimenCard
@@ -1172,6 +1327,7 @@
 	}
 
 	.col-stack,
+
 	.block-stack {
 		display: flex;
 		width: 100%;

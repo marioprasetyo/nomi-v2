@@ -111,6 +111,9 @@
 			<span class="mp-sec-sub">Included</span>
 		</div>
 		<div class="mp-list">
+			{#if nomiModels.length === 0}
+				<p class="mp-empty">No models to choose from yet.</p>
+			{/if}
 			{#each nomiModels as item (item.id)}
 				{@const chosen = selectedModel === item.id}
 				<button
@@ -124,9 +127,9 @@
 					<span class="mp-row-copy">
 						<span class="mp-row-top">
 							<span class="mp-row-name">{item.label}</span>
-							<span class="mp-badge">{item.badge}</span>
+							{#if item.badge}<span class="mp-badge">{item.badge}</span>{/if}
 						</span>
-						<span class="mp-row-note">{item.note}</span>
+						{#if item.note}<span class="mp-row-note">{item.note}</span>{/if}
 					</span>
 					<span class="mp-check" aria-hidden="true">
 						{#if chosen}<Icon icon={Check} size={14} />{/if}
@@ -168,7 +171,7 @@
 								<span class="mp-row-name">{item.label}</span>
 								<span class="mp-badge">{item.provider}</span>
 							</span>
-							<span class="mp-row-note">{item.note}</span>
+							{#if item.note}<span class="mp-row-note">{item.note}</span>{/if}
 						</span>
 						<span class="mp-check" aria-hidden="true">
 							{#if chosen}<Icon icon={Check} size={14} />{/if}
@@ -292,6 +295,7 @@
 
 	.mp-pop {
 		position: absolute;
+		max-width: calc(100vw - 20px);
 		bottom: calc(100% + 10px);
 		inset-inline-start: 0;
 		z-index: 40;
@@ -347,6 +351,13 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
+	}
+
+	.mp-empty {
+		margin: 0;
+		padding: 8px 10px;
+		font-size: 12.5px;
+		color: var(--nv-text-3);
 	}
 
 	.mp-row {

@@ -1,7 +1,11 @@
 <script lang="ts">
+	import { tick, untrack } from 'svelte';
 	import { ArrowUp, ArrowUpRight, Check, ChevronDown, Globe, Layers, Lock, MessageSquare, Mic, Moon, Paperclip, Plus, Presentation, Search, Settings, Sun, X } from '@lucide/svelte';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
 	import StateBanner from '$lib/ui/blocks/StateBanner.svelte';
+	import FileChip from '$lib/ui/blocks/FileChip.svelte';
+	import { m } from '$lib/paraglide/messages';
+	import { withMention } from '$lib/adapters/chat';
 	import Mascot from '$lib/ds/agents/Mascot.svelte';
 	import type { CrewId } from '$lib/ds/agents/crew';
 	import { COMMUNITY_BUILDS, type CommunityBuild, type NomiRedesignStore } from '../store.svelte';
@@ -14,6 +18,9 @@
 	let composerEl = $state<HTMLTextAreaElement>();
 	let composerMode = $state<'auto' | 'web' | 'presentation' | 'chat'>('auto');
 	let attached = $state<string[]>([]);
+	let picker = $state<HTMLInputElement>();
+	let toNomi = $state(false);
+	const recipient = $derived(toNomi || !store.startsWith || store.startsWith === 'nomi' ? null : (store.crew.find((member) => member.id === store.startsWith) ?? null));
 	let wsOpen = $state(false);
 	let appsMenuOpen = $state(false);
 	let scrolled = $state(false);
@@ -60,6 +67,17 @@
 		return COMMUNITY_BUILDS.filter((item) => item.category === cat).length;
 	}
 
+	function attach() {
+		if (store.uploads) picker?.click();
+		else addSampleFile();
+	}
+
+	function pickFiles(event: Event & { currentTarget: HTMLInputElement }) {
+		const files = event.currentTarget.files;
+		if (files?.length) store.uploads?.add([...files]);
+		event.currentTarget.value = '';
+	}
+
 	function addSampleFile() {
 		const next = attached.includes('bca-sep-2026.pdf') ? 'menu-foto.png' : 'bca-sep-2026.pdf';
 		if (!attached.includes(next)) attached = [...attached, next];
@@ -67,8 +85,9 @@
 
 	function submit() {
 		const text = draft.trim();
-		if (!text) return;
-		const looksLikeBuild = /\b(build|bangun|buat|app|aplikasi|website|toko|kasir|landing|portfolio)\b/i.test(text);
+		if (!text || store.uploadsBlocked) return;
+		const withFiles = (store.uploads?.uploaded.length ?? 0) > 0;
+		const looksLikeBuild = !withFiles && /\b(build|bangun|buat|app|aplikasi|website|toko|kasir|landing|portfolio)\b/i.test(text);
 		if (composerMode === 'web' || (composerMode === 'auto' && looksLikeBuild)) {
 			const name = text.split(' ').slice(0, 3).join(' ');
 			store.startNewApp(name, 'web', text);
@@ -76,11 +95,23 @@
 			const name = text.split(' ').slice(0, 3).join(' ');
 			store.startNewApp(name, 'presentation', text);
 		} else {
-			store.startNewChat(text, 'nomi', attached);
+			store.startNewChat(recipient ? withMention(text, recipient.name) : text, 'nomi', attached);
 		}
 		draft = '';
 		attached = [];
 	}
+
+	$effect(() => {
+		if (store.composerFocus === 0) return;
+		untrack(() => {
+			if (store.composerPrefill) draft = store.composerPrefill;
+			store.composerPrefill = '';
+		});
+		void tick().then(() => {
+			composerEl?.focus();
+			composerEl?.setSelectionRange(draft.length, draft.length);
+		});
+	});
 
 	function pickPrompt(item: (typeof QUICK_PROMPTS)[number]) {
 		draft = item.prompt;
@@ -89,7 +120,7 @@
 	}
 
 	function onkeydown(event: KeyboardEvent) {
-		if (event.key === 'Enter' && !event.shiftKey) {
+		if (event.key === 'Enter' && !event.shiftKey && (store.enterSends || event.metaKey || event.ctrlKey)) {
 			event.preventDefault();
 			submit();
 		}
@@ -136,9 +167,8 @@
 							class="ws-item"
 							data-active={store.activeWorkspace === ws.name}
 							onclick={() => {
-								store.activeWorkspace = ws.name;
 								wsOpen = false;
-								store.toast(`Switched to ${ws.name}`, ws.meta, 'info');
+								store.switchWorkspace(ws.name);
 							}}
 						>
 							<span class="ws-item-copy">
@@ -251,7 +281,7 @@
 				<span class="mascot-glow" data-nv-aura-halo aria-hidden="true"></span>
 				<Mascot agent="nomi" size={96} live mood={draft.trim() ? 'happy' : 'idle'} />
 			</div>
-			<h1 class="hero-title">{store.demo ? 'What are we building?' : 'What are we building, Budi?'}</h1>
+			<h1 class="hero-title">{store.demo ? 'What are we building?' : `What are we building, ${store.person.firstName}?`}</h1>
 			<p class="hero-sub">{store.demo ? 'Describe the app your business needs. The crew builds it and you publish it to a live link. No sign-up.' : 'Describe an app to ship, attach a file for your crew, or pick a prompt below.'}</p>
 		</section>
 
@@ -262,7 +292,22 @@
 			{#if !store.demo?.locked}
 			<div data-nv-composer data-active={store.streaming}>
 				<div class="composer-box" data-nv-composer-inner>
-					{#if attached.length > 0}
+					{#if store.uploads && store.uploads.chips.length > 0}
+						<div class="file-row">
+							{#each store.uploads.chips as chip (chip.key)}
+								<FileChip
+									name={chip.name}
+									status={chip.status}
+									detail={store.fileDetail(chip)}
+									progress={chip.progress}
+									removeLabel={m.files_remove()}
+									retryLabel={m.files_retry()}
+									onremove={() => store.uploads?.remove(chip.key)}
+									onretry={() => store.uploads?.retry(chip.key)}
+								/>
+							{/each}
+						</div>
+					{:else if attached.length > 0}
 						<div class="file-row">
 							{#each attached as file (file)}
 								<span class="file-chip">
@@ -274,6 +319,16 @@
 								</span>
 							{/each}
 						</div>
+					{/if}
+
+					{#if recipient}
+						<span class="to-chip">
+							<Mascot agent={recipient.id} size={16} live={false} />
+							<span>To {recipient.name}</span>
+							<button type="button" aria-label="Send to Nomi instead" title="Send to Nomi instead" onclick={() => (toNomi = true)}>
+								<Icon icon={X} size={12} />
+							</button>
+						</span>
 					{/if}
 
 					<textarea
@@ -295,7 +350,10 @@
 							{#if store.demo}
 								<span class="mode-chip" data-active="true"><Icon icon={Lock} size={12} /><span>App</span></span>
 							{:else}
-							<button type="button" class="foot-pill-icon" onclick={addSampleFile} aria-label="Attach file" title="Attach file or screenshot">
+							{#if store.uploads}
+								<input bind:this={picker} type="file" multiple hidden onchange={pickFiles} />
+							{/if}
+							<button type="button" class="foot-pill-icon" onclick={attach} aria-label="Attach file" title="Attach file or screenshot">
 								<Icon icon={Plus} size={14} />
 								<span>Attach</span>
 							</button>
@@ -346,7 +404,7 @@
 							{/if}
 
 							<div class="foot-right">
-								{#if !store.demo}
+								{#if !store.demo && store.voiceInput}
 								<button
 									type="button"
 									class="foot-icon"
@@ -360,7 +418,7 @@
 								<button
 									type="button"
 									class="send-cta"
-									disabled={!draft.trim() || store.streaming}
+									disabled={!draft.trim() || store.streaming || store.uploadsBlocked}
 									aria-label={ctaLabel}
 									onclick={submit}
 								>
@@ -372,6 +430,10 @@
 					</div>
 				</div>
 			</div>
+			{#if store.uploadHint}
+				<p class="upload-hint" role="status">{store.uploadHint}</p>
+			{/if}
+			<span class="sr-only" aria-live="polite">{store.uploadNote}</span>
 
 			<div class="starter-row" aria-label="Quick prompt examples">
 				{#each starters as item (item.label)}
@@ -872,6 +934,40 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
+	}
+
+	.to-chip {
+		display: inline-flex;
+		align-self: flex-start;
+		align-items: center;
+		gap: 6px;
+		padding: 3px 4px 3px 6px;
+		border-radius: 999px;
+		background: var(--nv-surface-2);
+		color: var(--nv-text-2);
+		font-size: 12px;
+		font-weight: 500;
+	}
+
+	.to-chip button {
+		display: inline-flex;
+		padding: 2px;
+		border: 0;
+		border-radius: 999px;
+		background: transparent;
+		color: var(--nv-text-3);
+		cursor: pointer;
+	}
+
+	.to-chip button:hover {
+		color: var(--nv-text);
+	}
+
+	.upload-hint {
+		margin: 0;
+		font-size: 12.5px;
+		color: var(--nv-danger);
+		text-align: center;
 	}
 
 	.file-chip {

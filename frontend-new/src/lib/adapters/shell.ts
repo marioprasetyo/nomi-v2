@@ -36,6 +36,19 @@ export function usageCard(brief: UsageBrief): { plan: string; used: number; capt
 	};
 }
 
+export function usageMeter(brief: UsageBrief, locale: string): { share: string; resets: string } {
+	const quota = brief.plan.monthly_tokens;
+	const used = quota > 0 ? Math.min(brief.tokens_used / quota, 1) : 0;
+	const percent = used > 0 ? Math.max(1, Math.round(used * 100)) : 0;
+	const date = new Intl.DateTimeFormat(locale === 'id' ? 'id-ID' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(nextMonthStart(brief.month));
+	return { share: m.usage_share({ percent }), resets: m.usage_resets({ date }) };
+}
+
+function nextMonthStart(yearMonth: string): Date {
+	const [year, month] = yearMonth.split('-').map(Number);
+	return new Date(Date.UTC(year, month, 1));
+}
+
 /** The account menu's line under the name: "Free · 21.8K / 1M tokens". */
 export function accountLine(brief: UsageBrief): string {
 	return m.usage_account({ plan: brief.plan.name, used: formatTokens(brief.tokens_used), total: formatTokens(brief.plan.monthly_tokens) });

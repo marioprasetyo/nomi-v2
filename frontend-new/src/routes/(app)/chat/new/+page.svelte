@@ -40,7 +40,7 @@
 	async function start(text: string) {
 		if (busy) return;
 		busy = true;
-		const started = await startChat(text, modelKey);
+		const started = await startChat(text, { model: modelKey });
 		busy = false;
 		if (started.kind === 'opened') return void goto(started.href, { replaceState: true });
 		draft = text;

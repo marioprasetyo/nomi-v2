@@ -21,10 +21,10 @@ Every user-facing flow in Nomi, one story per file in [`flows/`](flows/). Read t
 | ID | Story | Routes | Status |
 |---|---|---|---|
 | [AUTH-01](flows/AUTH-01-welcome.md) | Understand Nomi before signing up | `/welcome` | `proposed` |
-| [AUTH-02](flows/AUTH-02-register-and-verify.md) | Create an account and verify my email | `/(auth)/register`, `/(auth)/verify` | `proposed` |
+| [AUTH-02](flows/AUTH-02-register-and-verify.md) | Create an account and verify my email | `/(auth)/register`, `/(auth)/verify` | `designed` |
 | [AUTH-03](flows/AUTH-03-sign-in.md) | Sign in and pick up where I left off | `/(auth)/sign-in` | `designed` |
 | [AUTH-04](flows/AUTH-04-reset-password.md) | Reset a forgotten password | `/(auth)/forgot-password`, `/(auth)/reset-password` | `designed` |
-| [AUTH-05](flows/AUTH-05-accept-invite.md) | Join a workspace from an invite | `/(auth)/invite/[code]` | `proposed` |
+| [AUTH-05](flows/AUTH-05-accept-invite.md) | Join a workspace from an invite | `/(auth)/invite/[code]` | `designed` |
 | [AUTH-06](flows/AUTH-06-first-run.md) | Set up my workspace on first run | `/(auth)/first-run` | `designed` |
 | [AUTH-07](flows/AUTH-07-legal-consent.md) | Agree to the terms knowingly, and again when they change | `/(auth)/register`, `/(app)/settings/legal` | `proposed` |
 | [AUTH-08](flows/AUTH-08-read-legal-and-unsubscribe.md) | Read a legal document or unsubscribe without signing in | `/legal`, `/legal/[doc]`, `/legal/[doc]/v/[version]`, `/unsubscribe/[token]` | `proposed` |

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CrewMember, OrgList, SessionSummary, UsageBrief } from './api';
-import { accountLine, chatsCount, crewRows, crewSummary, firstName, formatTokens, personName, projectsWorkspace, recents, usageCard, workspaceRows } from './shell';
+import { accountLine, chatsCount, crewRows, crewSummary, firstName, formatTokens, personName, projectsWorkspace, recents, usageCard, usageMeter, workspaceRows } from './shell';
 
 const now = new Date('2026-10-21T08:14:30Z');
 
@@ -29,6 +29,19 @@ describe('usageCard', () => {
 	it('never shows more than full, and nothing used of no allowance', () => {
 		expect(usageCard({ ...brief, tokens_used: 3_000_000 }).used).toBe(1);
 		expect(usageCard({ ...brief, plan: { ...brief.plan, monthly_tokens: 0 } }).used).toBe(0);
+	});
+});
+
+describe('usageMeter', () => {
+	it('is the share used as a whole percent, and the day the allowance starts again', () => {
+		expect(usageMeter(brief, 'en')).toEqual({ share: '2% of tokens used', resets: 'Resets 1 Nov' });
+		expect(usageMeter({ ...brief, month: '2026-12' }, 'en').resets).toBe('Resets 1 Jan');
+	});
+
+	it('shows any use as at least 1%, and never more than 100%', () => {
+		expect(usageMeter({ ...brief, tokens_used: 400 }, 'en').share).toBe('1% of tokens used');
+		expect(usageMeter({ ...brief, tokens_used: 0 }, 'en').share).toBe('0% of tokens used');
+		expect(usageMeter({ ...brief, tokens_used: 3_000_000 }, 'en').share).toBe('100% of tokens used');
 	});
 });
 

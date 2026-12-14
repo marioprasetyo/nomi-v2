@@ -32,6 +32,8 @@
 	} from '@lucide/svelte';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
 	import Mascot from '$lib/ds/agents/Mascot.svelte';
+	import { m } from '$lib/paraglide/messages';
+	import Button from '$lib/ui/primitives/Button.svelte';
 	import type { AppTool, ChatThread, NomiRedesignStore, ProjectKind } from '../store.svelte';
 
 	type Props = {
@@ -103,6 +105,18 @@
 			? store.apps.filter((a) => a.name.toLowerCase().includes(searchQuery.toLowerCase()))
 			: store.apps,
 	);
+
+	function moveThroughFound(event: KeyboardEvent & { currentTarget: HTMLElement }) {
+		if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+		const rows = [...(event.currentTarget.closest('.search-modal')?.querySelectorAll<HTMLButtonElement>('.search-row') ?? [])];
+		if (rows.length === 0) return;
+		event.preventDefault();
+		event.stopPropagation();
+		const at = rows.indexOf(document.activeElement as HTMLButtonElement);
+		const next = event.key === 'ArrowDown' ? Math.min(at + 1, rows.length - 1) : at - 1;
+		if (next < 0) event.currentTarget.closest('.search-modal')?.querySelector<HTMLInputElement>('.search-input')?.focus();
+		else rows[next].focus();
+	}
 
 	function onkeydown(event: KeyboardEvent) {
 		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -280,11 +294,11 @@
 			<button
 				type="button"
 				class="avatar-btn"
-				aria-label="Budi Santoso · Starter Plan"
-				title="Budi Santoso · Starter Plan"
+				aria-label={`${store.person.name} · ${store.person.plan}`}
+				title={`${store.person.name} · ${store.person.plan}`}
 				onclick={() => store.openSettings()}
 			>
-				BS
+				{store.person.initials}
 			</button>
 			{/if}
 		</div>
@@ -354,6 +368,30 @@
 				</div>
 
 				<div class="rail-body" data-nv-scroll>
+					{#if filteredRailChats.length === 0}
+						<div class="rail-empty">
+							{#if railQuery.trim()}
+								<p class="re-title">No chats match “{railQuery.trim()}”</p>
+								<button type="button" class="re-action" onclick={() => (railQuery = '')}>Clear search</button>
+							{:else if crewFilter === 'unread'}
+								<p class="re-title">No unread chats</p>
+								<p class="re-detail">You’ve read every reply from the crew.</p>
+							{:else}
+								<div class="re-art" aria-hidden="true">
+									<span class="re-halo" data-nv-aura-halo></span>
+									<span class="re-side re-start"><Mascot agent="koda" size={32} /></span>
+									<span class="re-main"><span class="re-scale"><Mascot agent="nomi" size={96} /></span></span>
+									<span class="re-side re-end"><Mascot agent="dana" size={32} /></span>
+								</div>
+								<p class="re-title">No chats yet</p>
+								<p class="re-detail">Start one with the crew and it shows up here.</p>
+								<Button variant="secondary" size="sm" onclick={() => store.focusComposer()}>
+									<Icon icon={Plus} size={14} />
+									<span>New chat</span>
+								</Button>
+							{/if}
+						</div>
+					{/if}
 					{#if needsThreads.length > 0}
 						<div class="rail-section">
 							<div class="rail-label-row">
@@ -379,34 +417,38 @@
 						</div>
 					{/if}
 
-					<div class="rail-section">
-						<span class="rail-label">Direct crew</span>
-						<div class="rail-list">
-							{#each crewThreads as chat (chat.id)}
-								{@render crewRow(chat)}
-							{/each}
+					{#if crewThreads.length > 0}
+						<div class="rail-section">
+							<span class="rail-label">Direct crew</span>
+							<div class="rail-list">
+								{#each crewThreads as chat (chat.id)}
+									{@render crewRow(chat)}
+								{/each}
+							</div>
 						</div>
-					</div>
+					{/if}
 				</div>
 
+				{#if store.planCard}
 				<div class="rail-footer">
 					<button type="button" class="plan-card" onclick={() => store.openSettings()}>
 						<div class="plan-row-top">
-							<span class="plan-title">Starter plan</span>
+							<span class="plan-title">{store.planCard.title}</span>
 							<span class="plan-action">
 								<span>Manage</span>
 								<Icon icon={ArrowUpRight} size={12} />
 							</span>
 						</div>
 						<div class="plan-track" aria-hidden="true">
-							<span class="plan-fill"></span>
+							<span class="plan-fill" style:width={`${Math.round(store.planCard.share * 100)}%`}></span>
 						</div>
 						<div class="plan-row-meta">
-							<span class="plan-usage">62% credits used</span>
-							<span class="plan-reset">Resets 1 Oct</span>
+							<span class="plan-usage">{store.planCard.usage}</span>
+							{#if store.planCard.reset}<span class="plan-reset">{store.planCard.reset}</span>{/if}
 						</div>
 					</button>
 				</div>
+				{/if}
 			{:else}
 				<div class="rail-body" data-nv-scroll>
 					<button type="button" class="primary-rail-btn" onclick={() => (store.newAppOpen = true)}>
@@ -620,15 +662,37 @@
 				<input
 					bind:value={searchQuery}
 					type="search"
-					placeholder="Jump to a crew member, app, or tool…"
-					aria-label="Quick search"
+					placeholder={store.liveSearch ? m.search_field() : 'Jump to a crew member, app, or tool…'}
+					aria-label={store.liveSearch ? m.search_field() : 'Quick search'}
 					class="search-input"
+					oninput={() => store.lookUp(searchQuery)}
+					onkeydown={moveThroughFound}
+					{@attach (input) => input.focus()}
 				/>
 				<button type="button" class="icon-x" aria-label="Close search" onclick={() => (store.searchOpen = false)}>
 					<Icon icon={X} size={15} />
 				</button>
 			</div>
-			<div class="search-body" data-nv-scroll>
+			<div class="search-body" data-nv-scroll onkeydown={moveThroughFound} role="presentation">
+				{#if store.liveSearch && searchQuery.trim()}
+					{#if store.searching}
+						<p class="search-note" role="status">{m.search_searching()}</p>
+					{:else if store.searchFailed}
+						<p class="search-note" role="alert">{m.search_failed()}</p>
+					{:else if store.found && store.found.length === 0}
+						<p class="search-note" role="status">{m.search_empty({ query: searchQuery.trim() })}</p>
+					{:else if store.found}
+						{#each store.found as group (group.kind)}
+							<span class="rail-label">{store.searchLabel(group.kind)}</span>
+							{#each group.rows as row (row.id)}
+								<button type="button" class="search-row" onclick={() => store.openFound(row.href)}>
+									<span class="search-title">{row.title}{#if row.snippet}<span class="search-snippet"> · {row.snippet}</span>{/if}</span>
+									<span class="search-meta">{row.meta}</span>
+								</button>
+							{/each}
+						{/each}
+					{/if}
+				{:else}
 				<span class="rail-label">Apps</span>
 				{#each filteredApps as app (app.id)}
 					<button
@@ -659,6 +723,7 @@
 						<span class="search-meta">{chat.roleTag}</span>
 					</button>
 				{/each}
+				{/if}
 			</div>
 		</div>
 	</div>
@@ -1470,6 +1535,108 @@
 		padding: 8px 10px 4px;
 	}
 
+	.search-snippet {
+		font-weight: 400;
+		color: var(--nv-text-3);
+	}
+
+	.search-note {
+		margin: 0;
+		padding: 12px 10px;
+		font-size: 13px;
+		color: var(--nv-text-3);
+	}
+
+	.rail-empty {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		padding: 24px 16px 48px;
+		text-align: center;
+	}
+
+	.re-art {
+		position: relative;
+		display: flex;
+		align-items: flex-end;
+		margin-bottom: 10px;
+	}
+
+	.re-halo {
+		position: absolute;
+		inset: -26px -34px;
+		border-radius: 999px;
+		filter: blur(18px);
+		opacity: 0.55;
+	}
+
+	.re-main,
+	.re-side {
+		position: relative;
+		display: inline-flex;
+	}
+
+	.re-main {
+		width: 54px;
+		height: 54px;
+	}
+
+	.re-scale {
+		display: block;
+		width: 96px;
+		height: 96px;
+		transform: scale(0.5625);
+		transform-origin: 0 0;
+	}
+
+	.re-side {
+		margin-bottom: 2px;
+		opacity: 0.9;
+	}
+
+	.re-start {
+		margin-inline-end: -8px;
+	}
+
+	.re-end {
+		margin-inline-start: -8px;
+	}
+
+	.re-title {
+		margin: 0;
+		font-size: 13.5px;
+		font-weight: 600;
+		color: var(--nv-text);
+		overflow-wrap: anywhere;
+	}
+
+	.re-detail {
+		max-width: 26ch;
+		margin: 0 0 8px;
+		font-size: 12.5px;
+		line-height: 1.45;
+		color: var(--nv-text-3);
+	}
+
+	.re-action {
+		margin-top: 4px;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--nv-accent-text);
+		font-size: 12.5px;
+		font-weight: 500;
+		cursor: pointer;
+	}
+
+	.re-action:hover {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
 	.plan-card {
 		display: flex;
 		width: 100%;
@@ -1529,7 +1696,6 @@
 
 	.plan-fill {
 		display: block;
-		width: 62%;
 		height: 100%;
 		border-radius: 999px;
 		background: var(--nv-accent);

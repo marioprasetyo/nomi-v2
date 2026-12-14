@@ -54,3 +54,43 @@ export function shareMeta({ origin, pathname, title, description, siteName, imag
 		{ name: 'twitter:image:alt', content: imageAlt },
 	];
 }
+
+export type PageSeo = {
+	title: string;
+	description?: string;
+	robots: 'index' | 'noindex';
+	structured?: Record<string, unknown>;
+};
+
+export type PageMetaInput = Omit<ShareInput, 'title' | 'description'> & {
+	seo: PageSeo;
+	fallback?: { title: string; description: string };
+};
+
+export type PageMeta = { title: string; canonical: string | null; tags: MetaTag[]; structured: string | null };
+
+export function pageMeta({ seo, fallback, ...share }: PageMetaInput): PageMeta {
+	const description = seo.description ?? fallback?.description ?? '';
+	return {
+		title: seo.title,
+		canonical: seo.robots === 'index' ? absoluteUrl(share.origin, share.pathname) : null,
+		tags: [{ name: 'robots', content: seo.robots === 'index' ? 'index, follow' : 'noindex, follow' }, ...shareMeta({ ...share, title: seo.title, description })],
+		structured: seo.structured ? jsonLd(seo.structured) : null,
+	};
+}
+
+export const jsonLd = (data: Record<string, unknown>) => JSON.stringify(data).replace(/</g, '\\u003c');
+
+export function softwareApplication({ origin, description, locale }: { origin: string; description: string; locale: string }): Record<string, unknown> {
+	return {
+		'@context': 'https://schema.org',
+		'@type': 'SoftwareApplication',
+		name: 'Nomi',
+		applicationCategory: 'BusinessApplication',
+		operatingSystem: 'Web',
+		url: absoluteUrl(origin, '/'),
+		description,
+		inLanguage: locale,
+		offers: { '@type': 'Offer', price: '0', priceCurrency: 'IDR' },
+	};
+}
