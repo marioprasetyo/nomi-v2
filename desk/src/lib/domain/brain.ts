@@ -473,6 +473,7 @@ export const DESIGN_SKILLS: DesignSkillDoc[] = [
 	{ name: 'better-colors', group: 'craft', use: 'Palettes, semantic token names, format conversion and contrast checks.' },
 	{ name: 'better-motion', group: 'craft', use: 'What should animate and with which duration, easing and distance.' },
 	{ name: 'better-writing', group: 'craft', use: 'Labels, errors, empty states and confirmations in Nomi\'s voice.' },
+	{ name: 'bahasa-indonesia-plain', group: 'craft', use: 'Plain Indonesian UI copy: kamu, active voice, one idea per sentence, errors that say what to do next.' },
 	{ name: 'better-design-system', group: 'craft', use: 'Structure, naming, props, tokens, index and lint of the component library.' },
 	{ name: 'setup-design-system', group: 'workflow', use: 'Rewrite the design-system skill when it no longer matches the code.' },
 	{ name: 'interface-review', group: 'workflow', use: 'Review a branch or PR for the interface problems it introduced or regressed.' },
@@ -520,8 +521,8 @@ export const USER_STORIES = {
 	index: 'docs/ux/INDEX.md',
 	total: 51,
 	byStatus: [
-		{ status: 'proposed', count: 29, meaning: 'Story and acceptance agreed; no design yet.' },
-		{ status: 'designed', count: 18, meaning: 'Works in /redesign with happy path, states, viewports and $lib/ui blocks written down; missing states are named.' },
+		{ status: 'proposed', count: 27, meaning: 'Story and acceptance agreed; no design yet.' },
+		{ status: 'designed', count: 20, meaning: 'Works in /redesign with happy path, states, viewports and $lib/ui blocks written down; missing states are named.' },
 		{ status: 'building', count: 4, meaning: 'Production route moving to $lib/ui; every state designed and the PR linked.' },
 		{ status: 'shipped', count: 0, meaning: 'Production route renders with $lib/ui, has a Playwright e2e, every box ticked.' },
 		{ status: 'deprecated', count: 0, meaning: 'Replaced by another story.' },
