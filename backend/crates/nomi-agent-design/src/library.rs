@@ -29,17 +29,17 @@ include!(concat!(env!("OUT_DIR"), "/library.rs"));
 pub const MAX_SKILL_BYTES: usize = 16_000;
 
 pub const AREAS: &[(&str, &str)] = &[
-    ("taste", "Nomi house rules: hierarchy, color, unified typography, layout rhythm, and copy"),
-    ("styles", "eight curated 2026 directions and contrast-checked light/dark token systems"),
-    ("canvas", "OpenPencil .pen schema with gold exemplars, slop audit, UX states, and brand extraction"),
-    ("components", "compact shadcn-svelte design system strip and Koda handoff with motion notes"),
-    ("decks", "studio-grade HTML slide decks, storytelling arcs, and curated 10-theme runtime contract"),
-    ("video", "Nomi video composition contract (window.__nomiSeek + WAAPI), motion craft, and safe zones"),
+    ("taste", "Nomi house craft and critique rulebook: Operate/Persuade modes, 14 palettes, DS v4 Interface Craft precision, UX states, and surgical polish"),
+    ("styles", "eight curated 2026 directions and contrast-checked starter token systems"),
+    ("canvas", "OpenPencil .pen schema with gold exemplars and measured extract-taste + explain-interface brand extraction"),
+    ("components", "Koda shadcn-svelte design-system handoff and DS v4 frequency-based motion notes"),
+    ("decks", "studio-grade HTML slide decks, full-height slide layout, 10-theme runtime contract, and storytelling arcs"),
+    ("video", "Nomi video composition contract (window.__nomiSeek + WAAPI), safe zones, and DS v4 motion craft"),
     ("images", "Nomi House Art Direction (8 recipes for generate_image) and posters/carousels/social assets"),
-    ("templates", "screen and document architecture for apps/POS, websites, and Indonesian business docs"),
+    ("templates", "screen and document architecture for marketing websites and Indonesian business docs"),
 ];
 
-pub const START_HERE: &[&str] = &["taste-core", "styles-index", "pen-format", "components-kit", "slop-audit", "image-art-direction"];
+pub const START_HERE: &[&str] = &["sora-craft", "sora-critique", "styles-index", "pen-format", "image-art-direction"];
 
 /// A skill's frontmatter.
 #[derive(Debug, Clone, PartialEq)]
@@ -179,7 +179,7 @@ mod tests {
         let mut listed: Vec<(String, String)> = LIBRARY.iter().map(|s| (s.area.to_string(), s.name.to_string())).collect();
         listed.sort();
         assert_eq!(listed, skill_folders());
-        assert_eq!(LIBRARY.len(), 24, "expected 24 consolidated Nomi core skills, got {}", LIBRARY.len());
+        assert_eq!(LIBRARY.len(), 15, "expected 15 consolidated Nomi core skills, got {}", LIBRARY.len());
     }
 
     #[test]
@@ -199,9 +199,9 @@ mod tests {
 
     #[test]
     fn frontmatter_is_read_from_the_lines_between_the_dashes() {
-        let text = "---\nname: taste-core\ndescription: \"Read first: the house rules.\"\nlicense: MIT\nsource: https://example.com/a\n---\n# Taste\n\nBody";
+        let text = "---\nname: sora-craft\ndescription: \"Read first: the house rules.\"\nlicense: MIT\nsource: https://example.com/a\n---\n# Taste\n\nBody";
         let (meta, body) = frontmatter(text).unwrap();
-        assert_eq!(meta.name, "taste-core");
+        assert_eq!(meta.name, "sora-craft");
         assert_eq!(meta.description, "Read first: the house rules.", "a colon inside the value and quotes around it are fine");
         assert_eq!(meta.license, "MIT");
         assert_eq!(meta.source, "https://example.com/a");
@@ -265,10 +265,13 @@ mod tests {
 
     #[test]
     fn reading_a_skill_gives_its_body_and_names_its_references() {
-        let taste = LIBRARY.iter().find(|s| s.name == "taste-core").expect("taste-core is in the library");
-        let read = read_design_skill(&json!({"topic": " Taste-Core "})).unwrap();
+        let critique = LIBRARY.iter().find(|s| s.name == "sora-critique").expect("sora-critique is in the library");
+        let read = read_design_skill(&json!({"topic": " Sora-Critique "})).unwrap();
         assert!(read.starts_with("# "), "the frontmatter isn't read out: {}", &read[..40]);
-        assert_eq!(read.trim(), frontmatter(taste.text).unwrap().1.trim(), "no references, so only the body");
+        assert_eq!(read.trim(), frontmatter(critique.text).unwrap().1.trim(), "no references, so only the body");
+        let craft_read = read_design_skill(&json!({"topic": " Sora-Craft "})).unwrap();
+        assert!(craft_read.contains("More in this skill (read_design_skill with reference):"), "{craft_read}");
+        assert!(read_design_skill(&json!({"topic": "sora-craft", "reference": "surfaces-and-color"})).unwrap().starts_with("# Surfaces"));
         let pen_read = read_design_skill(&json!({"topic": " Pen-Format "})).unwrap();
         assert!(pen_read.contains("More in this skill (read_design_skill with reference):"), "{pen_read}");
         assert!(read_design_skill(&json!({"topic": "pen-format", "reference": "app-pos-light"})).unwrap().starts_with("# Gold Exemplar"));

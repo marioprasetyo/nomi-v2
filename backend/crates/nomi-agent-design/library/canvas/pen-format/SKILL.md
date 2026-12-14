@@ -21,7 +21,7 @@ Read this before your first `save_preview` for `kind: design` or `kind: asset`. 
   "children": []
 }
 ```
-- Entry file is `canvas.pen`, written as **compact single-line minified JSON** (no indentation or pretty-print newlines). Keep `save_preview` v1 lean (`themes`, `variables`, tiny compact design-system strip, and **only the 1 primary screen**), then append every additional screen (mobile, secondary views, extra carousel slides) one at a time via `patch_preview` (`op: "insert", parent_id: "root"`).
+- Entry file is `canvas.pen`, written as **compact JSON with zero indentation** (no leading spaces; one short node per line so braces stay balanced and never corrupt a single giant line). Keep `save_preview` v1 lean (~8–16 KB: `themes`, `variables`, tiny compact design-system strip, and **only the 1 primary screen**), then append every additional screen (mobile, secondary views, extra carousel slides) one at a time via `patch_preview` (`op: "insert", parent_id: "root"`).
 - Place top-level frames with non-overlapping `x`/`y` (`120px` gap between frames). Widths: `390` mobile, `768` tablet, `1280` or `1440` desktop. Height: fixed px or `"fit_content"`.
 
 ## Supported Nodes
@@ -44,7 +44,7 @@ Standard Lucide names also work on `icon_font`; unknown icon names still need a 
 - `gap`: number or `$token`.
 - `padding`: `16`, `[16, 24]` (v, h), or `[16, 24, 20, 24]` (t, r, b, l).
 - `justifyContent`: `"start"`, `"center"`, `"end"`, `"space-between"`.
-- `alignItems`: `"start"`, `"center"`, `"end"`, `"stretch"`, `"baseline"`.
+- `alignItems`: `"start"`, `"center"`, `"end"`, `"stretch"`, `"baseline"`. On **every button, pill, badge, or single-line horizontal row with fixed `height`**, ALWAYS set `"alignItems": "center"` (and `"justifyContent": "center"` on centered pills/buttons) so text never sticks to the top edge.
 - `width` / `height`: px number, `"fill_container"`, `"fit_content"`, `"fill_container(320)"`, `"fit_content(48)"`, or `$token`.
 
 ## Paint, Borders & Shadows

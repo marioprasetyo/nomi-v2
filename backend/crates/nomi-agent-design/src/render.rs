@@ -2382,8 +2382,11 @@ fn walk_taste(
                         && alpha >= 0.7
                         && (is_root || (node.w >= 160.0 && node.h >= 80.0))
                     {
-                        let light_tinted =
-                            light >= 0.65 && (chroma >= 0.09 || (sat >= 0.45 && chroma >= 0.06));
+                        let is_warm_paper =
+                            rgb[0] >= rgb[1] && rgb[1] >= rgb[2] && chroma < 0.14;
+                        let light_tinted = light >= 0.65
+                            && !is_warm_paper
+                            && (chroma >= 0.09 || (sat >= 0.45 && chroma >= 0.06));
                         let dark_tinted = light <= 0.22 && sat >= 0.35 && chroma >= 0.05;
                         if light_tinted || dark_tinted {
                             if is_root {
@@ -2846,6 +2849,18 @@ mod tests {
             .unwrap();
         let bytes = base64::engine::general_purpose::STANDARD.decode(&shot.png_base64).unwrap();
         assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+        let decoded = tiny_skia::Pixmap::decode_png(&bytes).expect("valid rendered PNG");
+        // The 1x1 test PNG is RGBA(255, 0, 0, 127) blended over dark #111318-#1E2430 (red <= 30),
+        // producing blended red pixels ~135 while background/text never have red > 100 with green/blue < 40.
+        let red_pixels = decoded
+            .pixels()
+            .iter()
+            .filter(|p| p.red() > 100 && p.green() < 40 && p.blue() < 40)
+            .count();
+        assert!(
+            red_pixels > 1000,
+            "expected resvg raster-images to render the embedded red PNG fill, found only {red_pixels} red pixels"
+        );
         assert!(!shot.diagnostics.iter().any(|d| d.contains("could not be loaded")));
     }
 
@@ -3136,11 +3151,42 @@ mod tests {
                             ]
                         }
                     ]
+                },
+                {
+                    "type": "frame",
+                    "id": "clean-warm-editorial",
+                    "name": "Warm Editorial Roastery",
+                    "x": 2340,
+                    "y": 0,
+                    "width": 900,
+                    "height": 600,
+                    "layout": "vertical",
+                    "padding": 28,
+                    "gap": 20,
+                    "theme": { "theme": "light" },
+                    "fill": "#F7F1E7",
+                    "children": [
+                        { "type": "text", "id": "ed-h1", "content": "Senja Roastery", "fontSize": 40, "fontWeight": 600, "fill": "#221A14" },
+                        {
+                            "type": "frame",
+                            "id": "ed-card",
+                            "width": "fill_container",
+                            "height": 160,
+                            "layout": "vertical",
+                            "padding": 20,
+                            "gap": 8,
+                            "fill": "#EFE6D8",
+                            "children": [
+                                { "type": "text", "id": "ed-sub", "content": "Gayo Lues, Aceh", "fontSize": 16, "fontWeight": 600, "fill": "#221A14" },
+                                { "type": "text", "id": "ed-body", "content": "Disangrai tiap Kamis di Kemang.", "fontSize": 14, "fill": "#5C4D40" }
+                            ]
+                        }
+                    ]
                 }
             ]
         }"##;
 
-        for target in ["clean-light-pos", "clean-dark-app"] {
+        for target in ["clean-light-pos", "clean-dark-app", "clean-warm-editorial"] {
             let shot = render_pen_screenshot(&[("canvas.pen", pen)], Some(target), None).unwrap();
             let taste_warnings: Vec<_> = shot.diagnostics.iter().filter(|d| d.starts_with("Taste (")).collect();
             assert!(taste_warnings.is_empty(), "{target} unexpected taste diagnostics: {taste_warnings:?}");
