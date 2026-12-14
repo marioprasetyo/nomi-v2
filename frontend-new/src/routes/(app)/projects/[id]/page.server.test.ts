@@ -15,6 +15,8 @@ const sandbox = await import('./sandbox/[action]/+server');
 const presence = await import('./presence/+server');
 const dump = await import('./database/dump/+server');
 const rows = await import('./database/rows/+server');
+const relay = await import('./database/relay/+server');
+const query = await import('./database/query/+server');
 const queue = await import('./queue/+server');
 const queueAsk = await import('./queue/[job]/+server');
 const requests = await import('./requests/+server');
@@ -329,5 +331,48 @@ describe('a project’s workspace', () => {
 		}
 		const reason = await send({ source: 'production', schema: 'public', table: 'orders', key: { id: 7 }, changes: { total: 'abc' } }, () => new Response('invalid input', { status: 422 })).done;
 		expect([reason.status, await reason.json()]).toEqual([422, { error: 'invalid input' }]);
+	});
+
+	it('reads the Relay overview and retries failed Relay setup for the chosen environment', async () => {
+		const overview = { backend: 'relay', url: 'https://relay.test/p/p1', anon_key: 'anon', tables: [], buckets: [], realtime: [], functions: null, auth: { methods: ['email'], missing_secrets: [] } };
+		const read = at(() => json(overview), { id: 'p1' });
+		const got = await relay.GET({ ...read.event, url: new URL('http://localhost/projects/p1/database/relay?source=production') } as never);
+		expect([got.status, await got.json()]).toEqual([200, overview]);
+		expect(read.api.calls[0].url).toBe('http://api.test/api/projects/p1/relay?source=production');
+
+		const retried = at(() => new Response(null, { status: 202 }), { id: 'p1' });
+		const res = await relay.POST({ ...retried.event, url: new URL('http://localhost/projects/p1/database/relay?source=development') } as never);
+		expect([res.status, await res.json()]).toEqual([202, { ok: true }]);
+		expect(retried.api.calls[0]).toMatchObject({ method: 'POST', url: 'http://api.test/api/projects/p1/relay/retry?source=development' });
+
+		const failed = at(() => new Response('relay unreachable', { status: 503 }), { id: 'p1' });
+		const err = await relay.GET({ ...failed.event, url: new URL('http://localhost/projects/p1/database/relay?source=other') } as never);
+		expect([err.status, await err.json()]).toEqual([503, { error: 'relay unreachable', status: 503 }]);
+		expect(failed.api.calls[0].url).toBe('http://api.test/api/projects/p1/relay?source=development');
+	});
+
+	it('runs SQL queries and rejects empty input', async () => {
+		const send = (body: unknown, answer: Parameters<typeof fakeBackend>[0] = () => json({ columns: ['id'], rows: [[1]], truncated: false, rows_affected: null, took_ms: 4 })) => {
+			const { api, event } = at(answer, { id: 'p1' });
+			const request = new Request('http://localhost/projects/p1/database/query', { method: 'POST', body: JSON.stringify(body) });
+			return { api, done: query.POST({ ...event, request } as never) };
+		};
+
+		const empty = send({ sql: '   ', source: 'development' });
+		expect((await empty.done).status).toBe(400);
+		expect(empty.api.calls).toEqual([]);
+
+		const ok = send({ sql: 'SELECT id FROM orders LIMIT 1', source: 'production' });
+		const answered = await ok.done;
+		expect([answered.status, await answered.json()]).toEqual([200, { columns: ['id'], rows: [[1]], truncated: false, rows_affected: null, took_ms: 4 }]);
+		expect(ok.api.calls[0]).toMatchObject({
+			method: 'POST',
+			url: 'http://api.test/api/projects/p1/database/query',
+			body: { sql: 'SELECT id FROM orders LIMIT 1', source: 'production' },
+		});
+
+		const bad = send({ sql: 'SELECT * FROM nope', source: 'development' }, () => new Response('relation "nope" does not exist', { status: 400 }));
+		const err = await bad.done;
+		expect([err.status, await err.json()]).toEqual([400, { error: 'relation "nope" does not exist' }]);
 	});
 });

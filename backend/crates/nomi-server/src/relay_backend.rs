@@ -32,7 +32,7 @@ pub const DEFAULT_PREVIEW_ORIGINS: [&str; 1] = [".webcontainer-api.io"];
 
 /// How often a publish or a starting Relay is asked about, and how long each may take.
 pub const POLL_EVERY: Duration = Duration::from_secs(3);
-const PUBLISH_WAIT: Duration = Duration::from_secs(600);
+pub(crate) const PUBLISH_WAIT: Duration = Duration::from_secs(600);
 const HEALTH_WAIT: Duration = Duration::from_secs(180);
 const CONTROL_KEY_BYTES: usize = 32;
 /// A development backend nobody has used for this long is shut down (its data stays).
@@ -48,12 +48,12 @@ const STEP_WAKE: &str = "waking the backend";
 /// How much of an unexpected answer goes into an error.
 const MAX_DETAIL_CHARS: usize = 300;
 
-const STEP_IMAGES: &str = "finding Relay's images";
-const STEP_APP: &str = "preparing the backend app";
-const STEP_SECRETS: &str = "setting its secrets";
-const STEP_DEPLOY: &str = "starting its database and Relay";
-const STEP_WAIT: &str = "waiting for it to start";
-const STEP_SETUP: &str = "setting it up";
+pub(crate) const STEP_IMAGES: &str = "finding Relay's images";
+pub(crate) const STEP_APP: &str = "preparing the backend app";
+pub(crate) const STEP_SECRETS: &str = "setting its secrets";
+pub(crate) const STEP_DEPLOY: &str = "starting its database and Relay";
+pub(crate) const STEP_WAIT: &str = "waiting for it to start";
+pub(crate) const STEP_SETUP: &str = "setting it up";
 
 /// What the job needs: Nomi's database, Shipyard, and the key that seals Relay's control keys.
 pub struct Deps<'a> {
@@ -73,12 +73,12 @@ fn fail<E: std::fmt::Display>(step: &'static str) -> impl Fn(E) -> Failed {
     move |e| Failed { step, message: e.to_string() }
 }
 
-fn clip(text: &str) -> String {
+pub(crate) fn clip(text: &str) -> String {
     text.chars().take(MAX_DETAIL_CHARS).collect()
 }
 
 /// A new control key: what Nomi calls this Relay with.
-fn new_control_key() -> String {
+pub(crate) fn new_control_key() -> String {
     let mut bytes = [0u8; CONTROL_KEY_BYTES];
     rand::thread_rng().fill_bytes(&mut bytes);
     hex::encode(bytes)
@@ -289,7 +289,7 @@ async fn configure_deployed_relay(
     Ok(())
 }
 
-async fn save_settings_with_retry(relay: &Relay<'_>, mut settings: Value) -> Result<Value, RelayError> {
+pub(crate) async fn save_settings_with_retry(relay: &Relay<'_>, mut settings: Value) -> Result<Value, RelayError> {
     let deadline = tokio::time::Instant::now() + SETUP_RETRY_WAIT;
     loop {
         match relay.save_settings(&settings).await {
@@ -346,14 +346,14 @@ async fn ensure_backend_with_retry(
     }
 }
 
-fn describe(e: &RelayError) -> String {
+pub(crate) fn describe(e: &RelayError) -> String {
     match e {
         RelayError::Rejected { message, .. } | RelayError::NotFound(message) | RelayError::Unavailable(message) | RelayError::Unauthorized(message) => clip(message),
     }
 }
 
 /// Resolves an environment's URL on Shipyard when a publish response or event didn't carry `urls`.
-async fn resolve_env_url(client: &Shipyard<'_>, org: &str, app: &str, env: &str) -> Option<String> {
+pub(crate) async fn resolve_env_url(client: &Shipyard<'_>, org: &str, app: &str, env: &str) -> Option<String> {
     let env_data = client.get_env(org, app, env).await.ok();
     if let Some(relay_url) = env_data
         .as_ref()
@@ -595,7 +595,7 @@ pub async fn finish_on_event(
 }
 
 /// Waits until the new Relay answers its health check.
-async fn wait_for_relay(http: &reqwest::Client, config: &RelayConfig) -> Result<(), String> {
+pub(crate) async fn wait_for_relay(http: &reqwest::Client, config: &RelayConfig) -> Result<(), String> {
     let deadline = tokio::time::Instant::now() + HEALTH_WAIT;
     let url = format!("{}/health", config.control_url);
     loop {
@@ -611,7 +611,7 @@ async fn wait_for_relay(http: &reqwest::Client, config: &RelayConfig) -> Result<
 
 /// What Relay is told about itself: its own address, who may call it from a browser, and the
 /// sign-in code sender and file storage from Nomi's Configuration, when those are set.
-async fn relay_settings(deps: &Deps<'_>, url: &str, env: &str) -> Result<Value, String> {
+pub(crate) async fn relay_settings(deps: &Deps<'_>, url: &str, env: &str) -> Result<Value, String> {
     let host = reqwest::Url::parse(url).ok().and_then(|u| u.host_str().map(str::to_string)).ok_or_else(|| format!("{url} isn't an address"))?;
     let mut settings = json!({
         "public_domain": host,
@@ -801,12 +801,12 @@ pub async fn wait_until_ready(deps: &Deps<'_>, project_id: Uuid, wait: Duration)
 pub const STILL_STARTING: &str = "This project's backend is still starting (it's set up in the background and takes a few minutes).";
 
 /// A backend still marked `creating` after this long was left by a Nomi that stopped mid-job.
-const STALE_AFTER_SECS: i64 = 20 * 60;
+pub(crate) const STALE_AFTER_SECS: i64 = 20 * 60;
 
-/// Before a project's first publish to production: when the project has its own development
-/// backend and no production one yet, sets the production backend up first, then publishes by
-/// itself when it's ready. Answers what to tell the person when it did; `None` when the publish
-/// can go ahead now (no Relay of its own, or its production backend is ready).
+/// Before a project's first publish to production: when the project is on Relay (either its own
+/// development backend or the shared development Relay) and has no dedicated production backend
+/// yet, sets the dedicated production backend up first, then publishes by itself when it's ready.
+/// Answers what to tell the person when it did; `None` when the publish can go ahead now.
 pub(crate) async fn prepare_for_publish(
     state: &impl ShipyardAccess,
     project_id: Uuid,
@@ -819,7 +819,11 @@ pub(crate) async fn prepare_for_publish(
     }
     let pool = state.pool();
     let Some(settings_key) = state.settings_key() else { return Ok(None) };
-    if project_relays::stack(pool, project_id, DEV).await?.is_none() {
+    let has_dev_stack = project_relays::stack(pool, project_id, DEV).await?.is_some();
+    let uses_shared_dev = !has_dev_stack
+        && crate::relay_ops::on_relay(pool, project_id).await.unwrap_or(false)
+        && crate::shared_dev_relay::stack(pool).await?.is_some();
+    if !has_dev_stack && !uses_shared_dev {
         return Ok(None);
     }
     let fresh_creating = |stack: &project_relays::Stack| stack.state == CREATING;

@@ -2,7 +2,7 @@
 	import type { PageData } from './$types';
 	type WorkspaceData = Exclude<PageData, { kind: 'presentation' } | { kind: 'video' }>;
 	import { untrack } from 'svelte';
-	import { Activity, ArrowDownUp, SquareKanban, ChevronLeft, ChevronRight, Coins, Cpu, Database, Download, Globe, History, Hourglass, KeyRound, Link, Lock, MemoryStick, MonitorX, Palette, Pencil, RefreshCw, Rocket, Settings, Trash2, UserMinus, Users } from '@lucide/svelte';
+	import { Activity, ArrowDownUp, SquareKanban, ChevronLeft, ChevronRight, Coins, Cpu, Database, Download, Globe, History, Hourglass, KeyRound, Link, MemoryStick, MonitorX, Palette, Pencil, RefreshCw, Rocket, Settings, Trash2, UserMinus, Users } from '@lucide/svelte';
 	import { m } from '$lib/paraglide/messages';
 	import ChatView from '$lib/chat/ChatView.svelte';
 	import Button from '$lib/ds/actions/Button.svelte';
@@ -20,8 +20,7 @@
 	import TrafficBars from '$lib/ds/projects/TrafficBars.svelte';
 	import ResourceRow from '$lib/ds/projects/ResourceRow.svelte';
 	import LogLines from '$lib/ds/projects/LogLines.svelte';
-	import TableChip from '$lib/ds/projects/TableChip.svelte';
-	import RowsGrid from '$lib/ds/projects/RowsGrid.svelte';
+	import DatabaseStudio from './DatabaseStudio.svelte';
 	import SettingRow from '$lib/ds/settings/SettingRow.svelte';
 	import PersonRow from '$lib/ds/settings/PersonRow.svelte';
 	import SecretRow from '$lib/ds/projects/SecretRow.svelte';
@@ -33,7 +32,6 @@
 	import DnsRecords from '$lib/ds/projects/DnsRecords.svelte';
 	import { domainView } from '$lib/projects/domains';
 	import Search from '$lib/ds/inputs/Search.svelte';
-	import { cellText } from '$lib/projects/database';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
 	import Segmented from '$lib/ds/inputs/Segmented.svelte';
 	import { shiftMonth } from '$lib/admin/format';
@@ -139,7 +137,6 @@
 	const ROLES = $derived(ws.roles);
 	const RANGE_NOTE: Record<MetricsRange, () => string> = { '1h': m.monitor_last_hour, '24h': m.monitor_today, '7d': m.monitor_week };
 	const trafficLabel = $derived(ws.site ? m.monitor_visits_traffic({ range: RANGE_NOTE[ws.range]() }) : m.monitor_traffic({ range: RANGE_NOTE[ws.range]() }));
-	const rowsLabel = (count: number) => (count < 0 ? m.database_rows_unknown() : count === 1 ? m.database_row_one() : m.database_rows({ count }));
 	const kilobytes = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`);
 </script>
 
@@ -550,77 +547,38 @@
 			</div>
 		{/if}
 		{#if ws.sheet === 'database'}
-			<div bind:this={sheetBox} class="absolute inset-y-0 right-0 flex w-180 max-w-full">
+			<div bind:this={sheetBox} class="absolute inset-y-0 right-0 flex w-220 max-w-full">
 				<WorkspaceSheet icon={Database} title={m.workspace_database()} meta={ws.project.name} onclose={() => (ws.sheet = null)}>
-					{#if ws.liveUrl}
-						<div>
-							<Segmented
-								label={m.database_source()}
-								options={[
-									{ value: 'development', label: m.database_development() },
-									{ value: 'production', label: m.database_production() },
-								]}
-								value={ws.dbSource}
-								onchange={(value) => {
-									ws.dbSource = value as typeof ws.dbSource;
-									ws.dbTable = null;
-									ws.editingRows = false;
-								}}
-							/>
-						</div>
-					{/if}
-					{#if !ws.canRead}
-						<EmptyState icon={Database} title={m.deploy_unavailable_title()} body={m.database_unavailable_body()} />
-					{:else if !ws.database && ws.dbLoading}
-						<p class="text-ui text-text-3">{m.database_loading()}</p>
-					{:else if ws.database && 'error' in ws.database}
-						<EmptyState icon={Database} title={ws.database.status === 404 ? m.database_none_title() : m.database_failed_title()} body={ws.database.error || m.database_failed_body()} />
-					{:else if ws.database && !ws.database.tables.length}
-						<EmptyState icon={Database} title={m.database_empty_title()} body={m.database_empty_body()} />
-					{:else if ws.database}
-						<div class="flex flex-wrap gap-2">
-							{#each ws.database.tables as table (`${table.schema}.${table.name}`)}
-								<TableChip
-									name={table.name}
-									rows={rowsLabel(table.rows_estimate)}
-									selected={ws.database.table?.name === table.name && ws.database.table?.schema === table.schema}
-									onclick={() => {
-									ws.dbTable = `${table.schema}.${table.name}`;
-									ws.editingRows = false;
-								}}
-								/>
-							{/each}
-						</div>
-						{#if ws.database.rows && ws.database.table}
-							{@const columns = ws.database.rows.columns}
-							{@const raw = ws.database.rows.rows}
-							<RowsGrid
-								label={ws.database.table.name}
-								{columns}
-								rows={raw.map((row) => row.map(cellText))}
-								edit={ws.editingRows && ws.dbKey
-									? {
-											locked: ws.dbKey.map((name) => columns.indexOf(name)),
-											initial: (row, column) => (raw[row][column] === null || raw[row][column] === undefined ? '' : typeof raw[row][column] === 'object' ? JSON.stringify(raw[row][column]) : String(raw[row][column])),
-											onsave: ws.saveCell,
-											cellLabel: (row, column) => m.database_edit_cell({ column: columns[column], row: row + 1 }),
-										}
-									: undefined}
-							/>
-							<p class="font-mono text-label text-text-3">{ws.database.rows.truncated ? m.database_showing_first({ count: ws.database.rows.rows.length }) : rowsLabel(ws.database.rows.rows.length)}</p>
-						{/if}
-						<p class="flex items-center gap-2.5 rounded-sm bg-surface-2 px-3 py-2.5 text-ui text-text-2">
-							<span class="inline-flex shrink-0"><Icon icon={Lock} size={14} /></span>{ws.editingRows && ws.browsed
-								? m.database_editing_note({ table: ws.browsed.table.name, database: ws.dbSource === 'production' ? m.database_production() : m.database_development() })
-								: ws.browsed && !ws.dbKey
-									? m.database_no_key()
-									: m.database_read_only_edit()}
-						</p>
-						<div class="flex flex-wrap gap-2">
-							<Button variant="secondary" label={ws.editingRows ? m.database_done_editing() : m.database_edit_rows()} disabled={!ws.dbKey} onclick={() => (ws.editingRows = !ws.editingRows)} />
-							<Button variant="secondary" iconStart={Download} label={m.database_download_dump()} href={`/projects/${ws.project.id}/database/dump?source=${ws.dbSource}`} />
-						</div>
-					{/if}
+					<DatabaseStudio
+						projectId={ws.project.id}
+						source={ws.dbSource}
+						published={Boolean(ws.liveUrl)}
+						canRead={ws.canRead}
+						section={ws.dbSection}
+						database={ws.database}
+						dbLoading={ws.dbLoading}
+						relay={ws.relay}
+						relayLoading={ws.relayLoading}
+						relayRetrying={ws.relayRetrying}
+						editingRows={ws.editingRows}
+						browsed={ws.browsed}
+						dbKey={ws.dbKey}
+						querySql={ws.querySql}
+						queryRunning={ws.queryRunning}
+						queryResult={ws.queryResult}
+						queryError={ws.queryError}
+						onSourceChange={ws.setDatabaseSource}
+						onSectionChange={(next) => (ws.dbSection = next)}
+						onTableSelect={ws.selectDatabaseTable}
+						onToggleEdit={() => (ws.editingRows = !ws.editingRows)}
+						onSaveCell={ws.saveCell}
+						onRefresh={() => void ws.refreshDatabase()}
+						onRetryRelay={() => void ws.retryRelay()}
+						onQuerySqlChange={(sql) => (ws.querySql = sql)}
+						onRunQuery={(sql) => void ws.runQuery(sql)}
+						onOpenTableInQuery={ws.openTableInQuery}
+						onOpenSecrets={() => (ws.sheet = 'environment')}
+					/>
 				</WorkspaceSheet>
 			</div>
 		{/if}

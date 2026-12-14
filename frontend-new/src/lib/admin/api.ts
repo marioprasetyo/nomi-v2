@@ -364,6 +364,20 @@ export type ConfigSection = { name: string; fields: ConfigField[] };
 
 export type Configuration = { sections: ConfigSection[]; can_manage: boolean };
 
+export type SharedDevRelayStatus = {
+	shipyard_configured: boolean;
+	images_configured: boolean;
+	can_provision: boolean;
+	state: 'not_provisioned' | 'creating' | 'ready' | 'failed';
+	url: string | null;
+	version: string | null;
+	shipyard_org: string;
+	shipyard_app: string;
+	step: string | null;
+	error: string | null;
+	updated_at: string | null;
+};
+
 export type TestResult = { success: boolean; message: string };
 
 // Integrations: Shipyard (deploy.rs, admin_shipyard.rs) ------------------------------------------

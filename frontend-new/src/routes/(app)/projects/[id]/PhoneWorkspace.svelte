@@ -41,7 +41,7 @@
 	import Checkbox from '$lib/ds/inputs/Checkbox.svelte';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
 	import { plainLines } from '$lib/ds/chat/code';
-	import { cellText } from '$lib/projects/database';
+	import DatabaseStudio from './DatabaseStudio.svelte';
 	import { domainView } from '$lib/projects/domains';
 	import { terminalLines } from '$lib/projects/terminal';
 	import { initials as initialsOf, whereLabel } from '$lib/projects/peers';
@@ -207,7 +207,6 @@
 	}
 	const kilobytes = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`);
 	const peopleCount = $derived(ws.people?.people.filter((one) => one.project_role || one.is_owner).length ?? 0);
-	const rowsShown = $derived(ws.database && !('error' in ws.database) && ws.database.rows ? ws.database.rows : null);
 	let addingSecret = $state(false);
 	let removingSecret = $state<string | null>(null);
 	let removingPerson = $state<{ id: string; name: string } | null>(null);
@@ -637,32 +636,41 @@
 	</div>
 </BottomSheet>
 
-<!-- Database (jyEKQ): read only on a phone (D4), the live tables once published. -->
+<!-- Database (jyEKQ): read only on a phone (D4), with sub-menu for tables, SQL, files, functions and auth. -->
 <BottomSheet open={sheet === 'database'} title={m.workspace_database()} subtitle={ws.database && !('error' in ws.database) ? m.pb_tables({ count: ws.database.tables.length }) : undefined} onclose={closed('database')}>
 	<div class="flex flex-col gap-2.5 px-4 pb-2">
-		{#if !ws.canRead}
-			<EmptyState icon={Database} title={m.deploy_unavailable_title()} body={m.database_unavailable_body()} />
-		{:else if !ws.database && ws.dbLoading}
-			<p role="status" class="text-phone-sm text-text-3">{m.database_loading()}</p>
-		{:else if ws.database && 'error' in ws.database}
-			<EmptyState icon={Database} title={ws.database.status === 404 ? m.database_none_title() : m.database_failed_title()} body={ws.database.error || m.database_failed_body()} />
-		{:else if ws.database && !ws.database.tables.length}
-			<EmptyState icon={Database} title={m.database_empty_title()} body={m.database_empty_body()} />
-		{:else if ws.database}
-			{@const shownTable = ws.database.table}
-			<div role="radiogroup" aria-label={m.workspace_database()} class="flex flex-wrap gap-2">
-				{#each ws.database.tables as table (`${table.schema}.${table.name}`)}
-					{@const chosen = shownTable?.name === table.name && shownTable?.schema === table.schema}
-					<button type="button" role="radio" aria-checked={chosen} class={['inline-flex h-10 items-center rounded-full px-2.75 font-mono text-ui outline-offset-1', chosen ? 'border border-text bg-text text-bg' : 'cursor-pointer border border-border-strong text-text-2']} onclick={() => (ws.dbTable = `${table.schema}.${table.name}`)}>{table.name}</button>
-				{/each}
-			</div>
-			{#if rowsShown}
-				<PhoneList label={shownTable?.name}>
-					{#each rowsShown.rows.slice(0, 20) as row, index (index)}
-						<PhoneListRow title={cellText(row[0])} meta={row.slice(1, 4).map(cellText).join(' · ')} />
-					{/each}
-				</PhoneList>
-			{/if}
+		<DatabaseStudio
+			compact
+			projectId={ws.project.id}
+			source={ws.dbSource}
+			published={Boolean(ws.liveUrl)}
+			canRead={ws.canRead}
+			section={ws.dbSection}
+			database={ws.database}
+			dbLoading={ws.dbLoading}
+			relay={ws.relay}
+			relayLoading={ws.relayLoading}
+			relayRetrying={ws.relayRetrying}
+			editingRows={false}
+			browsed={ws.browsed}
+			dbKey={null}
+			querySql={ws.querySql}
+			queryRunning={ws.queryRunning}
+			queryResult={ws.queryResult}
+			queryError={ws.queryError}
+			onSourceChange={ws.setDatabaseSource}
+			onSectionChange={(next) => (ws.dbSection = next)}
+			onTableSelect={ws.selectDatabaseTable}
+			onToggleEdit={() => {}}
+			onSaveCell={ws.saveCell}
+			onRefresh={() => void ws.refreshDatabase()}
+			onRetryRelay={() => void ws.retryRelay()}
+			onQuerySqlChange={(sql) => (ws.querySql = sql)}
+			onRunQuery={(sql) => void ws.runQuery(sql)}
+			onOpenTableInQuery={ws.openTableInQuery}
+			onOpenSecrets={() => open('environment')}
+		/>
+		{#if ws.canRead && ws.dbSection === 'tables' && ws.database && !('error' in ws.database) && ws.database.tables.length}
 			<PhoneNote boxed text={m.pb_db_note()} />
 		{/if}
 	</div>

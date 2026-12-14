@@ -3,12 +3,12 @@ import { m } from '$lib/paraglide/messages';
 import { pageAction } from '$lib/pageAction';
 import { clock as appClock } from '$lib/clock';
 import { deployRows, initialStages, publishState, publishing } from '$lib/projects/deploy';
-import type { BoardColumn, DeployOverview, ExportSummary, IssueBoard, MetricsRange, ProjectUsage } from '$lib/adapters/api';
+import type { BoardColumn, DeployOverview, ExportSummary, IssueBoard, MetricsRange, ProjectUsage, QueryResult } from '$lib/adapters/api';
 import { moveOnBoard } from '$lib/projects/issues';
 import { toasts } from '$lib/ds/overlays/toasts.svelte';
 import type { PaneView } from '$lib/ds/projects/PaneTabs.svelte';
 import type { SubdomainCheck } from '$lib/ds/projects/SubdomainField.svelte';
-import type { DatabaseView, Monitoring, TransferTarget } from '$lib/server/workspace';
+import type { DatabaseView, Monitoring, RelayView, TransferTarget } from '$lib/server/workspace';
 import { monitorStats, resourceRows, siteStats, sourceRows, trafficBars } from '$lib/projects/monitor';
 import { usageView } from '$lib/projects/usage';
 import { getLocale } from '$lib/paraglide/runtime';
@@ -31,6 +31,7 @@ type PageData = Exclude<RoutePageData, { kind: 'presentation' } | { kind: 'video
 
 /** The desktop's tool sheets (the phone opens the same ones as bottom sheets). */
 export type ToolSheet = 'deployments' | 'issues' | 'domain' | 'monitor' | 'usage' | 'database' | 'settings' | 'people' | 'environment';
+export type DatabaseSection = 'tables' | 'query' | 'files' | 'functions' | 'auth';
 /** How often an open Issues sheet reads the board again. */
 const BOARD_POLL_MS = 15_000;
 /** A `?open=` link, read once when the workspace opens (each layout opens it its own way). */
@@ -427,16 +428,87 @@ export class Workspace {
 
 	// ── Database ──────────────────────────────────────────────────────────────────────────────
 	dbSource = $state<'development' | 'production'>('development');
+	dbSection = $state<DatabaseSection>('tables');
 	dbTable = $state<string | null>(null);
 	database = $state<DatabaseView | null>(null);
 	dbLoading = $state(false);
+	relay = $state<RelayView | null>(null);
+	relayLoading = $state(false);
+	relayRetrying = $state(false);
+	querySql = $state('');
+	queryRunning = $state(false);
+	queryResult = $state<QueryResult | null>(null);
+	queryError = $state<string | null>(null);
 	async loadDatabase(source: 'development' | 'production', table: string | null) {
 		this.dbLoading = true;
+		this.relayLoading = true;
 		const query = new URLSearchParams({ source, ...(table && { table }) });
-		const response = await fetch(`/projects/${this.project.id}/database?${query}`).catch(() => null);
+		const [dbResp, relayResp] = await Promise.all([
+			fetch(`/projects/${this.project.id}/database?${query}`).catch(() => null),
+			fetch(`/projects/${this.project.id}/database/relay?source=${source}`).catch(() => null),
+		]);
 		this.dbLoading = false;
-		this.database = response ? ((await response.json().catch(() => ({ error: '', status: 503 }))) as DatabaseView) : { error: '', status: 503 };
+		this.relayLoading = false;
+		this.database = dbResp ? ((await dbResp.json().catch(() => ({ error: '', status: 503 }))) as DatabaseView) : { error: '', status: 503 };
+		this.relay = relayResp ? ((await relayResp.json().catch(() => ({ error: '', status: 503 }))) as RelayView) : { error: '', status: 503 };
 	}
+	refreshDatabase = async () => {
+		await this.loadDatabase(this.dbSource, this.dbTable);
+	};
+	setDatabaseSource = (source: 'development' | 'production') => {
+		if (this.dbSource === source) return;
+		this.dbSource = source;
+		this.dbTable = null;
+		this.editingRows = false;
+		this.queryResult = null;
+		this.queryError = null;
+	};
+	selectDatabaseTable = (schemaTable: string) => {
+		this.dbTable = schemaTable;
+		this.editingRows = false;
+	};
+	retryRelay = async () => {
+		this.relayRetrying = true;
+		const response = await fetch(`/projects/${this.project.id}/database/relay?source=${this.dbSource}`, { method: 'POST' }).catch(() => null);
+		this.relayRetrying = false;
+		if (!response?.ok) {
+			const body = response ? ((await response.json().catch(() => null)) as { error?: string } | null) : null;
+			toasts.show({ kind: 'error', title: m.database_failed_title(), detail: body?.error || undefined });
+			return;
+		}
+		await this.loadDatabase(this.dbSource, this.dbTable);
+	};
+	runQuery = async (overrideSql?: string) => {
+		const sql = (overrideSql ?? this.querySql).trim();
+		if (!sql || this.queryRunning) return;
+		if (overrideSql !== undefined) this.querySql = overrideSql;
+		this.queryRunning = true;
+		this.queryError = null;
+		const response = await fetch(`/projects/${this.project.id}/database/query`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ sql, source: this.dbSource }),
+		}).catch(() => null);
+		this.queryRunning = false;
+		if (!response) {
+			this.queryError = m.database_failed_body();
+			this.queryResult = null;
+			return;
+		}
+		const body = (await response.json().catch(() => null)) as (QueryResult & { error?: string }) | null;
+		if (!response.ok || !body || 'error' in body) {
+			this.queryError = body?.error || m.database_failed_body();
+			this.queryResult = null;
+			return;
+		}
+		this.queryResult = body;
+		if (body.rows_affected !== null) void this.loadDatabase(this.dbSource, this.dbTable);
+	};
+	openTableInQuery = (tableName: string) => {
+		const quoted = `"${tableName.replace(/"/g, '""')}"`;
+		this.dbSection = 'query';
+		void this.runQuery(`SELECT * FROM ${quoted} LIMIT 100`);
+	};
 	/** Databases live where apps are published: without it there's nothing to read. */
 	readonly canRead = $derived(this.deploy?.available !== false);
 	editingRows = $state(false);
@@ -461,7 +533,7 @@ export class Workspace {
 		shown.rows[row] = shown.columns.map((name, at) => (name in kept ? kept[name] : raw[at]));
 		toasts.show({ kind: 'success', title: m.database_saved() });
 		return true;
-	}
+	};
 
 	// ── Settings: transfer, take down, delete, rename ─────────────────────────────────────────
 	dialog = $state<'transfer' | 'takedown' | 'delete' | 'rename' | null>(null);

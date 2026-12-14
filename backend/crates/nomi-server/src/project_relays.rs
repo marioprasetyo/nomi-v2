@@ -64,8 +64,9 @@ pub async fn stack(pool: &PgPool, project_id: Uuid, env: &str) -> Result<Option<
     Ok(row(pool, project_id, env).await?.map(|(url, _, version, state, step, error)| Stack { url, version, state, step, error }))
 }
 
-/// Where to call the project's `env` Relay: its own when it has one and it's ready, `fallback`
-/// (the shared Relay) when it has none, and the reason in words when its own isn't ready.
+/// Where to call the project's `env` Relay: its own when it has one and it's ready, the
+/// provisioned shared dev Relay for `dev` when present, `fallback` (the legacy shared Relay)
+/// otherwise, and the reason in words when the chosen Relay isn't ready.
 pub async fn config_for(
     pool: &PgPool,
     settings_key: Option<&[u8; 32]>,
@@ -74,6 +75,11 @@ pub async fn config_for(
     env: &str,
 ) -> Result<Option<RelayConfig>, String> {
     let Some((url, sealed, version, state, step, error)) = row(pool, project_id, env).await? else {
+        if env == DEV {
+            if let Some(shared_dev) = crate::shared_dev_relay::config(pool, settings_key).await? {
+                return Ok(Some(shared_dev));
+            }
+        }
         return Ok(fallback);
     };
     let stack = Stack { url, version, state, step, error };

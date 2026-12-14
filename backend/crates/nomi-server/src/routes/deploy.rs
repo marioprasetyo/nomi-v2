@@ -945,6 +945,14 @@ pub async fn delete_project(
             }
         }
     }
+    if crate::relay_ops::on_relay(&state.pool, project_id).await.unwrap_or(false) {
+        if let Ok(Some(shared_dev)) = crate::shared_dev_relay::config(&state.pool, Some(&state.settings_key)).await {
+            match nomi_relay_client::Relay::new(&state.http_client, &shared_dev).delete_backend(project_id).await {
+                Ok(_) | Err(nomi_relay_client::RelayError::NotFound(_)) => {}
+                Err(e) => tracing::warn!(error = %e, %project_id, "couldn't delete project from shared development Relay"),
+            }
+        }
+    }
     for prefix in [
         project_id.to_string(),
         format!("publishes/{project_id}"),

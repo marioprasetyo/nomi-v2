@@ -145,6 +145,8 @@ mod sessions_routes;
 mod settings_routes;
 #[path = "suite/shares_routes.rs"]
 mod shares_routes;
+#[path = "suite/shared_dev_relay.rs"]
+mod shared_dev_relay;
 #[path = "suite/shipyard_quota.rs"]
 mod shipyard_quota;
 #[path = "suite/showcase_routes.rs"]
