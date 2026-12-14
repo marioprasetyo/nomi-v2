@@ -5,6 +5,9 @@ use uuid::Uuid;
 pub const GOALS: &[&str] = &["business_app", "website", "internal_tool", "brand_material", "other"];
 pub const CODE_COMFORT: &[&str] = &["never", "some", "fluent"];
 pub const HEARD_FROM: &[&str] = &["instagram", "tiktok", "youtube", "google", "ai_assistant", "friend", "community", "x", "facebook", "other"];
+pub const ROLES: &[&str] = &["business_owner", "founder", "ceo", "builder", "engineer", "designer", "marketer", "freelancer", "student", "other"];
+pub const BUSINESS_TYPES: &[&str] = &["food_beverage", "retail", "services", "creative", "technology", "education", "health_beauty", "other"];
+pub const TEAM_SIZES: &[&str] = &["1_5", "6_10", "11_50", "51_200", "201_plus"];
 pub const STEPS: std::ops::RangeInclusive<i16> = 1..=5;
 pub const DESCRIPTION_LIMIT: usize = 1000;
 pub const LINK_LIMIT: usize = 300;
@@ -69,6 +72,9 @@ pub struct Answers {
     pub heard_from_other: Option<String>,
     pub business_description: Option<String>,
     pub business_link: Option<String>,
+    pub role: Option<String>,
+    pub business_type: Option<String>,
+    pub team_size: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -94,7 +100,7 @@ struct Row {
     answers: Answers,
 }
 
-const SELECT: &str = "SELECT step, skipped, completed_at IS NOT NULL AS completed, goal, code_comfort, heard_from, heard_from_other, business_description, business_link \
+const SELECT: &str = "SELECT step, skipped, completed_at IS NOT NULL AS completed, goal, code_comfort, heard_from, heard_from_other, business_description, business_link, role, business_type, team_size \
                       FROM user_onboarding WHERE user_id = $1";
 
 async fn row(pool: &PgPool, user_id: Uuid) -> Result<Option<Row>, sqlx::Error> {
@@ -121,6 +127,9 @@ pub struct Changes {
     pub heard_from_other: Option<String>,
     pub business_description: Option<String>,
     pub business_link: Option<String>,
+    pub role: Option<String>,
+    pub business_type: Option<String>,
+    pub team_size: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -161,6 +170,9 @@ struct Checked {
     heard_from_other: Option<Option<String>>,
     business_description: Option<Option<String>>,
     business_link: Option<Option<String>>,
+    role: Option<Option<String>>,
+    business_type: Option<Option<String>>,
+    team_size: Option<Option<String>>,
 }
 
 impl Changes {
@@ -176,6 +188,9 @@ impl Changes {
             heard_from_other: text(self.heard_from_other, HEARD_FROM_OTHER_LIMIT, "heard_from_other_too_long")?,
             business_description: text(self.business_description, DESCRIPTION_LIMIT, "business_description_too_long")?,
             business_link: text(self.business_link, LINK_LIMIT, "business_link_too_long")?,
+            role: choice(self.role, ROLES, "invalid_role")?,
+            business_type: choice(self.business_type, BUSINESS_TYPES, "invalid_business_type")?,
+            team_size: choice(self.team_size, TEAM_SIZES, "invalid_team_size")?,
         })
     }
 }
@@ -190,7 +205,7 @@ pub async fn save(pool: &PgPool, user_id: Uuid, changes: Changes) -> Result<Onbo
     let a = current.answers;
     sqlx::query(
         "UPDATE user_onboarding SET step = $2, goal = $3, code_comfort = $4, heard_from = $5, heard_from_other = $6, \
-         business_description = $7, business_link = $8 WHERE user_id = $1 AND completed_at IS NULL",
+         business_description = $7, business_link = $8, role = $9, business_type = $10, team_size = $11 WHERE user_id = $1 AND completed_at IS NULL",
     )
     .bind(user_id)
     .bind(c.step.unwrap_or(current.step))
@@ -200,6 +215,9 @@ pub async fn save(pool: &PgPool, user_id: Uuid, changes: Changes) -> Result<Onbo
     .bind(pick(c.heard_from_other, a.heard_from_other))
     .bind(pick(c.business_description, a.business_description))
     .bind(pick(c.business_link, a.business_link))
+    .bind(pick(c.role, a.role))
+    .bind(pick(c.business_type, a.business_type))
+    .bind(pick(c.team_size, a.team_size))
     .execute(pool)
     .await?;
     Ok(load(pool, user_id).await?)
