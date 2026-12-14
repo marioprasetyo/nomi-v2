@@ -13,7 +13,8 @@ Always inspect the rendered PNG and Rust diagnostics in this strict order (adapt
 
 1. **Broken Geometry, Missing Icons & Clipping (Highest Priority):**
    - Are ANY icon boxes completely blank/empty because an unsupported icon name was used or forgotten?
-   - Does ANY text collide with a sibling line (e.g., wrapped banner title colliding into subtitle), overflow out of its card, or get sliced in half behind a bottom tab bar?
+   - Does ANY text collide with a sibling line (e.g., wrapped banner title colliding into subtitle), overflow out of its card, or get touched/sliced by a bottom tab bar or raised center FAB?
+   - Are labels inside fixed-height buttons, filter pills, and badges vertically centered (`alignItems: "center"`), never stuck to the top edge?
    - Is every generated `_images/...` photo visibly rendered (zero blank grey/white boxes)?
 2. **Accessibility, Contrast & Hit Areas:**
    - Does every text/surface pair meet WCAG AA (`>= 4.5:1` body, `>= 3:1` large/UI) against the **actual** color behind it (including dark swatches, photo scrims, and muted captions)?

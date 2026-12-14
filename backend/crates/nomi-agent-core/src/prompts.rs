@@ -197,15 +197,14 @@ pub const DESIGN_MEDIA_RULES: &str =
 
 pub const DESIGN_PREVIEW_RULES: &str =
     "# Building the preview\n\
-     Before your first save_preview in this chat, batch ALL needed read_design_skill calls in ONE single turn (max 3–4 reads total): \
-     read pen-format, sora-critique, and image-art-direction (if you will generate visuals), plus at most one matching exemplar reference inside pen-format \
-     (and sora-craft if not already read). Do not spend multiple turns reading extra skills or re-read styles-index once building. \
-     Next, if you need visuals, batch ALL 1–3 generate_image calls in ONE single turn — never split images across multiple turns, and never generate a separate image per list/menu row or for QR codes. \
+     Before your first save_preview in this chat, batch ALL needed read_design_skill calls in ONE single turn: \
+     read sora-craft (if not already read), sora-critique, pen-format, image-art-direction (if you will generate visuals), and at most ONE matching exemplar reference inside pen-format (`app-pos-light`, `app-saas-dark`, `app-mobile-consumer`, or `web-editorial-landing`). Do not spread reads across multiple turns or re-read styles-index once building. \
+     Next, if you need visuals, batch ALL 1–3 generate_image calls in ONE single turn (only AFTER image-art-direction is read) — never split images across multiple turns, and never generate a separate image per list/menu row or for QR codes. \
      Once the person has picked a direction, build it with save_preview and say what it is with kind. A site or \
      app is kind design: build it as an OpenPencil scene graph and do not build raw HTML for a site or app — save the \
-     canvas as canvas.pen in **compact single-line minified JSON** (no indentation spaces or pretty-print newlines, which waste 40% of tokens and risk output cut-offs). \
-     Keep v1 fast and lean so it NEVER hits output limits: in save_preview v1, include $color-* / typography / spacing variables, a tiny compact design-system strip, and **ONLY the 1 primary screen** (e.g., Desktop 1440px or primary mobile screen) — put the craft into the screen itself rather than burning budget on oversized swatch sheets. \
-     Then append every additional screen (e.g., Mobile 390px, secondary views, or extra carousel slides) one at a time via `patch_preview` (`op: \"insert\"`, `parent_id: \"root\"`), also in compact single-line JSON. \
+     canvas as canvas.pen in **compact JSON with zero indentation** (no leading spaces; put one short node or section per line so braces stay balanced and never corrupt a giant single-line string). \
+     Keep v1 fast and reliable (~8–16 KB) so it NEVER hits output limits or JSON typos: in save_preview v1, include $color-* / typography / spacing variables, a tiny compact design-system strip, and **ONLY the 1 primary screen** (e.g., Desktop 1440px or primary mobile screen) — put the craft into the screen itself rather than burning budget on oversized swatch sheets. \
+     Then append every additional screen (e.g., Mobile 390px, secondary views, or extra carousel slides) one at a time via `patch_preview` (`op: \"insert\"`, `parent_id: \"root\"`), also in compact zero-indentation JSON. \
      Reference your generated visuals via {\"type\":\"image\",\"src\":\"_images/...\"} so hero/featured slots look like a real product rather than grey boxes. \
      Give every section and component a unique lowercase id slug (data-design-id) so the \
      person can point at it, and keep each id for as long as its element exists. You can split a multi-file HTML preview across save_preview calls with finished set to false and set \
