@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-node';
+import adapterCloudflare from '@sveltejs/adapter-cloudflare';
 import adapterStatic from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
@@ -15,6 +16,7 @@ const version = appVersion();
 // `npm run build:gallery` (DS_STATIC=1): the design-system gallery alone, prerendered into static
 // files in build-gallery/ that work from any path on any host, to share with the team.
 const galleryStatic = process.env.DS_STATIC === '1';
+const cloudflareTarget = process.env.DEPLOY_TARGET === 'cloudflare' && !galleryStatic;
 
 export default defineConfig({
 	// Shown in the app (see $lib/version) and sent to the backend with every call.
@@ -65,7 +67,11 @@ export default defineConfig({
 				// Runes everywhere except in libraries. Can be removed in Svelte 6.
 				runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true),
 			},
-			adapter: galleryStatic ? adapterStatic({ pages: 'build-gallery', assets: 'build-gallery', strict: false }) : adapter(),
+			adapter: galleryStatic
+				? adapterStatic({ pages: 'build-gallery', assets: 'build-gallery', strict: false })
+				: cloudflareTarget
+					? adapterCloudflare()
+					: adapter(),
 			// The static gallery builds into its own folder, so it never clobbers the app's build.
 			outDir: galleryStatic ? '.svelte-kit-gallery' : '.svelte-kit',
 			// Share hosts can reserve names starting with `_`, so the static gallery keeps its assets in app/.
@@ -100,7 +106,7 @@ export default defineConfig({
 				test: {
 					name: 'unit',
 					environment: 'node',
-					include: ['src/**/*.test.ts', 'ws-proxy/**/*.test.js'],
+					include: ['src/**/*.test.ts', 'ws-proxy/**/*.test.js', 'cloudflare/**/*.test.js'],
 					exclude: ['src/**/*.svelte.test.ts'],
 				},
 			},

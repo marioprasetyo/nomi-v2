@@ -10,6 +10,14 @@ export type ApiEvent = { fetch: typeof fetch; cookies: Cookies; locals: App.Loca
 
 const apiBase = () => env.API_URL ?? 'http://localhost:8080';
 
+const SSR_READ_TIMEOUT_MS = 4_000;
+const AUTH_REFRESH_TIMEOUT_MS = 5_000;
+
+function readTimeoutSignal(init: RequestInit | undefined, timeoutMs: number): AbortSignal | undefined {
+	if (init?.signal || timeoutMs <= 0 || typeof AbortSignal?.timeout !== 'function') return init?.signal ?? undefined;
+	return AbortSignal.timeout(timeoutMs);
+}
+
 export function apiUrl(path: string): string {
 	return `${apiBase()}${path}`;
 }
@@ -27,6 +35,7 @@ async function requestNewAccessToken(event: ApiEvent): Promise<string | null> {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ refresh_token: refreshToken }),
+			signal: readTimeoutSignal(undefined, AUTH_REFRESH_TIMEOUT_MS),
 		})
 		.catch(() => null);
 	if (!response?.ok) {
@@ -60,8 +69,11 @@ export async function authenticate(event: ApiEvent): Promise<void> {
 }
 
 function withAuth(init: RequestInit | undefined, accessToken: string | undefined, origin?: string): RequestInit {
+	const method = (init?.method ?? 'GET').toUpperCase();
+	const signal = method === 'GET' || method === 'HEAD' ? readTimeoutSignal(init, SSR_READ_TIMEOUT_MS) : init?.signal;
 	return {
 		...init,
+		...(signal ? { signal } : {}),
 		headers: {
 			'Content-Type': 'application/json',
 			...(origin ? { 'X-App-Origin': origin } : {}),

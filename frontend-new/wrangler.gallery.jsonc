@@ -1,0 +1,23 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "nomi-gallery",
+	"main": "cloudflare/gallery-worker.js",
+	"compatibility_date": "2025-09-01",
+	"workers_dev": true,
+	"assets": {
+		"directory": "build-gallery",
+		"binding": "ASSETS",
+		"html_handling": "auto-trailing-slash"
+	},
+	"observability": {
+		"enabled": true
+	},
+	"env": {
+		"staging": {
+			"name": "nomi-gallery-staging"
+		},
+		"production": {
+			"name": "nomi-gallery"
+		}
+	}
+}
