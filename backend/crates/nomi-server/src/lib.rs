@@ -5,6 +5,7 @@ pub mod ask_built;
 pub mod billing;
 pub mod bootstrap;
 pub mod chat_events;
+pub mod code_interactor;
 pub mod design_project_source;
 pub mod disposable_email;
 pub mod dns;
@@ -53,6 +54,7 @@ pub fn build_agent_registry(pool: &sqlx::PgPool, project_storage: nomi_storage::
     let project_ops = project_ops::ServerProjectOps::shared(pool.clone(), project_storage.clone());
     let relay_ops = relay_ops::ServerRelayOps::shared(pool.clone(), project_storage.clone());
     let project_source = design_project_source::StoreProjectSource::shared(pool.clone(), project_storage.clone());
+    let code_interactor = code_interactor::RoutingCodeInteractor::shared(pool.clone(), project_storage.clone());
     nomi_agent_core::AgentRegistry::new(vec![
         Box::new(nomi_agent_chitchat::ChitchatAgent),
         Box::new(nomi_agent_money::MoneyAgent),
@@ -63,7 +65,7 @@ pub fn build_agent_registry(pool: &sqlx::PgPool, project_storage: nomi_storage::
         Box::new(nomi_agent_personality::PersonalityAgent),
         Box::new(nomi_agent_supervisor::SupervisorAgent),
         Box::new(nomi_agent_planning::PlanningAgent::new().with_project_ops(project_ops.clone()).with_relay_ops(relay_ops.clone())),
-        Box::new(nomi_agent_coding::CodingAgent::new(project_storage).with_project_ops(project_ops.clone()).with_relay_ops(relay_ops).with_sandbox_ops(sandbox_ops::ServerSandboxOps::shared(pool.clone()))),
+        Box::new(nomi_agent_coding::CodingAgent::new(project_storage).with_project_ops(project_ops.clone()).with_relay_ops(relay_ops).with_code_interactor(code_interactor)),
         Box::new(nomi_agent_inspector::InspectorAgent::new().with_project_ops(project_ops)),
         // Sora: off for everyone until Admin → Configuration → Design rolls her out.
         Box::new(

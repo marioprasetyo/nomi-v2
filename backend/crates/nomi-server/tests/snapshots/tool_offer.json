@@ -178,12 +178,16 @@
         "edit_file",
         "delete_file",
         "run_command",
+        "ensure_dev_mode",
+        "get_preview_url",
         "publish_project"
       ],
       "own_needs_approval": {
         "add_attachment": false,
         "delete_file": false,
         "edit_file": false,
+        "ensure_dev_mode": false,
+        "get_preview_url": false,
         "list_files": false,
         "publish_project": true,
         "read_file": false,
@@ -1101,6 +1105,8 @@
     "drive_search": "workspace",
     "edit_file": "coding",
     "edit_reminder": "reminders",
+    "ensure_dev_mode": "coding",
+    "get_preview_url": "coding",
     "gmail_draft": "workspace",
     "gmail_read": "workspace",
     "gmail_search": "workspace",
@@ -2063,6 +2069,24 @@
         "type": "object"
       }
     },
+    "ensure_dev_mode": {
+      "description": "Ensure the project's live dev mode and preview runtime are running (wakes the server sandbox when the project runs remotely, or checks if the browser workspace is open). Never run 'npm run dev' manually; use this tool when you need to wake or verify dev mode.",
+      "input_schema": {
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "description": "Optional wait limit in seconds (default 90, at most 120)",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "type": "object"
+      }
+    },
     "find_tools": {
       "description": "Search every tool the crew can be given, by what a task needs (e.g. \"track my spending\", \"send an email\"). Returns the best matches with what each does, whether you have it (granted), and which crew members have it (carried_by). It only informs: you can still call only the tools you were given.",
       "input_schema": {
@@ -2143,6 +2167,20 @@
             "type": "array"
           }
         },
+        "type": "object"
+      }
+    },
+    "get_preview_url": {
+      "description": "Get the project's current live preview URL and readiness status across whichever runtime currently hosts the project (browser workspace or server sandbox).",
+      "input_schema": {
+        "properties": {
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
         "type": "object"
       }
     },
@@ -4455,11 +4493,19 @@
       "gateable": true,
       "quiet": false
     },
+    "ensure_dev_mode": {
+      "gateable": true,
+      "quiet": false
+    },
     "find_tools": {
       "gateable": false,
       "quiet": true
     },
     "generate_image": {
+      "gateable": true,
+      "quiet": false
+    },
+    "get_preview_url": {
       "gateable": true,
       "quiet": false
     },
