@@ -30,7 +30,7 @@ pub const MAX_SKILL_BYTES: usize = 16_000;
 
 pub const AREAS: &[(&str, &str)] = &[
     ("taste", "Nomi house craft and critique rulebook: Operate/Persuade modes, 14 palettes, DS v4 Interface Craft precision, UX states, and surgical polish"),
-    ("styles", "eight curated 2026 directions, contrast-checked starter token systems, and 20 measured Taste Reference cards (searchable via search:<keywords>)"),
+    ("styles", "eight curated 2026 directions, starter token systems, and Local Taste Library (149 product cards + 168 named Internet Aesthetics via search:<keywords>)"),
     ("canvas", "OpenPencil .pen schema with gold exemplars and measured extract-taste + explain-interface brand extraction"),
     ("components", "Koda shadcn-svelte design-system handoff and DS v4 frequency-based motion notes"),
     ("decks", "studio-grade HTML slide decks, full-height slide layout, 10-theme runtime contract, and storytelling arcs"),
@@ -121,7 +121,30 @@ pub fn read_skill(skill: &Skill, reference: Option<&str>) -> Result<String, Stri
             .ok_or_else(|| format!("{} has no reference \"{wanted}\": it has {}", skill.name, names()));
     }
     let body = frontmatter(skill.text).map(|(_, body)| body).unwrap_or(skill.text).trim();
-    Ok(if skill.references.is_empty() { body.to_string() } else { format!("{body}\n\nMore in this skill (read_design_skill with reference): {}", names()) })
+    if skill.references.is_empty() {
+        Ok(body.to_string())
+    } else if skill.references.len() > 30 {
+        Ok(format!(
+            "{body}\n\nSearch all {} references with read_design_skill(topic: \"search:<vertical mood>\") or read one directly with reference: \"<slug>\".",
+            skill.references.len()
+        ))
+    } else {
+        Ok(format!("{body}\n\nMore in this skill (read_design_skill with reference): {}", names()))
+    }
+}
+
+fn expand_query_synonyms(term: &str) -> &'static [&'static str] {
+    match term {
+        "pos" | "kasir" => &["commerce", "merchant", "retail"],
+        "clinic" | "klinik" | "medical" | "health" => &["wellness", "telehealth", "biometric"],
+        "cafe" | "coffee" | "kopi" | "bakery" | "restaurant" => &["roastery", "hospitality", "editorial"],
+        "bank" | "wallet" | "payment" | "crypto" | "billing" => &["fintech", "treasury", "banking"],
+        "hotel" | "travel" | "booking" => &["hospitality", "stays", "scheduling"],
+        "music" | "podcast" => &["audio", "media"],
+        "car" | "ev" | "auto" => &["automotive", "mobility"],
+        "dashboard" | "admin" => &["console", "saas", "analytics"],
+        _ => &[],
+    }
 }
 
 /// Keyword search across all references (prioritizing curated `taste-references`) and skills.
@@ -145,18 +168,25 @@ pub fn search_library(query: &str, only_skill: Option<&str>) -> String {
         for reference in skill.references {
             let lower_name = reference.name.to_ascii_lowercase();
             let lower_text = reference.text.to_ascii_lowercase();
-            let header: String = reference.text.lines().take(4).collect::<Vec<_>>().join(" ");
+            let header: String = reference.text.lines().take(5).collect::<Vec<_>>().join(" ");
             let lower_header = header.to_ascii_lowercase();
             let mut score = 0usize;
             for term in &terms {
                 if lower_name.contains(term) {
-                    score += 12;
+                    score += 14;
                 }
                 if lower_header.contains(term) {
-                    score += 8;
+                    score += 10;
                 }
                 if lower_text.contains(term) {
                     score += 3;
+                }
+                for syn in expand_query_synonyms(term) {
+                    if lower_header.contains(syn) {
+                        score += 5;
+                    } else if lower_text.contains(syn) {
+                        score += 1;
+                    }
                 }
             }
             if score > 0 {
@@ -165,7 +195,12 @@ pub fn search_library(query: &str, only_skill: Option<&str>) -> String {
                 }
                 let title = reference.text.lines().next().unwrap_or(reference.name).trim_start_matches('#').trim();
                 let meta = reference.text.lines().nth(1).unwrap_or("").trim();
-                let summary = if meta.is_empty() { title.to_string() } else { format!("{title} — {meta}") };
+                let best_for = reference.text.lines().nth(2).unwrap_or("").trim();
+                let summary = match (meta.is_empty(), best_for.is_empty()) {
+                    (false, false) => format!("{title} — {meta} | {best_for}"),
+                    (false, true) => format!("{title} — {meta}"),
+                    _ => title.to_string(),
+                };
                 scored.push((score, format!("topic: \"{}\", reference: \"{}\"", skill.name, reference.name), summary));
             }
         }
@@ -188,7 +223,7 @@ pub fn search_library(query: &str, only_skill: Option<&str>) -> String {
     }
 
     scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
-    scored.truncate(5);
+    scored.truncate(6);
     if scored.is_empty() {
         return format!("No library match for \"{query}\". Read `taste-references` or `index` to browse all directions and skills.");
     }
@@ -305,7 +340,9 @@ mod tests {
                 total += reference.text.len();
             }
         }
-        assert!(total <= 250_000, "the pruned library grew past 250 KB: {total} bytes");
+        assert!(total <= 800_000, "the library grew past 800 KB: {total} bytes");
+        let taste_refs = LIBRARY.iter().find(|s| s.name == "taste-references").expect("taste-references exists");
+        assert!(taste_refs.references.len() >= 160, "expected >= 160 Local Taste Library references, got {}", taste_refs.references.len());
     }
 
     #[test]
