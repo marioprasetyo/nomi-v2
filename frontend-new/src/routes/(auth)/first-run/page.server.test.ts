@@ -7,7 +7,7 @@ const { actions, load } = await import('./+page.server');
 
 const signedIn = { locals: { accessToken: 'a1' } };
 
-type Backend = { onboarding?: unknown; legal?: unknown; profile?: unknown; orgs?: unknown; plan?: unknown; plans?: unknown; memory?: unknown; checkout?: unknown };
+type Backend = { onboarding?: unknown; legal?: unknown; profile?: unknown; orgs?: unknown; plan?: unknown; plans?: unknown; terms?: unknown; memory?: unknown; checkout?: unknown };
 
 const open = (step: number, answers: Record<string, unknown> = {}) => ({ needed: true, step, skipped: false, answers: { role: null, business_type: null, team_size: null, heard_from: null, heard_from_other: null, ...answers } });
 const legalOwed = { outdated: true, documents: [{ document: 'terms', current_version: '1.2', accepted_version: null }, { document: 'privacy', current_version: '1.1', accepted_version: null }] };
@@ -58,6 +58,8 @@ function backend(state: Backend) {
 		if (path === '/api/me/plan') return json(state.plan ?? { plan: { name: 'Gratis' }, builds: { left: 5 } });
 		if (path === '/api/memory/profile') return json(state.memory ?? { text: '' });
 		if (path === '/api/plans') return json(state.plans ?? plans());
+		if (path === '/api/billing/terms') return json(state.terms ?? [{ id: 't1', months: 1, discount_percent: 0, label: '1 month', is_active: true, sort_order: 0 }, { id: 't12', months: 12, discount_percent: 20, label: '12 months', is_active: true, sort_order: 2 }]);
+		if (path === '/api/billing/checkout') return state.checkout === 'refused' ? json({ error: 'payments_not_configured' }, 503) : json({ payment_id: 'pay-12', status: 'pending', invoice_url: 'https://pay.example/inv-12' });
 		if (path.endsWith('/checkout')) return state.checkout === 'refused' ? json({ error: 'payments_not_configured' }, 503) : json({ url: 'https://pay.example/inv-1' });
 		return json({}, 404);
 	});
@@ -99,16 +101,19 @@ describe('onboarding: which step', () => {
 		const data = (await load(page('http://localhost/first-run?step=finish', { onboarding: open(5) }) as never)) as Record<string, unknown>;
 		expect(data).toMatchObject({
 			step: 'finish',
-			offer: { id: 'p-starter', name: 'Starter', price: 'Rp99.000/bulan', features: ['30 build sebulan', 'Domain sendiri', 'Ekspor kapan saja'] },
+			currentPlan: { name: 'Gratis', price: 'Gratis' },
+			offer: { id: 'p-starter', name: 'Starter', price: 'Rp99.000/bulan', priceIdr: 99000, features: ['30 build sebulan', 'Domain sendiri', 'Ekspor kapan saja', 'Dukungan email'] },
+			upgrades: [{ id: 'p-starter', name: 'Starter', price: 'Rp99.000/bulan', priceIdr: 99000 }],
+			annualTerm: { months: 12, discountPercent: 20 },
 			planLine: 'Gratis: 5 builds left this month. No credit card needed.',
 		});
 	});
 
 	it('offers nothing when no higher plan can be bought, or when joining an invite', async () => {
 		const unpriced = (await load(page('http://localhost/first-run?step=finish', { onboarding: open(5), plans: plans({ checkout_available: false }) }) as never)) as Record<string, unknown>;
-		expect(unpriced).toMatchObject({ offer: null });
+		expect(unpriced).toMatchObject({ offer: null, upgrades: [] });
 		const invited = (await load(page('http://localhost/first-run?step=finish&redirect_to=%2Finvite%2FXk29', { onboarding: open(5) }) as never)) as Record<string, unknown>;
-		expect(invited).toMatchObject({ offer: null, invite: true, redirectTo: '/invite/Xk29' });
+		expect(invited).toMatchObject({ offer: null, upgrades: [], invite: true, redirectTo: '/invite/Xk29' });
 	});
 });
 
@@ -192,6 +197,9 @@ describe('onboarding: saving each step', () => {
 		const refused = post('upgrade', { plan: 'p-starter' }, { checkout: 'refused' });
 		expect(await refused.run()).toMatchObject({ status: 503, data: { step: 'finish', failed: 'checkout' } });
 		expect(sent(refused.api, '/api/onboarding/complete', 'POST')).toEqual([]);
+		const annual = post('upgrade', { plan: 'p-starter', months: '12' });
+		expect(await thrown(annual.run)).toMatchObject({ location: 'https://pay.example/inv-12' });
+		expect(sent(annual.api, '/api/billing/checkout', 'POST')).toEqual([{ plan_id: 'p-starter', months: 12 }]);
 	});
 
 	it('says so when a step could not be saved, keeping what was typed', async () => {

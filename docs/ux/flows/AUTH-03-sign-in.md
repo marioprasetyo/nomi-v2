@@ -27,14 +27,14 @@ As a returning builder, I want to sign in with Google or an email code, so that 
 |---|---|
 | **Empty** | "Masuk atau buat akun" with Google, the "atau" divider and the email field. |
 | **Loading** | "Mengirim kode…" on the email button, "Sedang masuk…" in password mode; the Nomi mark turns to thinking. |
-| **Error** | "Kata sandinya belum cocok. Coba lagi, atau masuk dengan kode lewat email.", "Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.", the too-many-codes and offline messages in a StateBanner. If Google cannot be reached it stays visible and errors on use. |
+| **Error** | Plain human messages only (never raw HTTP status or internal error codes): "Kata sandinya belum cocok. Coba lagi, atau masuk dengan kode lewat email.", "Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.", the too-many-codes and offline messages in a StateBanner. If Google cannot be reached it stays visible and errors on use. |
 | **Populated** | Last-used method first with its note; the email is kept after an error. |
-| **Mobile** | Flush sheet, value line above the card, no app tab bar before sign-in. |
+| **Mobile** | Full-bleed aura stage with a single heading (no duplicate brand headline), crew strip hidden, no app tab bar before sign-in. |
 
 ## Viewports
-- Desktop 1280×800: two sheets on the rail ground. The leading sheet sits on the aura with Nomi, the value line, the two checks and the crew; the main sheet holds the step in a 380px start-aligned column.
-- Tablet 820×1180: the main sheet alone; the value line and checks sit above the step.
-- Mobile 390×844 and 320 reflow: the sheet goes flush to the screen edges, the checks hide, buttons are 44px tall on touch and fields use 16px text.
+- Desktop 1280×800: full-bleed editorial aura stage (`AuthShell` `layout="editorial"`) with top-left Nomi mark, centered 380px borderless form column, and quiet crew pill strip above the legal footer.
+- Tablet 820×1180: same single-heading centered column on the aura stage.
+- Mobile 390×844 and 320 reflow: single heading, crew strip hidden, 44px touch buttons and 16px input text.
 
 ## Components
 - `src/lib/ui/shells/AuthShell.svelte`

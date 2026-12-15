@@ -106,7 +106,6 @@
 		or: 'atau',
 	};
 	const demoGoogle = { label: 'Lanjutkan dengan Google', action: '#', fields: {} };
-	const demoAuthPoints = ['Mulai gratis', 'Tanpa setup ribet'];
 	const demoAuthCrew: AuthShellMember[] = [
 		{ agent: 'koda', name: 'Koda', role: 'Builder' },
 		{ agent: 'dana', name: 'Dana', role: 'Keuangan' },
@@ -764,13 +763,13 @@
 						</SpecimenCard>
 					{:else if activePage === 'auth-onboarding'}
 						<SpecimenCard
-							title="AuthShell · split with AuthCard"
+							title="AuthShell · editorial with AuthCard"
 							responsive
 							align="stretch"
-							code={`<AuthShell layout="split" homeHref="/" homeLabel="Nomi" valueLine={m.auth_value_line()} {points} {crew} footer={legal}>\n  <AuthCard method="code" copy={copy} google={google} attach={submit} />\n</AuthShell>`}
+							code={`<AuthShell layout="editorial" homeHref="/" homeLabel="Nomi" {crew} footer={legal}>\n  <AuthCard method="code" copy={copy} google={google} attach={submit} />\n</AuthShell>`}
 							onCopy={() => pushToast('Copied code', undefined, 'info')}
 						>
-							<AuthShell layout="split" homeHref="#" homeLabel="Nomi" valueLine="Buat aplikasi apa saja untuk usahamu, cukup lewat chat dengan kru Nomi." crewTitle="Kenalan sama kru" points={demoAuthPoints} crew={demoAuthCrew}>
+							<AuthShell layout="editorial" homeHref="#" homeLabel="Nomi" crew={demoAuthCrew}>
 								{#snippet footer()}
 									<span>Ketentuan · Kebijakan Privasi</span>
 								{/snippet}
@@ -788,7 +787,7 @@
 							title="AuthCard · error, password and pending states"
 							responsive
 							align="stretch"
-							code={`<AuthCard method="password" copy={copy} errors={{ password: m.signin_wrong() }} />\n<AuthCard method="code" copy={copy} pending alert={{ title: m.signin_too_many_codes(), code: '429 · too_many_codes' }} />`}
+							code={`<AuthCard method="password" copy={copy} errors={{ password: m.signin_wrong() }} />\n<AuthCard method="code" copy={copy} pending alert={{ title: m.signin_too_many_codes() }} />`}
 							onCopy={() => pushToast('Copied code', undefined, 'info')}
 						>
 							<div class="block-stack">
@@ -804,7 +803,7 @@
 									copy={demoAuthCopy}
 									email="budi@warungkopi.id"
 									pending
-									alert={{ title: 'Kamu sudah meminta terlalu banyak kode. Coba lagi sekitar 1 jam lagi.', code: '429 · too_many_codes' }}
+									alert={{ title: 'Kamu sudah meminta terlalu banyak kode. Coba lagi sekitar 1 jam lagi.' }}
 								/>
 							</div>
 						</SpecimenCard>
@@ -823,7 +822,7 @@
 								>
 									<OtpInput label="Kode 6 digit" digitLabel={(n) => `Digit ${n} dari 6`} bind:value={demoOtp} oncomplete={(c) => pushToast('Kode lengkap', c)} />
 								</AuthStep>
-								<AuthStep title="Cek email kamu" alert={{ title: 'Kode ini sudah tidak berlaku. Mulai lagi untuk dapat kode baru.', code: '410 · expired', actionLabel: 'Mulai lagi', onAction: () => pushToast('Mulai lagi') }} />
+								<AuthStep title="Cek email kamu" alert={{ title: 'Kode ini sudah tidak berlaku. Mulai lagi untuk dapat kode baru.', actionLabel: 'Mulai lagi', onAction: () => pushToast('Mulai lagi') }} />
 								<OtpInput label="Kode 6 digit" digitLabel={(n) => `Digit ${n} dari 6`} value="123456" error="Kodenya belum cocok. Sisa 4 kali coba." />
 							</div>
 						</SpecimenCard>

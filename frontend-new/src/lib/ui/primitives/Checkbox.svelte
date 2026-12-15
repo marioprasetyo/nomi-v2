@@ -88,7 +88,7 @@
 		align-items: center;
 		justify-content: center;
 		border-radius: 5px;
-		border: 1.5px solid var(--nv-border-strong);
+		border: 1.5px solid var(--nv-input-border);
 		background: var(--nv-bg);
 		color: var(--nv-accent-ink);
 		transition: background var(--nv-dur-fast) ease, border-color var(--nv-dur-fast) ease;

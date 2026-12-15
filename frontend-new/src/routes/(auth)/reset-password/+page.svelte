@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { Attachment } from 'svelte/attachments';
-	import { alertCode, sayAlert, sayField } from '$lib/auth/say';
+	import { sayAlert, sayField } from '$lib/auth/say';
 	import { m } from '$lib/paraglide/messages';
 	import AuthStep from '$lib/ui/blocks/AuthStep.svelte';
 	import Button from '$lib/ui/primitives/Button.svelte';
@@ -24,13 +24,13 @@
 
 {#if expired}
 	<AuthStep title={m.reset_expired_title()} subtitle={m.reset_expired_sub()} links={[{ label: m.auth_back_to_sign_in(), href: '/sign-in' }]}>
-		<Button href="/forgot-password" variant="primary" width="full">{m.reset_new_link()}</Button>
+		<Button href="/forgot-password" variant="primary" size="lg" width="full">{m.reset_new_link()}</Button>
 	</AuthStep>
 {:else}
 	<AuthStep
 		title={m.reset_title()}
 		subtitle={m.reset_sub()}
-		alert={form?.alert ? { title: sayAlert(form.alert), code: alertCode(form.alert) } : undefined}
+		alert={form?.alert ? { title: sayAlert(form.alert) } : undefined}
 		links={[{ label: m.auth_back_to_sign_in(), href: '/sign-in' }]}
 	>
 		<form class="rp-form" method="POST" novalidate {@attach attach}>
@@ -54,7 +54,7 @@
 				required
 				error={sayField(form?.fields.confirm)}
 			/>
-			<Button type="submit" variant="primary" width="full" loading={busy}>{m.reset_submit()}</Button>
+			<Button type="submit" variant="primary" size="lg" width="full" loading={busy}>{m.reset_submit()}</Button>
 		</form>
 	</AuthStep>
 {/if}

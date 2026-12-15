@@ -28,14 +28,14 @@
 </script>
 
 {#snippet home(variant: 'primary' | 'secondary')}
-	<Button href="/" {variant} width="full">{m.invite_go_home()}</Button>
+	<Button href="/" {variant} size="lg" width="full">{m.invite_go_home()}</Button>
 {/snippet}
 
 {#if !data.signedIn}
 	<AuthStep title={m.invite_signed_out_title()} subtitle={m.invite_signed_out_sub()}>
 		<div class="iv-actions">
-			<Button href={withRedirect('/register', back)} variant="primary" width="full">{m.invite_create()}</Button>
-			<Button href={withRedirect('/sign-in', back)} variant="secondary" width="full">{m.invite_sign_in()}</Button>
+			<Button href={withRedirect('/register', back)} variant="primary" size="lg" width="full">{m.invite_create()}</Button>
+			<Button href={withRedirect('/sign-in', back)} variant="secondary" size="lg" width="full">{m.invite_sign_in()}</Button>
 		</div>
 	</AuthStep>
 {:else if data.missing}
@@ -56,16 +56,16 @@
 	>
 		<form class="iv-actions" method="POST" action="?/accept" {@attach attach}>
 			{#if invite.project}<input type="hidden" name="project" value={invite.project.id} />{/if}
-			<Button type="submit" variant="primary" width="full" loading={busy}>
+			<Button type="submit" variant="primary" size="lg" width="full" loading={busy}>
 				{invite.project ? m.invite_accept_project({ project: invite.project.name }) : m.invite_accept({ org: invite.org_name })}
 			</Button>
-			<Button href="/" variant="secondary" width="full">{m.invite_not_now()}</Button>
+			<Button href="/" variant="secondary" size="lg" width="full">{m.invite_not_now()}</Button>
 		</form>
 	</AuthStep>
 {:else if shown === 'member'}
 	<AuthStep title={m.invite_member_title({ org: invite.org_name })} subtitle={m.invite_member_sub()}>
 		{#if invite.project}
-			<Button href="/projects/{invite.project.id}" variant="primary" width="full">{m.invite_open_project({ project: invite.project.name })}</Button>
+			<Button href="/projects/{invite.project.id}" variant="primary" size="lg" width="full">{m.invite_open_project({ project: invite.project.name })}</Button>
 		{:else}
 			{@render home('primary')}
 		{/if}
@@ -81,7 +81,7 @@
 {:else}
 	<AuthStep title={m.invite_failed_join_title({ org: invite.org_name })} subtitle={m.invite_failed_other_account({ email: invite.email ?? '' })}>
 		<form class="iv-actions" method="POST" action="/sign-out?redirect_to={encodeURIComponent('/invite/' + data.code)}">
-			<Button type="submit" variant="primary" width="full">{m.invite_switch_account()}</Button>
+			<Button type="submit" variant="primary" size="lg" width="full">{m.invite_switch_account()}</Button>
 			{@render home('secondary')}
 		</form>
 	</AuthStep>

@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import type { Attachment } from 'svelte/attachments';
 	import { withRedirect } from '$lib/auth/redirects';
-	import { alertCode, sayAlert, sayField, sayGoogle } from '$lib/auth/say';
+	import { sayAlert, sayField, sayGoogle } from '$lib/auth/say';
 	import { m } from '$lib/paraglide/messages';
 	import AuthCard from '$lib/ui/blocks/AuthCard.svelte';
 	import type { SubmitFunction } from './$types';
@@ -46,8 +46,8 @@
 	const alert = $derived.by(() => {
 		if (lost === 'offline') return { title: m.auth_offline() };
 		if (lost === 'failed') return { title: m.signin_failed() };
-		if (form?.alert) return { title: sayAlert(form.alert), code: alertCode(form.alert) };
-		if (data.googleError) return { title: sayGoogle(data.googleError), code: `google · ${data.googleError}` };
+		if (form?.alert) return { title: sayAlert(form.alert) };
+		if (data.googleError) return { title: sayGoogle(data.googleError) };
 		return undefined;
 	});
 	const lastUsed = $derived(

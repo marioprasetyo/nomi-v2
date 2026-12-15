@@ -131,7 +131,7 @@
 		min-width: 0;
 		height: 52px;
 		border-radius: var(--nv-r-md);
-		border: 1px solid var(--nv-border);
+		border: 1px solid var(--nv-input-border);
 		background: var(--nv-bg);
 		color: var(--nv-text);
 		text-align: center;
@@ -145,7 +145,7 @@
 	}
 
 	.otp-cell[data-filled='true'] {
-		border-color: var(--nv-border-strong);
+		border-color: var(--nv-text-3);
 	}
 
 	.otp-cell:focus-visible,

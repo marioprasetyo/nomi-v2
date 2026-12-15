@@ -139,6 +139,11 @@
 		padding-inline: 0;
 	}
 
+	.nv-btn[data-icon-only='true'][data-size='lg'] {
+		width: 44px;
+		padding-inline: 0;
+	}
+
 	.nv-btn[data-variant='primary'] {
 		background: var(--nv-accent);
 		color: var(--nv-accent-ink);

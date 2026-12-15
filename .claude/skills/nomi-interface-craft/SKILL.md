@@ -139,6 +139,7 @@ The magazine's examples use Motion for React. We don't add Motion. Translate ins
 - **The right keyboard and autofill:** `type="email"` + `autocomplete="email"`, `autocomplete="name"`, `organization`, `url`, `one-time-code`, and `enterkeyhint="next"` or `"go"`.
 - **Never block paste.** Inputs are 16 px or larger on a phone (the `phone` text step), so Safari never zooms. Never set `maximum-scale`.
 - **An error is never color alone:** an icon and a sentence go with it.
+- **Never expose raw error codes in UI (critical):** never render HTTP status numbers, internal backend keys (`429 · too_many_codes`, `410 · expired`, `502 · email_failed`), OAuth provider error slugs, or stack traces inside alerts or error states. State what happened in plain language and what to do next; log technical codes server-side only.
 
 ## 6. Type (#13, #14)
 
