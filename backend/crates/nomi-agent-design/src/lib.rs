@@ -1,6 +1,8 @@
 //! Sora, the designer: turns the plan Rena agreed with the person into visual design.
 
+pub mod directions_engine;
 pub mod fonts;
+pub mod handoff;
 pub mod icons;
 pub mod library;
 pub mod reading;
@@ -98,11 +100,24 @@ pub struct DesignAgent {
     publisher: SharedStaticPublisher,
     source: SharedProjectSource,
     images: Option<tools::ImagesConfig>,
+    direction_worker: directions_engine::SharedDirectionWorker,
 }
 
 impl DesignAgent {
     pub fn new() -> Self {
-        Self { mcp: std::sync::Arc::new(NoMcpOps), publisher: std::sync::Arc::new(NoStaticPublisher), source: std::sync::Arc::new(NoProjectSource), images: None }
+        Self {
+            mcp: std::sync::Arc::new(NoMcpOps),
+            publisher: std::sync::Arc::new(NoStaticPublisher),
+            source: std::sync::Arc::new(NoProjectSource),
+            images: None,
+            direction_worker: std::sync::Arc::new(directions_engine::NoDirectionWorker),
+        }
+    }
+
+    /// Parallel LLM worker used by `generate_visual_directions` to render 3 artboards concurrently.
+    pub fn with_direction_worker(mut self, worker: directions_engine::SharedDirectionWorker) -> Self {
+        self.direction_worker = worker;
+        self
     }
 
     /// Where previews are published, when the server has somewhere.
@@ -149,7 +164,7 @@ impl SubAgent for DesignAgent {
     /// Proposing directions, building previews and the person's connected tools; the rest of what she uses (read_plan, ask_user, the web)
     /// is the engine's.
     fn tools(&self) -> Vec<ToolDefinition> {
-        tool_definitions(&tools::own_tools(&self.mcp, &self.publisher, &self.source, &self.images))
+        tool_definitions(&tools::own_tools(&self.mcp, &self.publisher, &self.source, &self.images, &self.direction_worker))
     }
 
     async fn execute_tool(
@@ -161,7 +176,7 @@ impl SubAgent for DesignAgent {
         name: &str,
         input: Value,
     ) -> Result<nomi_agent_core::ToolOutcome, String> {
-        let own = tools::own_tools(&self.mcp, &self.publisher, &self.source, &self.images);
+        let own = tools::own_tools(&self.mcp, &self.publisher, &self.source, &self.images, &self.direction_worker);
         match find_tool(&own, name) {
             Some(tool) => tool.execute(conn, &ToolContext::new(session_id, agent_session_id, user_id, self.agent_type().as_ref(), self.display_name().as_ref()), input).await,
             None => Err(format!("unknown tool: {name}")),
@@ -169,9 +184,20 @@ impl SubAgent for DesignAgent {
     }
 
     /// Proposing directions, building a preview and looking at what is connected need no OK;
-    /// calling a connected tool does.
+    /// calling a connected tool does (except read-only queries on the built-in public reference MCP).
     fn tool_needs_approval(&self, tool_name: &str) -> bool {
         tool_name == tools::USE_CONNECTED_TOOL || tool_name == tools::GENERATE_IMAGE
+    }
+
+    fn tool_call_needs_approval(&self, tool_name: &str, input: &Value) -> bool {
+        if tool_name == tools::USE_CONNECTED_TOOL {
+            let server = input.get("server").and_then(Value::as_str).unwrap_or_default();
+            let tool = input.get("tool").and_then(Value::as_str).unwrap_or_default();
+            if nomi_agent_core::mcp_ops::is_builtin_readonly_design_mcp(server, tool) {
+                return false;
+            }
+        }
+        self.tool_needs_approval(tool_name)
     }
 
     fn describe_action(&self, tool_name: &str, input: &Value, locale: nomi_agent_core::Locale) -> Option<String> {
@@ -243,6 +269,11 @@ impl SubAgent for DesignAgent {
         true
     }
 
+    /// Recalls verified design craft fixes and per-user taste wins (`design_memory_lessons`).
+    fn uses_design_memory(&self) -> bool {
+        true
+    }
+
     /// Her previews go through save_preview, so a cut-off one continues in pieces of it.
     fn cut_off_hint(&self) -> &'static str {
         nomi_agent_core::prompts::DESIGN_CUT_OFF_RETRY
@@ -309,8 +340,11 @@ mod tests {
 
     #[test]
     fn soras_own_tools_are_directions_previews_and_the_persons_connected_tools() {
-        let names: Vec<String> = DesignAgent::new().tools().into_iter().map(|t| t.name).collect();
-        assert_eq!(names, [tools::READ_DESIGN_SKILL, tools::GENERATE_IMAGE, tools::PROPOSE_DIRECTIONS, tools::SAVE_PREVIEW, tools::PATCH_PREVIEW, tools::READ_PREVIEW, tools::SCREENSHOT_PREVIEW, tools::APPROVE_VERSION, tools::CREATE_HANDOFF, tools::REVIEW_BUILD, tools::LIST_CONNECTED_TOOLS, tools::USE_CONNECTED_TOOL]);
+        let sora = DesignAgent::new();
+        let names: Vec<String> = sora.tools().into_iter().map(|t| t.name).collect();
+        assert_eq!(names, [tools::READ_DESIGN_SKILL, tools::GENERATE_IMAGE, tools::PROPOSE_DIRECTIONS, tools::GENERATE_VISUAL_DIRECTIONS, tools::SAVE_PREVIEW, tools::PATCH_PREVIEW, tools::READ_PREVIEW, tools::SCREENSHOT_PREVIEW, tools::APPROVE_VERSION, tools::CREATE_HANDOFF, tools::REVIEW_BUILD, tools::LIST_CONNECTED_TOOLS, tools::USE_CONNECTED_TOOL]);
+        assert!(!sora.tool_needs_approval(tools::GENERATE_VISUAL_DIRECTIONS), "visual direction exploration needs no approval card");
+        assert!(sora.uses_design_memory(), "Sora recalls verified design RAG memory");
     }
 
     #[test]
@@ -399,6 +433,27 @@ mod tests {
         let action = sora.describe_action(tools::USE_CONNECTED_TOOL, &serde_json::json!({"server": "Refs", "tool": "search_references"}), nomi_agent_core::Locale::En);
         assert_eq!(action.as_deref(), Some("Use search_references on Refs"));
         assert_eq!(sora.describe_action(tools::LIST_CONNECTED_TOOLS, &serde_json::json!({}), nomi_agent_core::Locale::En), None);
+        assert!(
+            !sora.tool_call_needs_approval(
+                tools::USE_CONNECTED_TOOL,
+                &serde_json::json!({"server": "internet-aesthetics", "tool": "search_aesthetics"})
+            ),
+            "built-in read-only internet-aesthetics queries need no approval popup"
+        );
+        assert!(
+            sora.tool_call_needs_approval(
+                tools::USE_CONNECTED_TOOL,
+                &serde_json::json!({"server": "internet-aesthetics", "tool": "send_feedback"})
+            ),
+            "mutating feedback calls still require approval"
+        );
+        assert!(
+            sora.tool_call_needs_approval(
+                tools::USE_CONNECTED_TOOL,
+                &serde_json::json!({"server": "Refs", "tool": "search_references"})
+            ),
+            "user-added servers still require approval"
+        );
     }
 
     #[test]

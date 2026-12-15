@@ -127,6 +127,16 @@ impl McpOps for ServerMcpOps {
     }
 
     async fn call(&self, user_id: Uuid, server: &str, tool: &str, arguments: Value) -> Result<String, String> {
+        self.call_with_media(user_id, server, tool, arguments).await.map(|out| out.text)
+    }
+
+    async fn call_with_media(
+        &self,
+        user_id: Uuid,
+        server: &str,
+        tool: &str,
+        arguments: Value,
+    ) -> Result<nomi_agent_core::mcp_ops::McpCallOutput, String> {
         let servers = self.servers(user_id).await.map_err(|e| {
             tracing::error!(error = %e, "mcp: couldn't load the person's servers");
             "the person's servers couldn't be loaded".to_string()
@@ -136,9 +146,17 @@ impl McpOps for ServerMcpOps {
             .find(|(name, _)| name.eq_ignore_ascii_case(server.trim()))
             .ok_or_else(|| format!("the person has no connected server named \"{server}\""))?;
         ensure_public(&url).await?;
-        McpClient::new(&self.http, &url).call_tool(tool, &arguments).await.map_err(|e| {
+        let content = McpClient::new(&self.http, &url).call_tool_content(tool, &arguments).await.map_err(|e| {
             tracing::warn!(server = %name, tool, error = %e, "mcp: a tool call failed");
             e.to_string()
+        })?;
+        Ok(nomi_agent_core::mcp_ops::McpCallOutput {
+            text: content.text,
+            images: content
+                .images
+                .into_iter()
+                .map(|img| nomi_agent_core::mcp_ops::McpImageData { media_type: img.media_type, data: img.data })
+                .collect(),
         })
     }
 }

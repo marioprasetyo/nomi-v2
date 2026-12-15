@@ -151,6 +151,8 @@ describe('the chat page’s own endpoints', () => {
 			if (call.url.endsWith('/design')) return json({ directions: { version: 1, brief_version: 1, directions: [] }, previews: [], feedback: [], approval: null });
 			if (call.url.endsWith('/design/feedback')) return json({ id: 'f1', number: 1 }, 201);
 			if (call.url.endsWith('/design/approval')) return json({ version: 2, note: null, created_at: '2026-11-18T10:00:00Z' }, 201);
+			if (call.url.endsWith('/design/select-and-build'))
+				return json({ approval: { version: 2, note: 'Selected Design 1', created_at: '2026-11-18T10:00:00Z' }, handoff_version: 1, direction_id: 'editorial', delegated_to: 'coding', project_id: 'p1' }, 201);
 			if (call.url.endsWith('/design/publish')) return json({ version: 2, published_url: 'https://preview.example/v2', publish_error: null });
 			return json({ user_message: { id: 'u1' } }, 202);
 		});
@@ -164,6 +166,14 @@ describe('the chat page’s own endpoints', () => {
 		const approved = await chatRequest(event, 's1', ['design', 'approval'], request('POST', { version: 2 }));
 		expect(approved.status).toBe(201);
 
+		const built = await chatRequest(
+			event,
+			's1',
+			['design', 'select-and-build'],
+			request('POST', { version: 2, direction_id: 'editorial', screen_id: 'design-1' }),
+		);
+		expect(built.status).toBe(201);
+
 		const published = await chatRequest(event, 's1', ['design', 'publish'], request('POST', { version: 2 }));
 		expect(published.status).toBe(200);
 
@@ -174,6 +184,7 @@ describe('the chat page’s own endpoints', () => {
 			'GET /design',
 			'POST /design/feedback',
 			'POST /design/approval',
+			'POST /design/select-and-build',
 			'POST /design/publish',
 			'POST /messages',
 		]);

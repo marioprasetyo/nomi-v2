@@ -65,6 +65,13 @@ export type StudioFeedback = {
 };
 /** The version the person said is the design to build. */
 export type StudioApproval = { version: number; note: string | null; created_at: string };
+export type StudioSelectAndBuildOutcome = {
+	approval: StudioApproval;
+	handoff_version: number;
+	direction_id: string;
+	delegated_to: 'coding' | 'design';
+	project_id: string | null;
+};
 export type StudioResponse = {
 	directions?: StudioDirectionSet | null;
 	previews: StudioPreview[];

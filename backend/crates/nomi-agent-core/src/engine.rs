@@ -335,6 +335,44 @@ async fn run_agent_turn_in_reply(
         prompt
     };
 
+    // Sora's verified self-improving Design RAG memory (<= 300 tokens, tenant-isolated + global craft).
+    let system_prompt = if agent.uses_design_memory() {
+        let last_user_text = messages
+            .iter()
+            .rev()
+            .find(|m| m.role == LlmRole::User)
+            .and_then(|m| m.content.iter().find_map(|b| match b {
+                ContentBlock::Text { text } => Some(text.clone()),
+                _ => None,
+            }))
+            .unwrap_or_default();
+        let brief_hint = crate::design_brief::latest(&mut **conn, session_id)
+            .await
+            .ok()
+            .flatten()
+            .map(|(v, b)| b.to_markdown(v))
+            .unwrap_or_default();
+        let query_text = if brief_hint.is_empty() {
+            last_user_text
+        } else {
+            format!("{last_user_text}\n{brief_hint}")
+        };
+        let recalled = crate::design_memory::retrieve_for_turn(
+            &mut **conn,
+            Some(embedding_provider),
+            user_id,
+            &query_text,
+            crate::design_memory::Modality::Design,
+        )
+        .await;
+        match crate::design_memory::format_for_prompt(&recalled) {
+            Some(block) => format!("{system_prompt}\n\n{block}"),
+            None => system_prompt,
+        }
+    } else {
+        system_prompt
+    };
+
     // The profile Nomi keeps of the person, unless they turned it off.
     let system_prompt = match agent.uses_memory() {
         true => match crate::memory_settings::profile_for_agents(conn, user_id, &memory_settings).await {

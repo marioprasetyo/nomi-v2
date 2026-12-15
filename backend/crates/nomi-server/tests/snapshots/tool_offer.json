@@ -280,6 +280,7 @@
         "read_design_skill",
         "generate_image",
         "propose_directions",
+        "generate_visual_directions",
         "save_preview",
         "patch_preview",
         "read_preview",
@@ -294,6 +295,7 @@
         "approve_version": false,
         "create_handoff": false,
         "generate_image": true,
+        "generate_visual_directions": false,
         "list_connected_tools": false,
         "patch_preview": false,
         "propose_directions": false,
@@ -2167,6 +2169,129 @@
             "type": "array"
           }
         },
+        "type": "object"
+      }
+    },
+    "generate_visual_directions": {
+      "description": "Generate 3 complete, clearly distinct visual designs (Design 1, Design 2, Design 3) in parallel on one zoomable canvas so the person picks by looking at real screens instead of blind colour swatches. Saves both the structured direction set and a side-by-side .pen canvas preview, runs automatic layout and taste self-healing on each artboard, and attaches the overview screenshot. Use screen_type 'landing' for marketing/landing pages, 'webapp' for web apps/dashboards, or 'mobile' for mobile apps.",
+      "input_schema": {
+        "properties": {
+          "directions": {
+            "description": "The 2 to 4 (prefer 3) clearly distinct directions; each may optionally include taste_card_slug and inline pen JSON",
+            "items": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "imagery": {
+                  "type": "string"
+                },
+                "layout": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "palette": {
+                  "items": {
+                    "properties": {
+                      "hex": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "hex"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "pen": {
+                  "description": "Optional inline .pen JSON for this direction (skips worker call)",
+                  "type": "object"
+                },
+                "rationale": {
+                  "type": "string"
+                },
+                "recommended": {
+                  "type": "boolean"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "taste_card_slug": {
+                  "description": "Optional slug from taste-references to anchor this worker's craft",
+                  "type": "string"
+                },
+                "trade_offs": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "typography": {
+                  "properties": {
+                    "body": {
+                      "type": "string"
+                    },
+                    "heading": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "heading",
+                    "body"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "summary",
+                "rationale",
+                "trade_offs",
+                "palette",
+                "typography",
+                "layout"
+              ],
+              "type": "object"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "type": "array"
+          },
+          "hero_image": {
+            "description": "Optional _images/<file> path shared across directions",
+            "type": "string"
+          },
+          "screen_type": {
+            "description": "Artboard geometry: landing (1280x1800), webapp (1280x900), or mobile (390x844)",
+            "enum": [
+              "landing",
+              "webapp",
+              "mobile"
+            ],
+            "type": "string"
+          },
+          "shared_copy": {
+            "description": "Real domain copy shared across all 3 directions for apples-to-apples comparison (brand, headline, subhead, primary_cta, secondary_cta, nav_items, metrics)",
+            "type": "object"
+          },
+          "title": {
+            "description": "Short project/exploration title (e.g. 'Kopi Pagi — 3 Directions')",
+            "type": "string"
+          }
+        },
+        "required": [
+          "screen_type",
+          "shared_copy",
+          "directions"
+        ],
         "type": "object"
       }
     },
@@ -4502,6 +4627,10 @@
       "quiet": true
     },
     "generate_image": {
+      "gateable": true,
+      "quiet": false
+    },
+    "generate_visual_directions": {
       "gateable": true,
       "quiet": false
     },

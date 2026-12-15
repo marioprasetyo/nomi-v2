@@ -7,6 +7,7 @@ pub mod bootstrap;
 pub mod chat_events;
 pub mod code_interactor;
 pub mod design_project_source;
+pub mod direction_worker;
 pub mod disposable_email;
 pub mod dns;
 pub mod github;
@@ -51,10 +52,39 @@ pub mod user_events;
 /// `relay_ops::ServerRelayOps`.
 /// The registry shares the tool catalog (built once by `build_tool_catalog`, in `AppState.tool_catalog`), for `find_tools` and `create_agent`.
 pub fn build_agent_registry(pool: &sqlx::PgPool, project_storage: nomi_storage::ProjectStore, catalog: std::sync::Arc<nomi_agent_core::ToolCatalog>) -> nomi_agent_core::AgentRegistry {
+    build_agent_registry_inner(pool, project_storage, catalog, None)
+}
+
+/// Same as `build_agent_registry`, plus wires Sora's parallel 3-direction worker with the live
+/// server LLM runtime (`settings_key` + `http_client`) for worker processes.
+pub fn build_agent_registry_with_runtime(
+    pool: &sqlx::PgPool,
+    project_storage: nomi_storage::ProjectStore,
+    catalog: std::sync::Arc<nomi_agent_core::ToolCatalog>,
+    settings_key: [u8; 32],
+    http_client: reqwest::Client,
+) -> nomi_agent_core::AgentRegistry {
+    let worker = direction_worker::ServerDirectionWorker::shared(pool.clone(), settings_key, http_client);
+    build_agent_registry_inner(pool, project_storage, catalog, Some(worker))
+}
+
+fn build_agent_registry_inner(
+    pool: &sqlx::PgPool,
+    project_storage: nomi_storage::ProjectStore,
+    catalog: std::sync::Arc<nomi_agent_core::ToolCatalog>,
+    direction_worker: Option<nomi_agent_design::directions_engine::SharedDirectionWorker>,
+) -> nomi_agent_core::AgentRegistry {
     let project_ops = project_ops::ServerProjectOps::shared(pool.clone(), project_storage.clone());
     let relay_ops = relay_ops::ServerRelayOps::shared(pool.clone(), project_storage.clone());
     let project_source = design_project_source::StoreProjectSource::shared(pool.clone(), project_storage.clone());
     let code_interactor = code_interactor::RoutingCodeInteractor::shared(pool.clone(), project_storage.clone());
+    let mut sora = nomi_agent_design::DesignAgent::new()
+        .with_mcp_ops(mcp_ops::ServerMcpOps::shared_for_sora(pool.clone()))
+        .with_static_publisher(static_publisher::ShipyardStaticPublisher::shared(pool.clone()))
+        .with_project_source(project_source);
+    if let Some(worker) = direction_worker {
+        sora = sora.with_direction_worker(worker);
+    }
     nomi_agent_core::AgentRegistry::new(vec![
         Box::new(nomi_agent_chitchat::ChitchatAgent),
         Box::new(nomi_agent_money::MoneyAgent),
@@ -68,12 +98,7 @@ pub fn build_agent_registry(pool: &sqlx::PgPool, project_storage: nomi_storage::
         Box::new(nomi_agent_coding::CodingAgent::new(project_storage).with_project_ops(project_ops.clone()).with_relay_ops(relay_ops).with_code_interactor(code_interactor)),
         Box::new(nomi_agent_inspector::InspectorAgent::new().with_project_ops(project_ops)),
         // Sora: off for everyone until Admin → Configuration → Design rolls her out.
-        Box::new(
-            nomi_agent_design::DesignAgent::new()
-                .with_mcp_ops(mcp_ops::ServerMcpOps::shared_for_sora(pool.clone()))
-                .with_static_publisher(static_publisher::ShipyardStaticPublisher::shared(pool.clone()))
-                .with_project_source(project_source),
-        ),
+        Box::new(sora),
     ])
     .with_tool_catalog(catalog)
 }
