@@ -97,6 +97,7 @@
 	const isProjects = $derived(page.route.id === PROJECTS && !page.error);
 	// A project's workspace has its own bar and no sidebar (Flow / Build draws it edge to edge).
 	const isWorkspace = $derived(page.route.id === WORKSPACE && !page.error && page.data.kind !== 'presentation' && page.data.kind !== 'video');
+	const isV4 = $derived(page.data.v4 === true && !page.error);
 	// A presentation or a video opens in its studio, inside the app's frame (Flow / Presentation Studio,
 	// Flow / Video Maker Studio).
 	const isStudio = $derived(page.route.id === WORKSPACE && !page.error && (page.data.kind === 'presentation' || page.data.kind === 'video'));
@@ -435,10 +436,7 @@
 		if (shortcut === 'search') {
 			// The field is in Home's top bar (and the app's list pages'); from anywhere else, Home.
 			if (searchField) searchField.focus();
-			else {
-				focusSearchNext = true;
-				void goto('/');
-			}
+			else if (!isV4) void goto('/', { state: { search: true } });
 		} else if (shortcut === 'new-chat') void goto('/chat/new');
 		else if (shortcut === 'settings') void goto('/settings');
 		else if (shortcut === 'workspace-settings' && workspaceSettings) void goto(workspaceSettings);
@@ -453,7 +451,6 @@
 	let searchFailed = $state(false);
 	let searchField = $state<HTMLInputElement | null>(null);
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
-	let focusSearchNext = false;
 	function lookUp(value: string) {
 		clearTimeout(searchTimer);
 		const wanted = value.trim();
@@ -474,12 +471,6 @@
 		found = null;
 		void goto(row.href);
 	}
-	$effect(() => {
-		if (searchField && focusSearchNext) {
-			focusSearchNext = false;
-			searchField.focus();
-		}
-	});
 
 	onMount(() => {
 		const syncClock = () => {
@@ -707,7 +698,7 @@
 	{#if going && slow}<PageLoading label={loadingLabel} />{:else}{@render children()}{/if}
 {/snippet}
 
-{#if isWorkspace}
+{#if isWorkspace || isV4}
 	{@render content()}
 {:else}
 	<AppShell {sidebar} {topbar} panel={isHome || inThread ? crew : undefined}>
@@ -758,4 +749,4 @@
 
 <!-- On a phone the toasts come at the top of the screen (Flow / Mobile — You & Settings, step 23),
      clear of the tab bar and the thumb; a project's workspace shows its own region. -->
-{#if !phone.current}<ToastRegion />{:else if !isWorkspace}<PhoneToastRegion />{/if}
+{#if !phone.current}<ToastRegion />{:else if !isWorkspace && !isV4}<PhoneToastRegion />{/if}

@@ -17,37 +17,24 @@ async function reminders(account: Account): Promise<Reminder[]> {
 	return [...list.upcoming, ...list.past];
 }
 
-test('Home on a phone: the greeting, the ask card starting a chat, who it goes to, and its + attaching a file', async ({ page, context }) => {
+test('Home on a phone: the greeting by first name, the tab bar, a file attached, and asking starts a chat', async ({ page, context }) => {
 	const account = await createAccount();
-	// The greeting names whoever is signed in, by their first name.
 	expect((await api(account, '/api/profile', { method: 'PUT', body: JSON.stringify({ display_name: 'Budi Santoso' }) })).ok).toBe(true);
 	await signInAs(context, account);
 	await page.goto('/', { waitUntil: 'networkidle' });
 
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText(/\bBudi\.$/);
-	await expect(page.getByRole('heading', { level: 1 })).not.toContainText('Santoso');
-	await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
-	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-	await expect(page.getByRole('banner')).toBeHidden();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('What are we building, Budi?');
+	await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toBeVisible();
 
-	// Who it goes to is a sheet; Nomi is there and chosen.
-	await page.getByRole('button', { name: /^Send to .+, change$/ }).click();
-	const sheet = page.getByRole('dialog', { name: 'Send to' });
-	await expect(sheet.getByRole('button', { name: 'Nomi' })).toBeVisible();
-	await sheet.getByRole('button', { name: 'Nomi' }).click();
-	await expect(sheet).toHaveCount(0);
-
-	// The + attaches a file, uploaded before the message goes.
 	const chooser = page.waitForEvent('filechooser');
-	await page.getByRole('button', { name: 'Attach a file' }).click();
+	await page.getByRole('button', { name: 'Attach file' }).click();
 	await (await chooser).setFiles({ name: 'bca-oct-2026.pdf', mimeType: 'application/pdf', buffer: PDF });
-	await expect(page.getByText('bca-oct-2026.pdf', { exact: true })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+	await expect(page.getByRole('group', { name: 'bca-oct-2026.pdf' })).toContainText('PDF');
 
-	// Asking starts a chat and opens it.
-	await page.getByPlaceholder('Ask Nomi, or hand something to the crew…').fill('What can I build in 10 minutes?');
-	await page.getByRole('button', { name: 'Send', exact: true }).click();
+	await page.getByRole('textbox', { name: 'Prompt' }).fill('What can I build in 10 minutes?');
+	await page.getByRole('button', { name: 'Ask Nomi' }).click();
 	await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}$/);
+	await expect(page.getByRole('main').getByText('bca-oct-2026.pdf')).toBeVisible();
 });
 
 test('the Inbox on a phone: the line under the title, cards that need the person, Mark all read, and New reminder in a sheet', async ({ page, context }) => {
@@ -92,7 +79,7 @@ test('You on a phone: who’s signed in, the plan, the settings in their groups,
 	const account = await createAccount();
 	await signInAs(context, account);
 	await page.goto('/', { waitUntil: 'networkidle' });
-	await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'You' }).click();
+	await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Settings' }).click();
 	await expect(page).toHaveURL(/\/settings$/);
 
 	await expect(page.getByRole('heading', { level: 1, name: 'You' })).toBeVisible();

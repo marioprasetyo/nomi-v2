@@ -7,6 +7,7 @@ import { getAccess, getPlatformStatus } from '$lib/server/platform';
 import { loadShell } from '$lib/server/shell';
 import { loadReleaseNotes } from '$lib/server/releaseNotes';
 import { loadLegalStatus } from '$lib/server/legal';
+import { loadOnboarding } from '$lib/server/onboarding';
 import { looksLikePhone } from '$lib/phone';
 import { takeRestored } from '$lib/server/session';
 import type { LayoutServerLoad } from './$types';
@@ -31,14 +32,16 @@ export const load: LayoutServerLoad = async ({ locals, cookies, fetch, url, requ
 		// The phone's own screens on the first paint (lib/phone.ts); the page then follows the width.
 		// What the person owes of the Terms and Privacy Policy, for the consent gate: null (no gate)
 		// when the backend can't say.
-		const [access, shell, releaseNotes, legal] = await Promise.all([
+		const [access, shell, releaseNotes, legal, onboarding] = await Promise.all([
 			getAccess({ fetch, cookies, locals }),
 			loadShell({ fetch, cookies, locals, userAgent }),
 			loadReleaseNotes(),
 			loadLegalStatus({ fetch, cookies, locals }),
+			loadOnboarding({ fetch, cookies, locals }),
 		]);
 		if (access?.playground) redirect(303, '/play');
 		if (access?.blocked) redirect(303, '/beta-closed');
+		if (onboarding?.needed) redirect(303, here === '/' ? '/first-run' : `/first-run?redirect_to=${encodeURIComponent(here)}`);
 		return { ...shell, releaseNotes, legal, restored: takeRestored(cookies), phone: looksLikePhone(userAgent, request.headers.get('sec-ch-ua-mobile')) };
 	} catch (error) {
 		// The sign-in couldn't be renewed: sign in again and come back to this page.

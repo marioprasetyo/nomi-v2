@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '../support/test';
+import { expect, test, type Locator, type Page } from '../support/test';
 import { api, createAccount, signInAs, type Account } from './support/accounts';
 import { seedWorking } from './support/seed';
 
@@ -43,26 +43,29 @@ const composer = (page: Page) => page.getByRole('textbox', { name: 'Message' });
 
 /** Sends a message. Send wakes once the page is live and has the text; typed any sooner, it's typed again. */
 async function send(page: Page, text: string) {
+	await submitOnceLive(composer(page), page.getByRole('button', { name: 'Send' }), text);
+}
+
+async function submitOnceLive(field: Locator, button: Locator, text: string) {
 	await expect(async () => {
-		await composer(page).fill(text);
-		await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled({ timeout: 1_000 });
+		await field.fill(text);
+		await expect(button).toBeEnabled({ timeout: 1_000 });
 	}).toPass();
-	await page.getByRole('button', { name: 'Send' }).click();
+	await button.click();
 }
 const thread = (page: Page) => page.getByRole('main');
+
+async function ask(page: Page, text: string) {
+	await submitOnceLive(page.getByRole('textbox', { name: 'Prompt' }), page.getByRole('button', { name: 'Ask Nomi' }), text);
+}
 
 test('a message from Home starts a chat, and the answer comes in', async ({ page, context }) => {
 	const account = await createAccount();
 	await signInAs(context, account);
 	await open(page, '/');
 
-	// Section labels are capitals in CSS only.
-	await expect(page.getByText('Try', { exact: true })).toBeVisible();
-	await expect(page.getByText('Today', { exact: true })).toBeVisible();
-	await expect(page.getByText('All quiet. Nothing new from the crew since you last looked.')).toBeVisible();
-	await expect(page.getByText(/^updated \d{2}:\d{2}$/)).toBeVisible();
-
-	await send(page, 'Budget belanja Oktober, tolong rangkum');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^What are we building, .+\?$/);
+	await ask(page, 'Budget belanja Oktober, tolong rangkum');
 
 	await expect(page).toHaveURL(CHAT_URL);
 	await expect(thread(page).getByText('Budget belanja Oktober, tolong rangkum')).toBeVisible();
@@ -71,16 +74,16 @@ test('a message from Home starts a chat, and the answer comes in', async ({ page
 	await expect(page.getByRole('navigation', { name: 'Main' }).locator(`a[href="/chat/${id}"]`)).toBeVisible();
 });
 
-test('a starter on Home asks the crew member it belongs to', async ({ page, context }) => {
+test('a new account’s Home: no chats yet, New chat goes to the composer, and the plan’s use this month', async ({ page, context }) => {
 	const account = await createAccount();
 	await signInAs(context, account);
 	await open(page, '/');
 
-	await page.getByRole('button', { name: /Start a small website project/ }).click();
-	await expect(page).toHaveURL(CHAT_URL);
-	await expect(thread(page).locator('p').getByText('@Koda Start a small website project', { exact: true })).toBeVisible();
-	// A build asked for in a chat: the crew answers by starting a project (not the fake model's line).
-	await expect(thread(page).getByRole('article', { name: '@Koda Start a small website project' })).toBeVisible();
+	await expect(page.getByText('No chats yet')).toBeVisible();
+	await page.getByRole('button', { name: 'New chat' }).filter({ hasText: 'New chat' }).click();
+	await expect(page.getByRole('textbox', { name: 'Prompt' })).toBeFocused();
+	await expect(page.getByText('0% of tokens used')).toBeVisible();
+	await expect(page.getByText(/^Resets \d{1,2} [A-Z][a-z]{2}$/)).toBeVisible();
 });
 
 test('a blank chat asks what to pick up, and its first message makes the chat', async ({ page, context }) => {

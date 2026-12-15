@@ -534,3 +534,12 @@ Found while building the legal pages (2026-12-01).
 - **Until then:** the Files row reads a dash.
 
 Found while wiring Presentation Studio's Export (2026-12-06).
+
+### Where a new account came from
+- **Needed by:** AUTH-02 and AUTH-03 (`/register`, `/sign-in`): the account a visitor creates from a landing-page link, a launch email or a referrer.
+- **Why:** without it nobody can tell which campaign or source brought a sign-up, and the onboarding funnel can't be split by source.
+- **What exists today:** UTM fields and the referrer are kept only on `waitlist_*`; `POST /api/auth/start`, `POST /api/auth/register` and `POST /api/auth/google/start` take no attribution, and nothing survives the code or the Google round trip.
+- **Proposed contract:** those three routes take an optional `attribution { utm_source?, utm_medium?, utm_campaign?, utm_term?, utm_content?, referrer_host? }`, carried on `sign_in_challenges` and `google_sign_in_states` and written onto the new account's onboarding row when it is created (plan B, migration `0182_onboarding.sql`).
+- **Until then:** the auth pages send no attribution and store nothing on the device; the fields are added once the backend takes them.
+
+Found while moving the auth screens to v4 (2026-12-14).

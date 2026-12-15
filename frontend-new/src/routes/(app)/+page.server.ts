@@ -1,8 +1,10 @@
-import * as chat from '$lib/server/chat';
+import { modelOptions } from '$lib/server/chat';
+import { loadProjects } from '$lib/server/projects';
 import type { PageServerLoad } from './$types';
 
-/** Home: what the Today strip sums up, and the models a new chat can start on. */
 export const load: PageServerLoad = async (event) => {
-	const [home, models] = await Promise.all([chat.homeSummary(event), chat.modelOptions(event)]);
-	return { home, models, loadedAt: new Date().toISOString() };
+	event.depends('app:projects');
+	await event.parent();
+	const [{ list }, models] = await Promise.all([loadProjects(event), modelOptions(event)]);
+	return { v4: true as const, projects: list?.projects ?? [], models };
 };
