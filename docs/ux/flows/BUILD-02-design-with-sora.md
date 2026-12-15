@@ -14,7 +14,7 @@ As a builder, I want Sora to show a few design directions I can compare, revise 
 ## Acceptance
 - Up to 3 full visual directions (`Design 1`, `Design 2`, `Design 3`) sit side by side on one zoomable canvas with names, palette swatches, and heading font pills.
 - Selecting any radio card updates the primary CTA (`Build with Design X →`) and clicking it atomically approves, extracts `design-system.json`, and hands off straight to Koda.
-- I can also ask Sora to generate 3 more directions or leave pinned feedback on any version.
+- An optional zero-LLM `Swap palette` popover lets the user preview curated palettes on the active direction immediately (`POST /chat/[id]/api/design/swap-palette`), and I can also ask Sora to generate 3 more directions or leave pinned feedback.
 
 ## Happy path
 1. Sora runs `generate_visual_directions` and opens the Design Studio with 3 side-by-side artboards (`Design 1`, `Design 2`, `Design 3`).

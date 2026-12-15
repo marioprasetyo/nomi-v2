@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowLeft, ArrowRight, BadgeCheck, ChevronDown, FileText, Hand, Image, Maximize2, MessageSquarePlus, Monitor, Moon, MousePointer2, PanelRight, RefreshCw, Smartphone, Sun, Tablet, ZoomIn, ZoomOut } from '@lucide/svelte';
+	import { ArrowLeft, ArrowRight, BadgeCheck, ChevronDown, FileText, Hand, Image, Maximize2, MessageSquarePlus, Monitor, Moon, MousePointer2, Palette, PanelRight, RefreshCw, Smartphone, Sun, Tablet, ZoomIn, ZoomOut } from '@lucide/svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { m } from '$lib/paraglide/messages';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
@@ -12,6 +12,7 @@
 	import {
 		CANVAS_ARTBOARD_WIDTHS,
 		DEVICE_WIDTHS,
+		STUDIO_PALETTE_PRESETS,
 		activeDirectionForPreview,
 		annotateMessage,
 		annotationsOn,
@@ -48,6 +49,7 @@
 		type StudioFeedback,
 		type StudioPreview,
 		type StudioSelectAndBuildOutcome,
+		type StudioSwapPaletteOutcome,
 	} from '$lib/design/designStudio';
 
 	// The Design Studio: a chat's design directions, design system, and multi-page previews on an
@@ -690,6 +692,43 @@
 		void sendDirectionMessage(m.studio_generate_more_prompt());
 	}
 
+	let paletteMenuOpen = $state(false);
+	let swappingPalette = $state(false);
+	let swapPaletteError = $state('');
+	let paletteAppliedName = $state('');
+
+	async function applyPalettePreset(paletteId: string) {
+		if (!current || swappingPalette) return;
+		swappingPalette = true;
+		swapPaletteError = '';
+		paletteAppliedName = '';
+		const screenId = showDirectionPicker ? `design-${selectedDirectionIndex + 1}` : null;
+		try {
+			const response = await fetch(`${apiBase}/swap-palette`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					version: current.version,
+					palette_id: paletteId,
+					...(screenId ? { screen_id: screenId } : {}),
+				}),
+			});
+			if (!response.ok) {
+				const refused = (await response.json().catch(() => null)) as { message?: string } | null;
+				swapPaletteError = refused?.message || m.studio_swap_palette_failed();
+				return;
+			}
+			const outcome = (await response.json()) as StudioSwapPaletteOutcome;
+			paletteAppliedName = outcome.palette_name;
+			paletteMenuOpen = false;
+			await refresh();
+		} catch {
+			swapPaletteError = m.studio_swap_palette_failed();
+		} finally {
+			swappingPalette = false;
+		}
+	}
+
 	// Asking Sora for a new version: a message in the chat, so the request and her answer are there.
 	let ask = $state('');
 	let asking = $state(false);
@@ -902,12 +941,61 @@
 					</button>
 				{/each}
 			</div>
-			<div class="flex shrink-0 flex-wrap items-center gap-2">
+			<div class="relative flex shrink-0 flex-wrap items-center gap-2">
+				{#if current && isPenPreview(current)}
+					<div class="relative">
+						<button
+							type="button"
+							data-testid="swap-palette-trigger"
+							aria-expanded={paletteMenuOpen}
+							aria-haspopup="menu"
+							class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-sm bg-surface-2 px-3 py-1.5 text-caption font-medium text-text outline -outline-offset-1 outline-border hover:outline-border-strong disabled:opacity-50 md:min-h-9"
+							disabled={swappingPalette || buildingDirection}
+							onclick={() => {
+								paletteMenuOpen = !paletteMenuOpen;
+								swapPaletteError = '';
+							}}
+						>
+							<Icon icon={Palette} size={14} />
+							<span>{swappingPalette ? m.studio_swapping_palette() : m.studio_swap_palette()}</span>
+						</button>
+						{#if paletteMenuOpen}
+							<div
+								data-testid="palette-swap-popover"
+								role="menu"
+								aria-label={m.studio_swap_palette_title()}
+								class="absolute top-full right-0 z-40 mt-1.5 flex w-64 flex-col gap-1 rounded-md bg-surface p-2 shadow-float outline -outline-offset-1 outline-border-strong max-md:left-0 max-md:right-auto"
+							>
+								<span class="px-2 py-1 text-label font-medium text-text-3">{m.studio_swap_palette_title()}</span>
+								{#each STUDIO_PALETTE_PRESETS as preset (preset.id)}
+									<button
+										type="button"
+										role="menuitem"
+										data-testid={`palette-preset-${preset.id}`}
+										class="flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-xs px-2 py-1.5 text-left text-caption text-text hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus"
+										disabled={swappingPalette}
+										onclick={() => void applyPalettePreset(preset.id)}
+									>
+										<span class="flex items-center gap-2">
+											<span class="inline-flex items-center gap-1" aria-hidden="true">
+												{#each preset.swatches as hex (hex)}
+													<span class="size-3 rounded-full border border-border" style:background-color={hex}></span>
+												{/each}
+											</span>
+											<span class="font-medium">{preset.name}</span>
+										</span>
+										<span class="text-label text-text-3 capitalize">{preset.mode}</span>
+									</button>
+								{/each}
+							</div>
+						{/if}
+					</div>
+				{/if}
 				<button
 					type="button"
 					data-testid="generate-more-directions"
 					class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-sm bg-surface-2 px-3 py-1.5 text-caption font-medium text-text outline -outline-offset-1 outline-border hover:outline-border-strong disabled:opacity-50 md:min-h-9"
-					disabled={sendingDirection || buildingDirection}
+					disabled={sendingDirection || buildingDirection || swappingPalette}
 					onclick={generateThreeMore}
 				>
 					<Icon icon={RefreshCw} size={14} />
@@ -917,7 +1005,7 @@
 					type="button"
 					data-testid="build-with-direction-cta"
 					class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-sm bg-accent px-3.5 py-1.5 text-caption font-semibold text-accent-ink disabled:opacity-50 md:min-h-9"
-					disabled={buildingDirection}
+					disabled={buildingDirection || swappingPalette}
 					onclick={buildSelectedDirection}
 				>
 					<span>{buildingDirection ? m.studio_building_with_design() : m.studio_build_with_design({ number: String(selectedDirectionIndex + 1) })}</span>
@@ -926,8 +1014,11 @@
 					{/if}
 				</button>
 			</div>
-			{#if buildDirectionError}
-				<p class="m-0 w-full text-caption text-danger" role="alert">{buildDirectionError}</p>
+			{#if paletteAppliedName}
+				<p class="m-0 w-full text-caption text-accent" role="status" data-testid="palette-applied-status">{m.studio_palette_applied({ name: paletteAppliedName })}</p>
+			{/if}
+			{#if buildDirectionError || swapPaletteError}
+				<p class="m-0 w-full text-caption text-danger" role="alert">{buildDirectionError || swapPaletteError}</p>
 			{/if}
 		</section>
 	{/if}

@@ -725,3 +725,86 @@ async fn sora_v5_phase1_parallel_directions_deterministic_handoff_and_rag_gate()
         &json!({"server": "internet-aesthetics", "tool": "send_feedback"})
     ));
 }
+
+#[tokio::test]
+async fn sora_v5_phase2_palette_swap_adherence_reference_and_fast_track_gate() {
+    use nomi_agent_core::design_handoff::Package;
+    use nomi_agent_core::design_review::SourceFile;
+    use nomi_agent_design::adherence::{scan_build_adherence, ViolationKind};
+    use nomi_agent_design::handoff::build_deterministic_spec;
+    use nomi_agent_design::is_specific_design_prompt;
+    use nomi_agent_design::palette_swap::{find_preset, preset_palettes, swap_pen_palette};
+    use nomi_agent_design::reference_browser::{extract_reference_digest, validate_public_url};
+
+    // 1. Instant zero-LLM palette swap mutates only target direction slot tokens.
+    assert!(preset_palettes().len() >= 8);
+    let pen = json!({
+        "version": "1.0",
+        "variables": {
+            "d1-bg": {"type": "color", "value": "#FAF7F2"},
+            "d1-accent": {"type": "color", "value": "#B45309"},
+            "d2-bg": {"type": "color", "value": "#FFFFFF"},
+            "d2-surface": {"type": "color", "value": "#F4F4F5"},
+            "d2-ink": {"type": "color", "value": "#09090B"},
+            "d2-accent": {"type": "color", "value": "#2563EB"}
+        },
+        "children": [{
+            "id": "design-2", "type": "frame", "name": "Design 2", "width": 1280, "height": 900,
+            "fill": "$d2-bg",
+            "children": [{"id": "title", "type": "text", "content": "Kopi Teduh", "fontFamily": "Inter", "fontSize": 36, "fill": "$d2-ink"}]
+        }]
+    })
+    .to_string();
+    let files = vec![ArtifactFile { path: "canvas.pen".into(), content: pen }];
+    let obsidian = find_preset("obsidian-craft").expect("obsidian preset");
+    let (swapped, count) = swap_pen_palette(&files, &obsidian.tokens, Some("design-2")).expect("palette swaps");
+    assert_eq!(count, 4);
+    let parsed: serde_json::Value = serde_json::from_str(&swapped[0].content).unwrap();
+    assert_eq!(parsed["variables"]["d1-accent"]["value"], "#B45309");
+    assert_eq!(parsed["variables"]["d2-accent"]["value"], "#F59E0B");
+
+    // 2. Koda Adherence Scanner scores clean builds 100 and catches off-palette drift + transition: all.
+    let artifact = DesignArtifact::from_files(
+        &json!({"direction_id": "obsidian-craft", "title": "Kopi Teduh", "kind": "design"}),
+        swapped,
+    )
+    .expect("swapped artifact parses");
+    let spec = build_deterministic_spec(&artifact.manifest, &artifact.files, None, Some("design-2"), None).expect("spec builds");
+    let pkg = Package {
+        spec,
+        artifact_version: 2,
+        direction_id: "obsidian-craft".into(),
+        studio_link: "/chat/s1/design?version=2".into(),
+        published_url: None,
+        brief_version: None,
+        brief: None,
+        feedback: Vec::new(),
+    };
+    let clean_build = vec![SourceFile {
+        path: "src/app.css".into(),
+        content: ":root { --color-bg: #0F1115; --color-accent: #F59E0B; font-family: 'Inter', sans-serif; }".into(),
+    }];
+    assert_eq!(scan_build_adherence(&pkg, &clean_build).score, 100);
+    let drifted_build = vec![SourceFile {
+        path: "src/routes/+page.svelte".into(),
+        content: "<style>.btn { background: #FF00AA; transition: all 200ms; }</style>".into(),
+    }];
+    let drifted = scan_build_adherence(&pkg, &drifted_build);
+    assert!(drifted.score < 80);
+    assert!(drifted.violations.iter().any(|v| v.kind == ViolationKind::OffPaletteHex));
+    assert!(drifted.violations.iter().any(|v| v.kind == ViolationKind::TransitionAll));
+
+    // 3. SSRF-safe reference browser blocks private hosts and extracts typography/palette digests.
+    assert!(validate_public_url("http://127.0.0.1:8000").await.is_err());
+    assert!(validate_public_url("file:///etc/hosts").await.is_err());
+    let digest = extract_reference_digest(
+        "https://example.com",
+        "<html><head><title>Ref</title><link href='https://fonts.googleapis.com/css2?family=Fraunces&display=swap' rel='stylesheet'><style>:root{--accent:#B45309;}</style></head><body><main><h1>Craft</h1></main></body></html>",
+    );
+    assert!(digest.google_fonts.contains(&"Fraunces".to_string()));
+    assert!(digest.palette_hexes.contains(&"#B45309".to_string()));
+
+    // 4. Fast-Track Entry recognizes specific prompts and skips vague ones.
+    assert!(is_specific_design_prompt("Bikin landing page kopi specialty gaya warm editorial untuk Kopi Teduh"));
+    assert!(!is_specific_design_prompt("Help me make an app"));
+}

@@ -23,6 +23,7 @@ use nomi_agent_core::{ContentBlock, Tool, ToolMedia, ToolOutcome, View};
 use nomi_llm::ToolDefinition;
 
 pub const READ_DESIGN_SKILL: &str = "read_design_skill";
+pub const BROWSE_REFERENCE: &str = "browse_reference";
 pub const GENERATE_IMAGE: &str = "generate_image";
 pub const PROPOSE_DIRECTIONS: &str = "propose_directions";
 pub const GENERATE_VISUAL_DIRECTIONS: &str = "generate_visual_directions";
@@ -1659,8 +1660,75 @@ impl Tool for ReviewBuild {
         let project_id = named.ok_or("there is no project in this chat to check")?;
         let files = self.source.files(user_id, project_id).await.map_err(|why| format!("the build couldn't be checked: {why}"))?;
         let review = Review::of(&package, &files);
+        let adherence = crate::adherence::scan_build_adherence(&package, &files);
         let version = design_review::save(&mut **conn, session_id, agent_session_id, user_id, handoff_version, project_id, &review).await.map_err(unsaved)?;
-        Ok(ToolOutcome::text(review_message(&review.to_markdown(version, handoff_version), project_id, review.deviations().len())))
+        let total_issues = review.deviations().len() + adherence.violations.len();
+        if total_issues == 0 && version > 1 {
+            let vertical = nomi_agent_core::design_memory::infer_vertical(&package.direction_id);
+            let lesson = nomi_agent_core::design_memory::NewDesignLesson {
+                scope: nomi_agent_core::design_memory::Scope::GlobalCraft,
+                user_id: None,
+                vertical: vertical.to_string(),
+                modality: nomi_agent_core::design_memory::Modality::Design,
+                lesson_kind: nomi_agent_core::design_memory::LessonKind::VisualQaFix,
+                summary: format!(
+                    "Verified clean Koda build adherence (100/100) for {} direction with approved tokens and Google Fonts",
+                    package.direction_id
+                ),
+                evidence: json!({
+                    "handoff_version": handoff_version,
+                    "review_version": version,
+                    "adherence_score": adherence.score,
+                }),
+            };
+            let _ = nomi_agent_core::design_memory::record_lesson(&mut **conn, lesson, None).await;
+        }
+        let body = format!("{}\n\n{}", review.to_markdown(version, handoff_version), adherence.to_markdown());
+        Ok(ToolOutcome::text(review_message(&body, project_id, total_issues)))
+    }
+}
+
+/// `browse_reference`: SSRF-safe live URL visual/CSS reference digest extractor.
+pub struct BrowseReference;
+
+#[async_trait]
+impl Tool for BrowseReference {
+    fn definition(&self) -> ToolDefinition {
+        ToolDefinition {
+            name: BROWSE_REFERENCE.to_string(),
+            description: "Inspect a public inspiration URL (SSRF-safe) and extract its palette hexes, CSS custom properties, \
+                          Google Fonts, layout landmarks, and heading rhythm so you can distill structural craft into an \
+                          original direction without copying third-party branding."
+                .to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "url": {"type": "string", "description": "Public http:// or https:// reference website URL"}
+                },
+                "required": ["url"]
+            }),
+        }
+    }
+
+    fn group(&self) -> &'static str {
+        GROUP
+    }
+
+    fn keywords(&self) -> &'static [&'static str] {
+        &["design", "reference", "url", "inspiration", "browse", "css"]
+    }
+
+    async fn execute(&self, _conn: &mut PoolConnection<Postgres>, _ctx: &ToolContext<'_>, input: Value) -> Result<ToolOutcome, String> {
+        let url = input
+            .get("url")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or("url is required")?;
+        let digest = crate::reference_browser::browse_public_reference(url)
+            .await
+            .map_err(|why| format!("couldn't inspect reference URL: {why}. {CARRY_ON}"))?;
+        Ok(ToolOutcome::text(digest.to_markdown()))
     }
 }
 
@@ -1884,6 +1952,7 @@ pub fn own_tools(
 ) -> Vec<Box<dyn Tool>> {
     vec![
         Box::new(ReadDesignSkill),
+        Box::new(BrowseReference),
         Box::new(GenerateImage { config: images.clone() }),
         Box::new(ProposeDirections),
         Box::new(GenerateVisualDirections { worker: direction_worker.clone() }),

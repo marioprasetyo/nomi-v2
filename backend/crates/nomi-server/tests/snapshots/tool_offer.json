@@ -278,6 +278,7 @@
       },
       "own": [
         "read_design_skill",
+        "browse_reference",
         "generate_image",
         "propose_directions",
         "generate_visual_directions",
@@ -293,6 +294,7 @@
       ],
       "own_needs_approval": {
         "approve_version": false,
+        "browse_reference": false,
         "create_handoff": false,
         "generate_image": true,
         "generate_visual_directions": false,
@@ -1358,6 +1360,21 @@
         },
         "required": [
           "questions"
+        ],
+        "type": "object"
+      }
+    },
+    "browse_reference": {
+      "description": "Inspect a public inspiration URL (SSRF-safe) and extract its palette hexes, CSS custom properties, Google Fonts, layout landmarks, and heading rhythm so you can distill structural craft into an original direction without copying third-party branding.",
+      "input_schema": {
+        "properties": {
+          "url": {
+            "description": "Public http:// or https:// reference website URL",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
         ],
         "type": "object"
       }
@@ -4540,6 +4557,10 @@
     },
     "ask_user": {
       "gateable": false,
+      "quiet": false
+    },
+    "browse_reference": {
+      "gateable": true,
       "quiet": false
     },
     "calendar_add_event": {

@@ -1,11 +1,14 @@
 //! Sora, the designer: turns the plan Rena agreed with the person into visual design.
 
+pub mod adherence;
 pub mod directions_engine;
 pub mod fonts;
 pub mod handoff;
 pub mod icons;
 pub mod library;
+pub mod palette_swap;
 pub mod reading;
+pub mod reference_browser;
 pub mod render;
 pub mod project;
 pub mod tools;
@@ -222,7 +225,7 @@ impl SubAgent for DesignAgent {
         _s3: Option<&nomi_storage::S3Config>,
         session_id: Uuid,
         _user_id: Uuid,
-        _messages: &[nomi_llm::LlmMessage],
+        messages: &[nomi_llm::LlmMessage],
     ) -> Option<String> {
         let brief = design_brief::latest(&mut **conn, session_id).await.ok().flatten().map(|(version, brief)| brief_context(version, &brief));
         let directions =
@@ -235,6 +238,27 @@ impl SubAgent for DesignAgent {
         let media = newest.as_ref().is_some_and(|(_, manifest)| manifest.kind != design_artifact::Kind::Design);
         let rules = stage_rules(directions.is_some(), newest.is_some(), approved.is_some(), media);
         let rules = (!rules.is_empty()).then(|| rules.join("\n\n"));
+        let fast_track = if brief.is_none() && directions.is_none() && newest.is_none() {
+            let last_user = messages
+                .iter()
+                .rev()
+                .find(|m| m.role == nomi_llm::LlmRole::User)
+                .and_then(|m| {
+                    m.content.iter().find_map(|b| match b {
+                        nomi_llm::ContentBlock::Text { text } => Some(text.as_str()),
+                        _ => None,
+                    })
+                })
+                .unwrap_or_default();
+            is_specific_design_prompt(last_user).then(|| {
+                "## Fast-Track Mode\nThe user's request is already specific enough to design right away: \
+                 skip asking Rena for a formal brief or extra clarifying questions, browse taste-references, \
+                 and call generate_visual_directions directly in this turn with 3 distinct full visual screens."
+                    .to_string()
+            })
+        } else {
+            None
+        };
         let approval = newest.as_ref().map(|(version, _)| match &approved {
             Some(approval) => approval_context(approval, *version),
             None => NOT_APPROVED.to_string(),
@@ -248,7 +272,7 @@ impl SubAgent for DesignAgent {
         };
         let feedback = design_feedback::list(&mut **conn, session_id).await.ok().and_then(|all| feedback_context(&all));
         let flow = nomi_agent_core::build_flow::context_for(&mut **conn, session_id).await;
-        let parts: Vec<String> = [rules, brief, directions, preview, feedback, approval, flow].into_iter().flatten().collect();
+        let parts: Vec<String> = [rules, fast_track, brief, directions, preview, feedback, approval, flow].into_iter().flatten().collect();
         (!parts.is_empty()).then(|| parts.join("\n\n"))
     }
 
@@ -308,12 +332,42 @@ impl SubAgent for DesignAgent {
     }
 }
 
+/// Fast-Track Entry detector: true when the user's message already provides concrete screen-type
+/// and domain/style details so Sora can jump straight into `generate_visual_directions` without
+/// bouncing back through Rena for a formal brief.
+pub fn is_specific_design_prompt(text: &str) -> bool {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    if words.len() < 7 {
+        return false;
+    }
+    let lower = text.to_lowercase();
+    let has_any = |terms: &[&str]| terms.iter().any(|t| lower.contains(t));
+    let has_surface = has_any(&[
+        "landing", "homepage", "dashboard", "web app", "webapp", "mobile app", "aplikasi",
+        "halaman", "pos", "kasir", "saas", "storefront", "checkout", "portal", "website",
+    ]);
+    let has_style_or_domain = has_any(&[
+        "editorial", "minimal", "dark", "light", "warm", "swiss", "modern", "clean", "luxury",
+        "bento", "kopi", "coffee", "cafe", "klinik", "clinic", "fintech", "wallet", "hotel",
+        "bakery", "roti", "resto", "restaurant", "dental", "invoice", "analytics", "crm",
+    ]);
+    has_surface && has_style_or_domain
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use nomi_agent_core::crew::DESIGN_AGENT_TYPE;
     use nomi_agent_core::prompts::DESIGN_SYSTEM_PROMPT;
     use nomi_agent_core::SubAgent;
+
+    #[test]
+    fn fast_track_detects_specific_design_prompts_and_ignores_vague_ones() {
+        assert!(is_specific_design_prompt("Bikin landing page kopi specialty gaya warm editorial untuk brand Kopi Teduh"));
+        assert!(is_specific_design_prompt("Design a clean minimal fintech wallet dashboard with dark mode option"));
+        assert!(!is_specific_design_prompt("Help me build an app"));
+        assert!(!is_specific_design_prompt("Design something cool"));
+    }
 
     #[test]
     fn sora_is_the_design_agent_in_the_crew() {
@@ -342,8 +396,9 @@ mod tests {
     fn soras_own_tools_are_directions_previews_and_the_persons_connected_tools() {
         let sora = DesignAgent::new();
         let names: Vec<String> = sora.tools().into_iter().map(|t| t.name).collect();
-        assert_eq!(names, [tools::READ_DESIGN_SKILL, tools::GENERATE_IMAGE, tools::PROPOSE_DIRECTIONS, tools::GENERATE_VISUAL_DIRECTIONS, tools::SAVE_PREVIEW, tools::PATCH_PREVIEW, tools::READ_PREVIEW, tools::SCREENSHOT_PREVIEW, tools::APPROVE_VERSION, tools::CREATE_HANDOFF, tools::REVIEW_BUILD, tools::LIST_CONNECTED_TOOLS, tools::USE_CONNECTED_TOOL]);
+        assert_eq!(names, [tools::READ_DESIGN_SKILL, tools::BROWSE_REFERENCE, tools::GENERATE_IMAGE, tools::PROPOSE_DIRECTIONS, tools::GENERATE_VISUAL_DIRECTIONS, tools::SAVE_PREVIEW, tools::PATCH_PREVIEW, tools::READ_PREVIEW, tools::SCREENSHOT_PREVIEW, tools::APPROVE_VERSION, tools::CREATE_HANDOFF, tools::REVIEW_BUILD, tools::LIST_CONNECTED_TOOLS, tools::USE_CONNECTED_TOOL]);
         assert!(!sora.tool_needs_approval(tools::GENERATE_VISUAL_DIRECTIONS), "visual direction exploration needs no approval card");
+        assert!(!sora.tool_needs_approval(tools::BROWSE_REFERENCE), "SSRF-safe read-only reference inspection needs no approval card");
         assert!(sora.uses_design_memory(), "Sora recalls verified design RAG memory");
     }
 

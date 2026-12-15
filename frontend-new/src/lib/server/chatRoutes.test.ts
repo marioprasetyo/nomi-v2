@@ -153,6 +153,8 @@ describe('the chat page’s own endpoints', () => {
 			if (call.url.endsWith('/design/approval')) return json({ version: 2, note: null, created_at: '2026-11-18T10:00:00Z' }, 201);
 			if (call.url.endsWith('/design/select-and-build'))
 				return json({ approval: { version: 2, note: 'Selected Design 1', created_at: '2026-11-18T10:00:00Z' }, handoff_version: 1, direction_id: 'editorial', delegated_to: 'coding', project_id: 'p1' }, 201);
+			if (call.url.endsWith('/design/swap-palette'))
+				return json({ version: 3, palette_id: 'obsidian-craft', palette_name: 'Obsidian Craft', updated_tokens: 4 }, 201);
 			if (call.url.endsWith('/design/publish')) return json({ version: 2, published_url: 'https://preview.example/v2', publish_error: null });
 			return json({ user_message: { id: 'u1' } }, 202);
 		});
@@ -174,6 +176,14 @@ describe('the chat page’s own endpoints', () => {
 		);
 		expect(built.status).toBe(201);
 
+		const swapped = await chatRequest(
+			event,
+			's1',
+			['design', 'swap-palette'],
+			request('POST', { version: 2, palette_id: 'obsidian-craft', screen_id: 'design-2' }),
+		);
+		expect(swapped.status).toBe(201);
+
 		const published = await chatRequest(event, 's1', ['design', 'publish'], request('POST', { version: 2 }));
 		expect(published.status).toBe(200);
 
@@ -185,6 +195,7 @@ describe('the chat page’s own endpoints', () => {
 			'POST /design/feedback',
 			'POST /design/approval',
 			'POST /design/select-and-build',
+			'POST /design/swap-palette',
 			'POST /design/publish',
 			'POST /messages',
 		]);

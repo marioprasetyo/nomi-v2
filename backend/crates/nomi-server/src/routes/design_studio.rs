@@ -426,6 +426,101 @@ pub async fn select_and_build(
     ))
 }
 
+#[derive(Serialize)]
+pub struct SwapPaletteOutcome {
+    pub version: i32,
+    pub palette_id: String,
+    pub palette_name: String,
+    pub updated_tokens: usize,
+}
+
+/// `POST /api/sessions/:id/design/swap-palette`: instant, zero-LLM `$color-*` / `$d{slot}-*`
+/// token mutation on an existing `.pen` preview version, saved cleanly as the next version.
+pub async fn swap_palette(
+    State(state): State<AppState>,
+    AuthClaims(claims): AuthClaims,
+    Path(session_id): Path<Uuid>,
+    Json(input): Json<serde_json::Value>,
+) -> Result<(StatusCode, Json<SwapPaletteOutcome>), Refused> {
+    studio_access(&state, claims.sub, session_id).await?;
+    let version = version_of(&input)?;
+    let screen_id = input
+        .get("screen_id")
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+
+    let (palette_id, palette_name, tokens) = if let Some(preset_id) = input
+        .get("palette_id")
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let preset = nomi_agent_design::palette_swap::find_preset(preset_id)
+            .ok_or_else(|| refused(StatusCode::UNPROCESSABLE_ENTITY, "unknown palette_id preset"))?;
+        (preset.id.to_string(), preset.name.to_string(), preset.tokens)
+    } else if let Some(custom) = input.get("palette") {
+        let parsed: nomi_agent_design::palette_swap::PaletteTokens = serde_json::from_value(custom.clone())
+            .map_err(|_| refused(StatusCode::UNPROCESSABLE_ENTITY, "palette needs bg, surface, ink, muted, accent, and border hex colors"))?;
+        let valid = parsed.validate().map_err(|why| refused(StatusCode::UNPROCESSABLE_ENTITY, &why))?;
+        ("custom".to_string(), "Custom Palette".to_string(), valid)
+    } else {
+        return Err(refused(StatusCode::UNPROCESSABLE_ENTITY, "palette_id or palette is required"));
+    };
+
+    let mut conn = state.pool.acquire().await.map_err(unavailable)?;
+    let manifest = design_artifact::version(&mut conn, session_id, version)
+        .await
+        .map_err(unavailable)?
+        .ok_or_else(|| refused(StatusCode::NOT_FOUND, "no such version"))?;
+    let files = design_artifact::files(&mut conn, session_id, version).await.map_err(unavailable)?;
+    let (swapped_files, updated_tokens) =
+        nomi_agent_design::palette_swap::swap_pen_palette(&files, &tokens, screen_id.as_deref())
+            .map_err(|why| refused(StatusCode::UNPROCESSABLE_ENTITY, &why))?;
+
+    let synth_input = serde_json::json!({
+        "direction_id": manifest.direction_id,
+        "title": manifest.title,
+        "kind": manifest.kind.name(),
+    });
+    let mut artifact = nomi_agent_core::design_artifact::DesignArtifact::from_files(&synth_input, swapped_files)
+        .map_err(|why| refused(StatusCode::UNPROCESSABLE_ENTITY, &why))?;
+    artifact.inherit_descriptions(&manifest, &synth_input);
+
+    let directions_version = design_directions::latest(&mut conn, session_id).await.map_err(unavailable)?.map(|(v, _, _)| v);
+    let agent_session_id: Uuid = sqlx::query_scalar(
+        "SELECT agent_session_id FROM design_artifacts WHERE session_id = $1 AND version = $2 LIMIT 1",
+    )
+    .bind(session_id)
+    .bind(version)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(unavailable)?
+    .unwrap_or_else(Uuid::nil);
+
+    let next_version = design_artifact::save(
+        &mut conn,
+        session_id,
+        agent_session_id,
+        claims.sub,
+        directions_version,
+        &artifact,
+    )
+    .await
+    .map_err(unavailable)?;
+
+    Ok((
+        StatusCode::CREATED,
+        Json(SwapPaletteOutcome {
+            version: next_version,
+            palette_id,
+            palette_name,
+            updated_tokens,
+        }),
+    ))
+}
+
 /// What publishing a version again came to.
 #[derive(Debug, Serialize)]
 pub struct PublishOutcome {
