@@ -66,9 +66,14 @@ Standard Lucide names also work on `icon_font`; unknown icon names still need a 
 
 ## Themes & Reusable Components
 - Set `"theme": { "theme": "light" }` or `"theme": { "theme": "dark" }` on every top-level frame and bind all surfaces/text/borders to `$color-*` tokens.
-- Keep one compact design system strip on the left with `"reusable": true` frames (`Button / Primary / Default`), instantiated via `"type": "ref"` + `"descendants"`.
+- Keep one compact design system strip on the left with `"reusable": true` frames (`button-primary`, `menu-card`, `tx-row`, `kpi-tile`). Whenever a screen has **>= 3 repeated cards or rows**, define the template once (`"reusable": true`) and instantiate each item via compact `"type": "ref"` + `"descendants"` overrides — cuts `.pen` tokens and latency by ~40–50%:
+  ```json
+  {"type":"ref","id":"card-2","ref":"menu-card","width":"fill_container","descendants":{"card-title":{"content":"Matcha Latte"},"card-price":{"content":"Rp 32.000"}}}
+  ```
 
 ## Limits (Hard Validation)
 - Max `1500` elements total, `200 KB`/file, `600 KB` total, `20` files.
 - Every `id` must be lowercase (`a-z`, `0-9`, `-`), unique per top-level frame, and stable across edits.
+- For right-aligned prices, Rupiah amounts, and short badges inside horizontal rows, set `"textGrowth": "auto"` with `"width": "fit_content"` (never a narrow fixed width) so numbers like `+ Rp 150.000` never wrap across two lines.
+- Both `save_preview` and `patch_preview` automatically attach the rendered overview PNG + layout/taste diagnostics inline — inspect them immediately and reserve `screenshot_preview` for zoomed single-screen or element close-ups.
 - For concrete gold-standard screen structures, read one matching reference below: `app-pos-light`, `app-saas-dark`, `app-mobile-consumer`, or `web-editorial-landing`.

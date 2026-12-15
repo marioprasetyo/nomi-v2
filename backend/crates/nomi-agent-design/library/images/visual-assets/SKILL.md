@@ -31,6 +31,7 @@ Read alongside `pen-format`, `image-art-direction`, and `sora-critique` before `
 - `event-poster` (1080x1440 Swiss editorial event poster `.pen` exemplar)
 - `marketplace-hero` (1080x1080 premium Tokopedia/Shopee product hero `.pen` exemplar)
 - `launch-card` (1600x900 dark SaaS announcement card `.pen` exemplar)
+- `isometric-diagrams` (isometric technical cutaways, hardware/system explainers, 3-tone shading & painter's-order callout craft)
 
 - **NEVER ship a bare photo slide with zero headline or CTA text:** Put full-bleed photos + dark linear scrims in the slide frame's `fill` array (`[{"type":"image","src":"_images/..."},{"type":"linear",...}]`) and overlay crisp display typography (cover hook on Slide 1; clear CTA, address/URL, and hours on the final slide).
 

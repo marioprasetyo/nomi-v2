@@ -127,6 +127,16 @@ pub fn lucide_path(name: &str) -> Option<&'static str> {
         "transfer" => "arrow-up-right",
         "trash" => "trash-2",
         "triangle-alert" => "alert-triangle",
+        "desktop" => "monitor",
+        "doctor" => "stethoscope",
+        "eco" => "leaf",
+        "lab" => "flask-conical",
+        "medicine" => "pill",
+        "nature" => "leaf",
+        "organic" => "leaf",
+        "plant" => "sprout",
+        "screen" => "monitor",
+        "telehealth" => "video",
         "voucher" => "ticket",
         "wallet-cards" => "wallet",
         "water" => "droplets",
@@ -269,6 +279,17 @@ pub fn lucide_path(name: &str) -> Option<&'static str> {
         "wifi" => "M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.859a10 10 0 0 1 14 0M8.5 16.429a5 5 0 0 1 7 0",
         "x" => "M18 6L6 18M6 6l12 12",
         "x-circle" => "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM15 9l-6 6M9 9l6 6",
+        "calendar-check" => "M3 4h18v18H3zM16 2v4M8 2v4M3 10h18M9 16l2 2 4-4",
+        "clipboard-check" => "M8 2h8v4H8zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14l2 2 4-4",
+        "flask-conical" => "M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2M8.5 2h7M7 16h10",
+        "microscope" => "M6 18h8M3 22h18M14 22a7 7 0 1 0 0-14h-1M9 14h2M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2ZM12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3",
+        "monitor" => "M2 3h20v14H2zM8 21h8M12 17v4",
+        "pill" => "M10.5 20.5l10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7ZM8.5 8.5l7 7",
+        "stethoscope" => "M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4M20 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+        "video" => "M23 7l-7 5 7 5V7ZM2 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z",
+        "leaf" => "M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10ZM2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12",
+        "sprout" => "M7 20h10M10 20c5.5-2.5.8-6.4 3-10M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8ZM14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2Z",
+        "flower-2" => "M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1M12 14a3 3 0 1 0 3 3m-3-3a3 3 0 1 1-3 3m3-3v8M8 22h8",
         "zap" => "M13 2L3 14h9l-1 8 10-12h-9l1-8Z",
         _ => return None,
     };
@@ -285,7 +306,7 @@ mod tests {
         assert_eq!(lucide_path("ArrowRight"), lucide_path("arrow-right"));
         assert_eq!(lucide_path("lucide:shopping_bag"), lucide_path("shopping-bag"));
         assert_eq!(lucide_path("BarChart2"), lucide_path("bar-chart-2"));
-        for fintech_icon in ["qr-code", "scan-line", "smartphone", "wifi", "gamepad-2", "shield-check", "heart-pulse", "layout-grid", "percent", "house", "history", "plus-circle", "arrow-down-left"] {
+        for fintech_icon in ["qr-code", "scan-line", "smartphone", "wifi", "gamepad-2", "shield-check", "heart-pulse", "layout-grid", "percent", "house", "history", "plus-circle", "arrow-down-left", "monitor", "stethoscope", "video", "leaf", "sprout", "flower-2", "eco", "organic"] {
             assert!(lucide_path(fintech_icon).is_some(), "missing {fintech_icon}");
         }
         assert!(lucide_path("unknown-nonexistent-icon").is_none());

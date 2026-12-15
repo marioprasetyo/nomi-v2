@@ -70,7 +70,7 @@ pub fn build_agent_registry(pool: &sqlx::PgPool, project_storage: nomi_storage::
         // Sora: off for everyone until Admin → Configuration → Design rolls her out.
         Box::new(
             nomi_agent_design::DesignAgent::new()
-                .with_mcp_ops(mcp_ops::ServerMcpOps::shared(pool.clone()))
+                .with_mcp_ops(mcp_ops::ServerMcpOps::shared_for_sora(pool.clone()))
                 .with_static_publisher(static_publisher::ShipyardStaticPublisher::shared(pool.clone()))
                 .with_project_source(project_source),
         ),
