@@ -14,6 +14,7 @@ use nomi_agent_core::prompts::{
     KODA_BRIEF_INTRO, KODA_BRIEF_NO_FILES, KODA_BRIEF_NO_PLAN, KODA_BRIEF_PLAN_UNREADABLE, KODA_BRIEF_RELAY_INTRO, KODA_BRIEF_RELAY_NO_TABLES,
     KODA_BRIEF_RELAY_PACKAGES, KODA_BRIEF_RELAY_STARTING, KODA_BRIEF_RELAY_UNREADABLE, KODA_BRIEF_SECRETS,
 };
+use nomi_agent_core::code_interactor::AgentCodeInteractor;
 use nomi_agent_core::sandbox_ops::SandboxOps;
 use nomi_agent_core::relay_ops::{RelayEnv, RelayOps, RelayPackages, DEFAULT_SDK_PACKAGE, DEFAULT_SDK_VERSION};
 
@@ -223,6 +224,19 @@ pub async fn task_brief(
     relay: &dyn RelayOps,
     sandbox: &dyn SandboxOps,
 ) -> Option<String> {
+    task_brief_with_interactor(conn, s3, session_id, user_id, messages, relay, sandbox, None).await
+}
+
+pub async fn task_brief_with_interactor(
+    conn: &mut PoolConnection<Postgres>,
+    s3: Option<&nomi_storage::S3Config>,
+    session_id: Uuid,
+    user_id: Uuid,
+    messages: &[LlmMessage],
+    relay: &dyn RelayOps,
+    sandbox: &dyn SandboxOps,
+    interactor: Option<&dyn AgentCodeInteractor>,
+) -> Option<String> {
     let project_id = project_for(conn, session_id, user_id, messages).await?;
     let (name, stack, files_version, checked_version, check_ok, check_output): (String, String, i64, Option<i64>, Option<bool>, Option<String>) =
         sqlx::query_as("SELECT name, stack, files_version, checked_version, check_ok, check_output FROM projects WHERE id = $1")
@@ -326,7 +340,17 @@ pub async fn task_brief(
     }
     let packages = relay.packages().await;
 
-    let in_sandbox = sandbox.uses_sandbox(project_id).await;
+    let in_sandbox = match interactor {
+        Some(ic) => ic.environment_kind(project_id).await.is_remote_sandbox(),
+        None => sandbox.uses_sandbox(project_id).await,
+    };
+    if let Some(ic) = interactor {
+        if let Some(note) = ic.agent_guide_note(project_id).await {
+            if !note.trim().is_empty() {
+                brief.push_str(&format!("## Workspace runtime\n{}\n\n", note.trim()));
+            }
+        }
+    }
     for topic in guide_topics(stack_guide, on_relay, in_sandbox) {
         if let Some((_, _, content)) = guides::GUIDES.iter().find(|(name, _, _)| *name == topic) {
             let content = if topic == "relay" { with_packages(content, &packages) } else { brief_guide(topic, content, !files.is_empty(), on_relay) };

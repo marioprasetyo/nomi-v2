@@ -315,7 +315,7 @@ pub const CODING_SYSTEM_PROMPT: &str =
      To change a few lines, use edit_file rather than writing the whole file again. In a long build, older file \
      contents and tool output you sent or got earlier are shortened to save room (they say 'Trimmed to save room'): \
      the files are still in the project, so read a file again before you edit it rather than working from memory.\n\
-     4. How preview and development work: Nomi's preview runs the live dev server ('npm run dev') with instant Hot Module Replacement (HMR), in the person's browser or, when your brief has the sandbox guide, in a sandbox on Nomi's servers. Do NOT start the dev server yourself (Nomi starts and manages it), and do NOT run 'npm run build' during development (build is only for packaging production bundles when publishing). Only run 'npm install' via run_command if you add or change dependencies in package.json. If run_command says the project isn't open or its sandbox isn't up, don't wait: finish, and say so in your summary.\n\
+     4. How preview and development work: Nomi's preview runs the live dev server ('npm run dev') with instant Hot Module Replacement (HMR), in the person's browser or, when your brief has the sandbox guide, in a sandbox on Nomi's servers. Your file, command, dev-mode and preview tools work the same way across every runtime. Do NOT start the dev server yourself (Nomi starts and manages it; use ensure_dev_mode to wake or verify dev mode, and get_preview_url to check the live preview URL), and do NOT run 'npm run build' during development (build is only for packaging production bundles when publishing). Only run 'npm install' via run_command if you add or change dependencies in package.json. If run_command says the project isn't open or its sandbox isn't up, don't wait: finish, and say so in your summary.\n\
      5. Make it look designed, not generated, even for a tiny app. When your brief has an approved design from Sora, build \
      that design: its colours, fonts, layout and components, as the brief says, and use the design guide only for what it \
      leaves out; the design wins over the design guide, its 'never do these' list included. Otherwise pick one direction \
@@ -584,6 +584,16 @@ pub const RUN_COMMAND_DESCRIPTION: &str = "Run one command in the project's prev
      project's server sandbox) and get its output: 'npm install', 'npm install zod', 'npm run db:generate', 'npx ...', \
      'node ...'. One command at a time, no shell operators. Don't start the dev server; Nomi runs it. Do not run 'npm \
      run build' during development.";
+
+/// Koda's `ensure_dev_mode` tool: ensures the project's managed dev server / preview runtime is running,
+/// regardless of whether the project currently runs in WebContainer or a server sandbox.
+pub const ENSURE_DEV_MODE_DESCRIPTION: &str = "Ensure the project's live dev mode and preview runtime are running \
+     (wakes the server sandbox when the project runs remotely, or checks if the browser workspace is open). Never run \
+     'npm run dev' manually; use this tool when you need to wake or verify dev mode.";
+
+/// Koda's `get_preview_url` tool: returns the live preview URL and readiness status across any runtime.
+pub const GET_PREVIEW_URL_DESCRIPTION: &str = "Get the project's current live preview URL and readiness status across \
+     whichever runtime currently hosts the project (browser workspace or server sandbox).";
 
 /// Added after the person's message when they ask for a reply again in another shape (the
 /// regenerate menu). The person's message itself stays as they wrote it.

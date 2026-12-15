@@ -37,6 +37,8 @@ mod coverage_project_database;
 mod coverage_projects;
 #[path = "suite/coverage_small_routes.rs"]
 mod coverage_small_routes;
+#[path = "suite/code_interactor.rs"]
+mod code_interactor;
 #[path = "suite/coverage_tool_catalog.rs"]
 mod coverage_tool_catalog;
 #[path = "suite/crew_settings_routes.rs"]

@@ -8,6 +8,7 @@ pub mod build_flow;
 pub mod build_intent;
 pub mod chat_project;
 pub mod chat_title;
+pub mod code_interactor;
 pub use nomi_tool::content_block;
 pub mod context;
 pub mod crew;
@@ -65,6 +66,7 @@ pub mod working_memory;
 pub use background::{
     CANCEL_BACKGROUND_TASK_TOOL_NAME, LIST_BACKGROUND_TASKS_TOOL_NAME, RUN_BACKGROUND_TASK_TOOL_NAME,
 };
+pub use code_interactor::{AgentCodeInteractor, CodeCapabilities, CodeContext, CodeEnvironmentKind, SharedCodeInteractor};
 pub use content_block::{ApprovalStatus, ContentBlock, FileWriteEntry, TableColumn, TableVariant, TodoItem, TodoStatus, ToolMedia, ToolOutcome};
 pub use dynamic_agent::{DynamicAgent, DynamicAgentRow};
 pub use engine::{
