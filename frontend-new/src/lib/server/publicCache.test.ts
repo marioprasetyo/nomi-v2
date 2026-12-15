@@ -64,6 +64,30 @@ describe('publicCache', () => {
 		expect(loader).toHaveBeenCalledTimes(1);
 	});
 
+	it('reads shared entries from Cloudflare POP caches.default on a cold isolate', async () => {
+		const store = new Map<string, Response>();
+		const fakeCaches = {
+			default: {
+				match: async (req: Request) => store.get(req.url)?.clone(),
+				put: async (req: Request, res: Response) => {
+					store.set(req.url, res.clone());
+				},
+				delete: async (req: Request) => store.delete(req.url),
+			},
+		};
+		vi.stubGlobal('caches', fakeCaches);
+		try {
+			const loader = vi.fn(async () => ({ ok: true as const, value: true }));
+			const opts = { key: 'google-available', ttlMs: 60_000, fallback: true, forceCache: true };
+			expect(await cachedPublic(opts, loader)).toBe(true);
+			clearPublicCache();
+			expect(await cachedPublic(opts, loader)).toBe(true);
+			expect(loader).toHaveBeenCalledTimes(1);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('attaches a timeout signal without overwriting an existing signal', () => {
 		const controller = new AbortController();
 		expect(withTimeout(undefined, 1_500).signal).toBeDefined();

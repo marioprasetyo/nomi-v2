@@ -6,10 +6,49 @@ type CacheEntry<T> = {
 	staleUntil: number;
 };
 
+type EdgeCache = {
+	match(request: Request): Promise<Response | undefined>;
+	put(request: Request, response: Response): Promise<void>;
+	delete(request: Request): Promise<boolean>;
+};
+
 const cache = new Map<string, CacheEntry<unknown>>();
 const inflight = new Map<string, Promise<unknown>>();
 
 const isTestEnv = () => typeof process !== 'undefined' && Boolean(process.env?.VITEST);
+
+function edgeCache(): EdgeCache | null {
+	const store = (globalThis as { caches?: { default?: EdgeCache } }).caches?.default;
+	return store && typeof store.match === 'function' ? store : null;
+}
+
+function edgeCacheRequest(cacheKey: string): Request {
+	return new Request(`https://public-cache.nomi.internal/${encodeURIComponent(cacheKey)}`);
+}
+
+async function readEdgeCache<T>(cacheKey: string): Promise<CacheEntry<T> | null> {
+	const store = edgeCache();
+	if (!store) return null;
+	try {
+		const hit = await store.match(edgeCacheRequest(cacheKey));
+		if (!hit) return null;
+		return (await hit.json()) as CacheEntry<T>;
+	} catch {
+		return null;
+	}
+}
+
+function writeEdgeCache<T>(cacheKey: string, entry: CacheEntry<T>, maxAgeSeconds: number): void {
+	const store = edgeCache();
+	if (!store || maxAgeSeconds <= 0) return;
+	const res = new Response(JSON.stringify(entry), {
+		headers: {
+			'content-type': 'application/json',
+			'cache-control': `public, max-age=${Math.max(1, Math.floor(maxAgeSeconds))}`,
+		},
+	});
+	void store.put(edgeCacheRequest(cacheKey), res).catch(() => {});
+}
 
 export function isLocalApiUrl(baseUrl: string): boolean {
 	try {
@@ -34,6 +73,8 @@ export function invalidatePublicCache(key: string): void {
 	const cacheKey = `${apiUrl('')}:${key}`;
 	cache.delete(cacheKey);
 	inflight.delete(cacheKey);
+	const store = edgeCache();
+	if (store) void store.delete(edgeCacheRequest(cacheKey)).catch(() => {});
 }
 
 export type PublicCacheOptions<T> = {
@@ -46,9 +87,9 @@ export type PublicCacheOptions<T> = {
 };
 
 /**
- * In-isolate TTL + stale-while-revalidate cache for public, non-user-specific API reads.
- * Enabled only for remote API hosts (bypassed in tests and against loopback APIs so local dev
- * and E2E suites observe immediate state toggles).
+ * Two-tier (in-isolate L1 Map + Cloudflare POP L2 caches.default) TTL + stale-while-revalidate
+ * cache for public, non-user-specific API reads. Enabled only for remote API hosts (bypassed in
+ * tests and against loopback APIs so local dev and E2E suites observe immediate state toggles).
  */
 export async function cachedPublic<T>(options: PublicCacheOptions<T>, loader: () => Promise<{ ok: true; value: T } | { ok: false }>): Promise<T> {
 	const base = apiUrl('');
@@ -57,20 +98,22 @@ export async function cachedPublic<T>(options: PublicCacheOptions<T>, loader: ()
 	const now = Date.now();
 
 	if (useCache) {
-		const hit = cache.get(cacheKey) as CacheEntry<T> | undefined;
-		if (hit && now < hit.expiresAt) return hit.value;
-		if (hit && now < hit.staleUntil) {
-			if (!inflight.has(cacheKey)) {
-				void refreshEntry(cacheKey, options, loader).catch(() => {});
+		const hit = (cache.get(cacheKey) as CacheEntry<T> | undefined) ?? (await readEdgeCache<T>(cacheKey)) ?? undefined;
+		if (hit) {
+			cache.set(cacheKey, hit);
+			if (now < hit.expiresAt) return hit.value;
+			if (now < hit.staleUntil) {
+				if (!inflight.has(cacheKey)) {
+					void refreshEntry(cacheKey, options, loader).catch(() => {});
+				}
+				return hit.value;
 			}
-			return hit.value;
 		}
 		const pending = inflight.get(cacheKey) as Promise<T> | undefined;
 		if (pending) return pending;
 	}
 
-	const run = refreshEntry(cacheKey, options, loader, useCache);
-	return run;
+	return refreshEntry(cacheKey, options, loader, useCache);
 }
 
 async function refreshEntry<T>(
@@ -86,20 +129,26 @@ async function refreshEntry<T>(
 			if (result.ok) {
 				if (useCache) {
 					const staleMs = options.staleMs ?? options.ttlMs * 10;
-					cache.set(cacheKey, { value: result.value, expiresAt: now + options.ttlMs, staleUntil: now + options.ttlMs + staleMs });
+					const entry: CacheEntry<T> = { value: result.value, expiresAt: now + options.ttlMs, staleUntil: now + options.ttlMs + staleMs };
+					cache.set(cacheKey, entry);
+					writeEdgeCache(cacheKey, entry, (options.ttlMs + staleMs) / 1000);
 				}
 				return result.value;
 			}
-			if (useCache && (options.fallbackTtlMs ?? 5_000) > 0) {
-				const ttl = options.fallbackTtlMs ?? 5_000;
-				cache.set(cacheKey, { value: options.fallback, expiresAt: now + ttl, staleUntil: now + ttl });
+			const fallbackTtl = options.fallbackTtlMs ?? 15_000;
+			if (useCache && fallbackTtl > 0) {
+				const entry: CacheEntry<T> = { value: options.fallback, expiresAt: now + fallbackTtl, staleUntil: now + fallbackTtl };
+				cache.set(cacheKey, entry);
+				writeEdgeCache(cacheKey, entry, fallbackTtl / 1000);
 			}
 			return options.fallback;
 		} catch {
-			if (useCache && (options.fallbackTtlMs ?? 5_000) > 0) {
+			const fallbackTtl = options.fallbackTtlMs ?? 15_000;
+			if (useCache && fallbackTtl > 0) {
 				const now = Date.now();
-				const ttl = options.fallbackTtlMs ?? 5_000;
-				cache.set(cacheKey, { value: options.fallback, expiresAt: now + ttl, staleUntil: now + ttl });
+				const entry: CacheEntry<T> = { value: options.fallback, expiresAt: now + fallbackTtl, staleUntil: now + fallbackTtl };
+				cache.set(cacheKey, entry);
+				writeEdgeCache(cacheKey, entry, fallbackTtl / 1000);
 			}
 			return options.fallback;
 		} finally {

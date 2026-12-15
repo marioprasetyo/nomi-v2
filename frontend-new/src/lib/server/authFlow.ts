@@ -5,8 +5,9 @@ import { apiUrl } from './api';
 import { readApiError } from './apiError';
 import { cachedPublic, withTimeout } from './publicCache';
 
-const GOOGLE_AVAILABLE_TTL_MS = 60_000;
-const GOOGLE_AVAILABLE_TIMEOUT_MS = 1_500;
+const GOOGLE_AVAILABLE_TTL_MS = 300_000;
+const GOOGLE_AVAILABLE_FALLBACK_TTL_MS = 30_000;
+const GOOGLE_AVAILABLE_TIMEOUT_MS = 800;
 
 // What the sign-in pages share on the server: the public auth calls, Google's availability and
 // errors, the way this browser signed in last, and the checks every form makes first.
@@ -22,7 +23,7 @@ export async function callAuth(fetchFn: typeof fetch, path: string, body?: unkno
 }
 
 export async function offerGoogle(fetchFn: typeof fetch): Promise<boolean> {
-	return cachedPublic<boolean>({ key: 'google-available', ttlMs: GOOGLE_AVAILABLE_TTL_MS, fallback: true }, async () => {
+	return cachedPublic<boolean>({ key: 'google-available', ttlMs: GOOGLE_AVAILABLE_TTL_MS, fallbackTtlMs: GOOGLE_AVAILABLE_FALLBACK_TTL_MS, fallback: true }, async () => {
 		const response = await fetchFn(apiUrl('/api/auth/google/available'), withTimeout(undefined, GOOGLE_AVAILABLE_TIMEOUT_MS)).catch(() => null);
 		if (!response?.ok) return { ok: false };
 		const body = (await response.json().catch(() => ({}))) as { available?: unknown };

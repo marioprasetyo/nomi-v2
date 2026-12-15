@@ -18,7 +18,7 @@ type StatusBody = { open: boolean; closed_message: string; launch_date: string; 
 
 const OPEN_STATUS: PlatformStatus = { open: true, closedMessage: '', launchDate: LAUNCH_DATE, beta: 'open' };
 const STATUS_TTL_MS = 30_000;
-const STATUS_TIMEOUT_MS = 1_500;
+const STATUS_TIMEOUT_MS = 800;
 
 export async function getPlatformStatus(fetchFn: typeof fetch): Promise<PlatformStatus> {
 	return cachedPublic<PlatformStatus>({ key: 'platform-status', ttlMs: STATUS_TTL_MS, fallback: OPEN_STATUS }, async () => {
