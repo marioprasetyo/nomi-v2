@@ -347,14 +347,15 @@ export const WORKSPACES: WorkspaceDoc[] = [
 	{
 		path: 'frontend-new/',
 		name: 'Web App v2 & Design System v4',
-		stack: 'SvelteKit 2.70 · Svelte 5 runes · Tailwind v4 · Paraglide EN/ID · Vite 8',
-		port: '5175 (prod 3000)',
-		deployTarget: 'Shipyard (ui-new image) + Docs bundle via ORAS / Cloudflare Pages',
+		stack: 'SvelteKit 2.70 · Svelte 5 runes · Tailwind v4 · Paraglide EN/ID · Vite 8 · Cloudflare Workers',
+		port: '5175 (prod 3000 / CF Workers)',
+		deployTarget: 'Cloudflare Workers + Static Assets (nomi-web, nomi-gallery via cloudflare-deploy.yml) + Shipyard Docker fallback',
 		summary: 'Code-first Nomi Design System v4 ($lib/ui/ + /ds portal + /redesign full-app preview) alongside legacy $lib/ds surfaces and real-backend E2E.',
 		highlights: [
 			'Nomi DS v4 lives in src/lib/ui/ (OKLCH tokens, 14 primitives, 21 blocks, 4 shells, two-way INDEX.md) with live Desktop/Tablet/Mobile showcase at /ds.',
-			'server.js wraps adapter-node with WebSocket relay, streaming upload proxy, and site beacon proxy.',
-			'Gated by svelte-check, uiSystemLint.test.ts + ds lint, unit + Chromium component tests, Playwright E2E, and real-backend E2E.',
+			'Dual-adapter build: DEPLOY_TARGET=cloudflare (npm run build:cf) uses @sveltejs/adapter-cloudflare + Smart Placement and wraps the Worker with cloudflare/proxy.js (WebSocketPair relay, streaming uploads, site reports, one-click unsubscribe, quiet 404 on Vite scanner probes); default npm run build keeps server.js + adapter-node.',
+			'Non-blocking SSR across remote API: public status/config calls use src/lib/server/publicCache.ts (edge TTL + SWR + 1.5s timeout), apiFetch caps SSR GETs at 4s, and Home streams projects & models without blocking initial paint.',
+			'Gated by svelte-check, uiSystemLint.test.ts + ds lint, unit + cloudflare/proxy.test.js + Chromium component tests, Playwright E2E, and real-backend E2E.',
 			'Full Desktop, Tablet, and Mobile product flows preview live at /redesign across Dark & Light modes.',
 			'Every user-facing page has a user story in docs/ux/flows (46 at launch, listed in docs/ux/INDEX.md); uxFlowLint.test.ts keeps status honest: proposed → designed → building → shipped.',
 		],
@@ -376,13 +377,14 @@ export const WORKSPACES: WorkspaceDoc[] = [
 	{
 		path: 'desk/',
 		name: 'Nomi Desk (portal.nomi.build)',
-		stack: 'SvelteKit 2.70 · Svelte 5 runes · Tailwind v4 · Postgres · $ds shared',
-		port: '5180 (prod 3000)',
-		deployTarget: 'Shipyard (desk image via desk.yml / staging.yml / release.yml)',
+		stack: 'SvelteKit 2.70 · Svelte 5 runes · Tailwind v4 · Postgres · $ds shared · Cloudflare Workers',
+		port: '5180 (prod 3000 / CF Workers)',
+		deployTarget: 'Cloudflare Workers + Hyperdrive/TCP Postgres (nomi-desk via cloudflare-deploy.yml) + Shipyard Docker fallback',
 		summary: 'Unified internal team portal for GTM content calendar, Launch Plan, GitHub Branches & Releases, Ask Nomi (⌘K), Team management, and Source Brain.',
 		highlights: [
 			'Restricted to @nomi.build accounts with scrypt password hashing and SHA-256 session cookies.',
 			'Borrows Nomi’s exact design system directly from ../frontend-new/src/lib/ds via link-ds.mjs.',
+			'Workers-ready DB layer: SQL migrations bundle via Vite import.meta.glob, Smart Placement is enabled, and hooks.server.ts scopes each request Postgres connection via AsyncLocalStorage (runWithRequestDb) closed in waitUntil.',
 			'Controls platform and native release tags with 2-approval production gating and live GitHub Actions pipeline polling.',
 			'Hosts Source Brain (/brain) and read-only agent context APIs (/api/brain/llms.txt, llms-full.txt, context.json).',
 		],
@@ -746,6 +748,7 @@ Repo rules:
 - Base your branch on origin/$(.github/scripts/pr-base.sh) and open one single PR targeting that staging/<version> branch (never stack onto another feature branch). Fix any failing PR CI checks until green.
 - Rust toolchain is pinned to 1.99.1 in backend/ and relay/ (sqlx 0.7.4 constraint).
 - Backend API lives in nomi-server; background loops live in nomi-worker; tools live in nomi-tool + nomi-tools-*.
+- Frontend (frontend-new/, gallery) and Desk (desk/) deploy to Cloudflare Workers via DEPLOY_TARGET=cloudflare (npm run build:cf) while keeping default adapter-node builds intact: keep server code Workers-compatible (no runtime node:fs asset reads, keep desk DB queries inside runWithRequestDb, mirror frontend-new/server.js proxy routes in frontend-new/cloudflare/proxy.js, see docs/cloudflare-deployment.md).
 - Keep code self-documenting with zero narration comments. Write tests first and run the full verification chain before reporting done.
 - Zero AI attribution anywhere in commits or PR descriptions. Report exact commands run and verified results only.`,
 	},

@@ -115,7 +115,10 @@ export class MemberStore extends NomiRedesignStore {
 		this.enterSends = data.chat.enterSends;
 		this.startsWith = data.chat.startsWith;
 		this.models = modelsOf(data.models);
-		if (!this.models.some((model) => model.id === this.selectedModel)) this.selectedModel = this.models[0]?.id ?? '';
+		if (!this.models.some((model) => model.id === this.selectedModel)) {
+			const preferred = data.models.current?.key;
+			this.selectedModel = (preferred && this.models.some((model) => model.id === preferred) ? preferred : this.models[0]?.id) ?? '';
+		}
 		this.mode = 'agent';
 		this.agentPage = 'home';
 	}

@@ -335,7 +335,7 @@ Run before every UI push: \`cd frontend-new && npx vitest run --project unit src
 		position: 1,
 		body: `# System Architecture Deep Dive
 
-Nomi runs as a modular monorepo with five core workspaces deploying onto **Shipyard** (plus GitHub Releases for native binaries and npm for the Relay SDK/CLI).
+Nomi runs as a modular monorepo with five core workspaces: backend services and Relay deploy onto **Shipyard**, web frontends (\`frontend-new/\`, \`desk/\`, and the design-system \`gallery\`) deploy onto **Cloudflare Workers + Static Assets** (with Docker/Shipyard fallback via \`adapter-node\`), native binaries ship via GitHub Releases, and the Relay SDK/CLI ships to npm.
 
 ## Workspace breakdown
 
@@ -346,10 +346,11 @@ Nomi runs as a modular monorepo with five core workspaces deploying onto **Shipy
 - **Modular crew & tools:** 12 built-in agent crates + \`nomi-agent-core\` (\`engine.rs\`) + \`nomi-tool\` + 12 \`nomi-tools-*\` crates + \`nomi-skills\` (\`SKILL.md\` parser).
 - **Rendering & Sandboxes:** \`nomi-render\` exports Sora decks (PDF, pure-Rust OOXML PPTX) and HTML videos (MP4) via on-demand headless Chromium + \`ffmpeg\`. \`nomi-sandbox\` supports \`BoatProvider\` (\`boat.dev\`) and \`NirvanaProvider\` (\`api.nirvanalabs.io/v1\`).
 
-### 2. \`frontend-new/\` & \`frontend/\` (SvelteKit 2 · Svelte 5 · Tailwind v4)
+### 2. \`frontend-new/\` & \`frontend/\` (SvelteKit 2 · Svelte 5 · Tailwind v4 · Cloudflare Workers)
 
 - \`frontend/\` is the legacy Material 3 Expressive app (\`:5173\`); \`frontend-new/\` is the ground-up \`Nomi.pen\` 1:1 rebuild (\`:5175\`). Both run against the same backend API until cutover.
-- Node \`server.js\` wraps \`adapter-node\` with a WebSocket relay (\`/api/realtime/ws\`), streaming upload proxy, and site beacon proxy.
+- Dual-target build: \`DEPLOY_TARGET=cloudflare\` (\`npm run build:cf\`) builds with \`@sveltejs/adapter-cloudflare\` + Smart Placement and wraps the generated Worker with \`frontend-new/cloudflare/proxy.js\` (edge \`WebSocketPair\` relay, streaming uploads, site reports, one-click unsubscribe, and quiet 404 filtering for Vite scanner probes). Default \`npm run build\` keeps Node \`server.js\` + \`adapter-node\`.
+- Public status/config reads (\`getMaintenance\`, \`getPlatformStatus\`, \`offerGoogle\`) use an in-isolate TTL + SWR cache (\`src/lib/server/publicCache.ts\`) with 1.5s caps, \`apiFetch\` caps SSR GETs at 4s, and Home streams projects & models so remote API latency never stalls initial UI paint. See \`docs/cloudflare-deployment.md\`.
 
 ### 3. \`relay/\` (Nomi Relay BaaS)
 
@@ -359,6 +360,7 @@ Nomi runs as a modular monorepo with five core workspaces deploying onto **Shipy
 ### 4. \`desk/\` (\`portal.nomi.build\`)
 
 - SvelteKit 2 + Svelte 5 + Postgres workspace reusing \`../frontend-new/src/lib/ds\`. Hosts GTM ops, Launch Plan, Branches, Releases, Ask Nomi, Source Brain (\`/brain\`), and this Wiki (\`/wiki\`).
+- Deploys to Cloudflare Workers (\`npm run build:cf\`, \`desk/wrangler.jsonc\` with Smart Placement and optional Hyperdrive or direct \`DATABASE_URL\`) as well as Docker/Shipyard (\`npm run build\`). SQL migrations bundle at build time via \`import.meta.glob\`, and \`hooks.server.ts\` scopes each request's Postgres connection via \`AsyncLocalStorage\` (\`runWithRequestDb\`).
 
 ### 5. \`native/\` & \`rust/crates/nomi-sdk\`
 
@@ -421,8 +423,8 @@ gh pr create --base "$(.github/scripts/pr-base.sh)"
 | Workspace | Command / Gate |
 |---|---|
 | \`backend/\` | \`cargo llvm-cov --workspace\` against Postgres 16 + EMQX with crate coverage floors |
-| \`frontend-new/\` | \`npm run check && npm run test:unit && npm run test:components && npm run build && npm run test:e2e\` |
-| \`desk/\` | \`npm run check && DESK_TEST_DATABASE_URL=... npm test && npm run build\` + Docker build |
+| \`frontend-new/\` | \`npm run check && npm run test:unit && npm run test:components && npm run build && npm run build:cf && npm run test:e2e\` |
+| \`desk/\` | \`npm run check && DESK_TEST_DATABASE_URL=... npm test && npm run build && npm run build:cf\` + Docker build |
 | \`relay/\` | \`cargo test --workspace\` + \`deno task test\` + JS workspace tests |
 | Repo-wide | \`scripts/check-no-ai-attribution.sh\` + \`no-comments\` check (\`.claude/agents/comment-sicko.md\`) |
 

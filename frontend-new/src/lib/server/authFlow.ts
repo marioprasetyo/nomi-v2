@@ -3,6 +3,10 @@ import { isEmail } from '$lib/auth/format';
 import { MIN_PASSWORD_LENGTH, type Alert, type AlertKind, type FieldProblem, type GoogleError } from '$lib/auth/problems';
 import { apiUrl } from './api';
 import { readApiError } from './apiError';
+import { cachedPublic, withTimeout } from './publicCache';
+
+const GOOGLE_AVAILABLE_TTL_MS = 60_000;
+const GOOGLE_AVAILABLE_TIMEOUT_MS = 1_500;
 
 // What the sign-in pages share on the server: the public auth calls, Google's availability and
 // errors, the way this browser signed in last, and the checks every form makes first.
@@ -18,10 +22,12 @@ export async function callAuth(fetchFn: typeof fetch, path: string, body?: unkno
 }
 
 export async function offerGoogle(fetchFn: typeof fetch): Promise<boolean> {
-	const response = await callAuth(fetchFn, '/api/auth/google/available');
-	if (!response?.ok) return true;
-	const body = (await response.json().catch(() => ({}))) as { available?: unknown };
-	return body.available !== false;
+	return cachedPublic<boolean>({ key: 'google-available', ttlMs: GOOGLE_AVAILABLE_TTL_MS, fallback: true }, async () => {
+		const response = await fetchFn(apiUrl('/api/auth/google/available'), withTimeout(undefined, GOOGLE_AVAILABLE_TIMEOUT_MS)).catch(() => null);
+		if (!response?.ok) return { ok: false };
+		const body = (await response.json().catch(() => ({}))) as { available?: unknown };
+		return { ok: true, value: body.available !== false };
+	});
 }
 
 /** Why Google came back without a sign-in, from the callback's answer. */

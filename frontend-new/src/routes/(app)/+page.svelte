@@ -8,6 +8,7 @@
 	import HomeView from '../redesign/views/HomeView.svelte';
 	import '../redesign/redesign.css';
 	import { MemberStore, type MemberData } from './memberStore.svelte';
+	import type { HomeStream } from './+page.server';
 	import type { ThemeMode } from '../redesign/store.svelte';
 	import type { PageProps } from './$types';
 
@@ -16,23 +17,35 @@
 	const resolve = (theme: Theme): ThemeMode =>
 		theme === 'light' || theme === 'dark' ? theme : browser && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 
-	const member = (from: typeof data): MemberData => ({
+	let streamed = $state<HomeStream>({ projects: [], models: { groups: [], current: null } });
+
+	const member = (from: typeof data, extra: HomeStream): MemberData => ({
 		person: from.person,
 		usage: from.usage ? { plan: from.usage.card.plan, used: from.usage.card.used, ...from.usage.meter } : null,
 		theme: resolve(from.theme),
 		workspaces: from.workspaces,
 		projectsWorkspace: from.projectsWorkspace,
 		recents: from.recents,
-		projects: from.projects,
-		models: from.models,
+		projects: extra.projects,
+		models: extra.models,
 		crew: from.crew.rows,
 		chat: from.chat,
 	});
 
-	const store = new MemberStore(untrack(() => member(data)));
+	const store = new MemberStore(untrack(() => member(data, streamed)));
 
 	$effect(() => {
-		const next = member(data);
+		let cancelled = false;
+		void data.ready.then((resolved) => {
+			if (!cancelled) streamed = resolved;
+		});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	$effect(() => {
+		const next = member(data, streamed);
 		untrack(() => store.sync(next));
 	});
 
