@@ -117,7 +117,7 @@ Replace `--env staging` with `--env production` once verified.
 
 In **Cloudflare Dashboard → Workers & Pages → `<worker>` → Settings → Domains & Routes → Add → Custom Domain**:
 
-- `nomi-web`: `app.nomi.build` and `nomi.build` (staging: `staging.nomi.build`, `staging-www.nomi.build`)
+- `nomi-web`: `app.nomi.build` and `nomi.build` (staging: `app-staging.nomi.build`, `staging.nomi.build`)
 - `nomi-desk`: `desk.nomi.build` (staging: `desk-staging.nomi.build`)
 - `nomi-gallery`: `ds.nomi.build` (staging: `ds-staging.nomi.build`)
 

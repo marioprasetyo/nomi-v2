@@ -29,8 +29,8 @@
 		"staging": {
 			"name": "nomi-web-staging",
 			"vars": {
-				"PUBLIC_APP_HOST": "staging.nomi.build",
-				"PUBLIC_LANDING_HOST": "staging-www.nomi.build"
+				"PUBLIC_APP_HOST": "app-staging.nomi.build",
+				"PUBLIC_LANDING_HOST": "staging.nomi.build"
 			}
 		},
 		"production": {
