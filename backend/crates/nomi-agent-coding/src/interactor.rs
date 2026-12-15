@@ -85,10 +85,6 @@ impl ProjectWorkspaceStore {
         &self.pool
     }
 
-    pub fn storage(&self) -> &ProjectStore {
-        &self.storage
-    }
-
     pub async fn list_files(&self, ctx: CodeContext) -> Result<FileListing, String> {
         let mut conn = self.pool.acquire().await.map_err(|e| e.to_string())?;
         list_files_typed(&mut conn, ctx).await
@@ -151,10 +147,6 @@ impl WebContainerInteractor {
 
     pub fn shared(pool: PgPool, storage: ProjectStore) -> SharedCodeInteractor {
         Arc::new(Self::new(pool, storage))
-    }
-
-    pub fn workspace(&self) -> &ProjectWorkspaceStore {
-        &self.workspace
     }
 }
 
@@ -260,6 +252,63 @@ pub fn webcontainer_preview_info(online: bool) -> PreviewInfo {
     }
 }
 
+fn sandbox_dev_mode_from_wake(outcome: WakeOutcome) -> DevModeStatus {
+    match outcome {
+        WakeOutcome::Running => DevModeStatus {
+            kind: CodeEnvironmentKind::Custom("sandbox"),
+            state: DevModeState::Running,
+            phase: "running".to_string(),
+            preview_url: None,
+            message: Some("Sandbox dev mode is running.".to_string()),
+        },
+        WakeOutcome::Starting => DevModeStatus {
+            kind: CodeEnvironmentKind::Custom("sandbox"),
+            state: DevModeState::Starting,
+            phase: "waking".to_string(),
+            preview_url: None,
+            message: Some(nomi_agent_core::prompts::SANDBOX_STARTING.to_string()),
+        },
+        WakeOutcome::Failed(reason) => DevModeStatus {
+            kind: CodeEnvironmentKind::Custom("sandbox"),
+            state: DevModeState::Failed,
+            phase: "error".to_string(),
+            preview_url: None,
+            message: Some(reason),
+        },
+    }
+}
+
+fn sandbox_preview_info_from_row(row: Option<(String, String, Option<String>, Option<String>)>) -> PreviewInfo {
+    match row {
+        Some((provider, state, preview_url, last_error)) => {
+            let kind = match provider.as_str() {
+                "boat" => CodeEnvironmentKind::BoatSandbox,
+                "nirvana" => CodeEnvironmentKind::NirvanaSandbox,
+                _ => CodeEnvironmentKind::Custom("sandbox"),
+            };
+            let running = state == "running";
+            let url = if running { preview_url } else { None };
+            let ready = running && url.is_some();
+            let status_note = if ready {
+                "The remote sandbox dev server is live.".to_string()
+            } else if let Some(err) = last_error {
+                err
+            } else {
+                "The sandbox preview is not ready yet; call ensure_dev_mode to wake it.".to_string()
+            };
+            PreviewInfo { kind, ready, url, hosted_in_browser: false, phase: state, status_note }
+        }
+        None => PreviewInfo {
+            kind: CodeEnvironmentKind::Custom("sandbox"),
+            ready: false,
+            url: None,
+            hosted_in_browser: false,
+            phase: "idle".to_string(),
+            status_note: "No sandbox has been started yet; call ensure_dev_mode to wake it.".to_string(),
+        },
+    }
+}
+
 /// Fallback implementation of `ensure_dev_mode` when a caller only holds a `PgConnection`
 /// and `SandboxOps` (for standalone tests or tool catalog calls without a `PgPool`).
 pub async fn ensure_dev_mode_with_conn(
@@ -276,30 +325,8 @@ pub async fn ensure_dev_mode_with_conn(
         .unwrap_or(SANDBOX_START_WAIT.as_secs())
         .clamp(5, MAX_DEV_MODE_WAIT_SECS);
     if sandbox.uses_sandbox(project_id).await {
-        let status = match sandbox.wake_and_wait(project_id, Duration::from_secs(timeout_secs)).await {
-            WakeOutcome::Running => DevModeStatus {
-                kind: CodeEnvironmentKind::Custom("sandbox"),
-                state: DevModeState::Running,
-                phase: "running".to_string(),
-                preview_url: None,
-                message: Some("Sandbox dev mode is running.".to_string()),
-            },
-            WakeOutcome::Starting => DevModeStatus {
-                kind: CodeEnvironmentKind::Custom("sandbox"),
-                state: DevModeState::Starting,
-                phase: "waking".to_string(),
-                preview_url: None,
-                message: Some(nomi_agent_core::prompts::SANDBOX_STARTING.to_string()),
-            },
-            WakeOutcome::Failed(reason) => DevModeStatus {
-                kind: CodeEnvironmentKind::Custom("sandbox"),
-                state: DevModeState::Failed,
-                phase: "error".to_string(),
-                preview_url: None,
-                message: Some(reason),
-            },
-        };
-        return Ok(status.format_for_agent());
+        let outcome = sandbox.wake_and_wait(project_id, Duration::from_secs(timeout_secs)).await;
+        return Ok(sandbox_dev_mode_from_wake(outcome).format_for_agent());
     }
     let online = runner_online(conn, project_id).await.map_err(|e| e.to_string())?;
     Ok(webcontainer_dev_mode_status(online).format_for_agent())
@@ -322,35 +349,7 @@ pub async fn get_preview_url_with_conn(
         .fetch_optional(&mut *conn)
         .await
         .map_err(|e| e.to_string())?;
-        let info = match row {
-            Some((provider, state, preview_url, last_error)) => {
-                let kind = match provider.as_str() {
-                    "boat" => CodeEnvironmentKind::BoatSandbox,
-                    "nirvana" => CodeEnvironmentKind::NirvanaSandbox,
-                    _ => CodeEnvironmentKind::Custom("sandbox"),
-                };
-                let running = state == "running";
-                let url = if running { preview_url } else { None };
-                let ready = running && url.is_some();
-                let status_note = if ready {
-                    "The remote sandbox dev server is live.".to_string()
-                } else if let Some(err) = last_error {
-                    err
-                } else {
-                    "The sandbox preview is not ready yet; call ensure_dev_mode to wake it.".to_string()
-                };
-                PreviewInfo { kind, ready, url, hosted_in_browser: false, phase: state, status_note }
-            }
-            None => PreviewInfo {
-                kind: CodeEnvironmentKind::Custom("sandbox"),
-                ready: false,
-                url: None,
-                hosted_in_browser: false,
-                phase: "idle".to_string(),
-                status_note: "No sandbox has been started yet; call ensure_dev_mode to wake it.".to_string(),
-            },
-        };
-        return Ok(info.format_for_agent());
+        return Ok(sandbox_preview_info_from_row(row).format_for_agent());
     }
     let online = runner_online(conn, project_id).await.map_err(|e| e.to_string())?;
     Ok(webcontainer_preview_info(online).format_for_agent())
@@ -618,5 +617,87 @@ mod tests {
         .unwrap();
         assert_eq!(deleted.display_text, "🗑️ Deleted `src/routes/+page.svelte`");
         assert!(matches!(deleted.block, Some(ContentBlock::FileDelete { .. })));
+
+        // Cover write_files, list_files, search_files, add_attachment, and unknown tool paths.
+        let batch = execute_tool(
+            &interactor,
+            user_id,
+            "write_files",
+            json!({
+                "project_id": project_id.to_string(),
+                "files": [
+                    { "path": "src/a.ts", "content": "export const alpha = 1;\n" },
+                    { "path": "src/b.ts", "content": "export const beta = 2;\n" }
+                ]
+            }),
+        )
+        .await
+        .unwrap();
+        assert!(batch.display_text.contains("Wrote 2 files"));
+        assert!(matches!(batch.block, Some(ContentBlock::FileWrites { .. })));
+
+        let listed = execute_tool(&interactor, user_id, "list_files", json!({ "project_id": project_id.to_string() }))
+            .await
+            .unwrap();
+        assert!(listed.display_text.contains("src/a.ts") && listed.display_text.contains("src/b.ts"));
+
+        let searched = execute_tool(
+            &interactor,
+            user_id,
+            "search_files",
+            json!({ "project_id": project_id.to_string(), "query": "beta", "path_prefix": "src" }),
+        )
+        .await
+        .unwrap();
+        assert!(searched.display_text.contains("src/b.ts:1"));
+
+        let attached = execute_tool(
+            &interactor,
+            user_id,
+            "add_attachment",
+            json!({
+                "project_id": project_id.to_string(),
+                "attachment_id": Uuid::new_v4().to_string(),
+                "path": "static/notes.txt"
+            }),
+        )
+        .await
+        .unwrap();
+        assert!(attached.display_text.contains("static/notes.txt"));
+        assert!(matches!(attached.block, Some(ContentBlock::FileWrite { .. })));
+
+        assert!(execute_tool(&interactor, user_id, "unknown_tool", json!({ "project_id": project_id.to_string() })).await.is_err());
+    }
+
+    #[test]
+    fn webcontainer_and_sandbox_status_helpers_cover_all_states() {
+        let online_dev = webcontainer_dev_mode_status(true);
+        assert_eq!(online_dev.state, DevModeState::Running);
+        let offline_dev = webcontainer_dev_mode_status(false);
+        assert_eq!(offline_dev.state, DevModeState::NotOpen);
+
+        let online_prev = webcontainer_preview_info(true);
+        assert!(online_prev.ready && online_prev.hosted_in_browser);
+        let offline_prev = webcontainer_preview_info(false);
+        assert!(!offline_prev.ready && offline_prev.hosted_in_browser);
+
+        assert_eq!(sandbox_dev_mode_from_wake(WakeOutcome::Running).state, DevModeState::Running);
+        assert_eq!(sandbox_dev_mode_from_wake(WakeOutcome::Starting).state, DevModeState::Starting);
+        assert_eq!(sandbox_dev_mode_from_wake(WakeOutcome::Failed("err".into())).state, DevModeState::Failed);
+
+        let boat = sandbox_preview_info_from_row(Some(("boat".into(), "running".into(), Some("https://b.test".into()), None)));
+        assert_eq!(boat.kind, CodeEnvironmentKind::BoatSandbox);
+        assert!(boat.ready);
+
+        let nirvana = sandbox_preview_info_from_row(Some(("nirvana".into(), "error".into(), None, Some("boom".into()))));
+        assert_eq!(nirvana.kind, CodeEnvironmentKind::NirvanaSandbox);
+        assert!(!nirvana.ready && nirvana.status_note == "boom");
+
+        let custom = sandbox_preview_info_from_row(Some(("other".into(), "starting".into(), None, None)));
+        assert_eq!(custom.kind, CodeEnvironmentKind::Custom("sandbox"));
+        assert!(!custom.ready);
+
+        let none = sandbox_preview_info_from_row(None);
+        assert!(!none.ready && none.phase == "idle");
     }
 }
