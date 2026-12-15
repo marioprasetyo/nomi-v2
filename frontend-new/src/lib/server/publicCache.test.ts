@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$env/dynamic/private', () => ({ env: { API_URL: 'http://api.test' } }));
 
-const { cachedPublic, clearPublicCache, withTimeout } = await import('./publicCache');
+const { cachedPublic, clearPublicCache, invalidatePublicCache, isLocalApiUrl, withTimeout } = await import('./publicCache');
 
 afterEach(() => {
 	clearPublicCache();
@@ -17,6 +17,25 @@ describe('publicCache', () => {
 		expect(first).toEqual({ beta: 'open' });
 		expect(second).toEqual({ beta: 'open' });
 		expect(loader).toHaveBeenCalledTimes(1);
+	});
+
+	it('invalidates a cached key immediately when requested', async () => {
+		let calls = 0;
+		const loader = vi.fn(async () => ({ ok: true as const, value: ++calls }));
+		const opts = { key: 'maintenance', ttlMs: 30_000, fallback: 0, forceCache: true };
+
+		expect(await cachedPublic(opts, loader)).toBe(1);
+		invalidatePublicCache('maintenance');
+		expect(await cachedPublic(opts, loader)).toBe(2);
+		expect(loader).toHaveBeenCalledTimes(2);
+	});
+
+	it('detects loopback API URLs so local dev and E2E skip edge caching', () => {
+		expect(isLocalApiUrl('http://localhost:8080')).toBe(true);
+		expect(isLocalApiUrl('http://127.0.0.1:4175')).toBe(true);
+		expect(isLocalApiUrl('http://[::1]:8080')).toBe(true);
+		expect(isLocalApiUrl('https://api-staging.nomi.build')).toBe(false);
+		expect(isLocalApiUrl('https://api.nomi.build')).toBe(false);
 	});
 
 	it('serves stale values immediately and refreshes in the background', async () => {

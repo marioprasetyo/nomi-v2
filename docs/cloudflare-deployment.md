@@ -138,13 +138,11 @@ Add the following under **GitHub Repo → Settings → Secrets and variables →
 - `CF_DESK_HYPERDRIVE_ID`
 
 ### How `.github/workflows/cloudflare-deploy.yml` runs
-- **Manual deploy:** Go to **Actions → Cloudflare Deploy → Run workflow**, choose `staging` or `production`, and pick `all`, `frontend-new`, `desk`, or `gallery`.
-- **Automatic staging deploy:** Pushing to `staging/**` automatically deploys whichever app(s) changed.
-- **Tag-based deploys:**
-  - `v*.*.*-staging*` → deploys `frontend-new` + `gallery` to `staging`
-  - `v*.*.*` → deploys `frontend-new` + `gallery` to `production`
-  - `desk-v*.*.*-staging*` → deploys `desk` to `staging`
-  - `desk-v*.*.*` → deploys `desk` to `production`
+Strictly tag-driven, matching Nomi's Desk Releases workflow (no manual prompts or branch-push deploys):
+- `v*.*.*-staging*` → deploys `frontend-new` + `gallery` to `staging`
+- `v*.*.*` (or `.patchN` / `.hotfixN`) → deploys `frontend-new` + `gallery` to `production`
+- `desk-v*.*.*-staging*` → deploys `desk` to `staging`
+- `desk-v*.*.*` (or `.patchN` / `.hotfixN`) → deploys `desk` to `production`
 
 ---
 

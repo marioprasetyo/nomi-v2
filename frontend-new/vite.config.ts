@@ -30,11 +30,22 @@ export default defineConfig({
 	experimental: galleryStatic ? { renderBuiltUrl: (_file: string, { hostType }: { hostType: string }) => (hostType === 'js' ? { relative: true } : undefined) } : undefined,
 	build: {
 		sourcemap: process.env.E2E_COVERAGE === '1',
+		chunkSizeWarningLimit: galleryStatic ? 6000 : 2500,
 		rolldownOptions: {
-			checks: { pluginTimings: false },
+			checks: { pluginTimings: false, eval: false, importIsUndefined: false },
 		},
 	},
 	plugins: [
+		{
+			name: 'strip-bare-devalue-import',
+			generateBundle(_options, bundle) {
+				for (const item of Object.values(bundle)) {
+					if (item.type === 'chunk' && item.code.includes('devalue')) {
+						item.code = item.code.replace(/^[ \t]*import\s+["']devalue["'];?\r?\n?/gm, '');
+					}
+				}
+			},
+		},
 		{
 			name: 'open-pencil-worker-fix',
 			enforce: 'pre',

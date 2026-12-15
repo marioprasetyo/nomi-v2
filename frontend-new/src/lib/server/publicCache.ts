@@ -11,6 +11,15 @@ const inflight = new Map<string, Promise<unknown>>();
 
 const isTestEnv = () => typeof process !== 'undefined' && Boolean(process.env?.VITEST);
 
+export function isLocalApiUrl(baseUrl: string): boolean {
+	try {
+		const host = new URL(baseUrl).hostname.toLowerCase();
+		return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]' || host === '0.0.0.0';
+	} catch {
+		return true;
+	}
+}
+
 export function withTimeout(init: RequestInit | undefined, timeoutMs: number): RequestInit {
 	if (init?.signal || timeoutMs <= 0 || typeof AbortSignal?.timeout !== 'function') return init ?? {};
 	return { ...init, signal: AbortSignal.timeout(timeoutMs) };
@@ -19,6 +28,12 @@ export function withTimeout(init: RequestInit | undefined, timeoutMs: number): R
 export function clearPublicCache(): void {
 	cache.clear();
 	inflight.clear();
+}
+
+export function invalidatePublicCache(key: string): void {
+	const cacheKey = `${apiUrl('')}:${key}`;
+	cache.delete(cacheKey);
+	inflight.delete(cacheKey);
 }
 
 export type PublicCacheOptions<T> = {
@@ -32,11 +47,13 @@ export type PublicCacheOptions<T> = {
 
 /**
  * In-isolate TTL + stale-while-revalidate cache for public, non-user-specific API reads.
- * Keeps public/auth pages instant on warm Workers without blocking UI render on remote API latency.
+ * Enabled only for remote API hosts (bypassed in tests and against loopback APIs so local dev
+ * and E2E suites observe immediate state toggles).
  */
 export async function cachedPublic<T>(options: PublicCacheOptions<T>, loader: () => Promise<{ ok: true; value: T } | { ok: false }>): Promise<T> {
-	const useCache = options.forceCache === true || !isTestEnv();
-	const cacheKey = `${apiUrl('')}:${options.key}`;
+	const base = apiUrl('');
+	const useCache = options.forceCache === true || (!isTestEnv() && !isLocalApiUrl(base));
+	const cacheKey = `${base}:${options.key}`;
 	const now = Date.now();
 
 	if (useCache) {

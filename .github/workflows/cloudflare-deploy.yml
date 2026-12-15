@@ -1,35 +1,13 @@
 name: Cloudflare Deploy
 
-# Deploys frontend-new, desk, and the design-system gallery to Cloudflare Workers (+ Static Assets).
-# Triggers manually (workflow_dispatch), on pushes to staging/**, or on release tags (v*.*.* / desk-v*.*.*).
+# Tag-driven deployment of frontend-new, desk, and the design-system gallery to Cloudflare Workers.
+# Matches Nomi's existing release tag conventions (cut from Desk Releases):
+#   vX.Y.Z-stagingN        -> frontend-new + gallery (staging)
+#   vX.Y.Z[.patchN|hotfixN] -> frontend-new + gallery (production)
+#   desk-vX.Y.Z-stagingN   -> desk (staging)
+#   desk-vX.Y.Z[.patchN|hotfixN] -> desk (production)
 on:
-  workflow_dispatch:
-    inputs:
-      environment:
-        description: Target Cloudflare environment
-        type: choice
-        required: true
-        default: staging
-        options:
-          - staging
-          - production
-      target:
-        description: Which app(s) to deploy
-        type: choice
-        required: true
-        default: all
-        options:
-          - all
-          - frontend-new
-          - desk
-          - gallery
   push:
-    branches:
-      - 'staging/**'
-    paths:
-      - 'frontend-new/**'
-      - 'desk/**'
-      - '.github/workflows/cloudflare-deploy.yml'
     tags:
       - 'v*.*.*'
       - 'desk-v*.*.*'
@@ -38,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cloudflare-deploy-${{ github.ref }}-${{ inputs.environment || 'auto' }}
+  group: cloudflare-deploy-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -53,87 +31,54 @@ jobs:
       gallery: ${{ steps.plan.outputs.gallery }}
       app_version: ${{ steps.plan.outputs.app_version }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-
-      - name: Determine environment and targets
+      - name: Determine environment and targets from tag
         id: plan
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          REF_TYPE: ${{ github.ref_type }}
-          SHA: ${{ github.sha }}
-          INPUT_ENV: ${{ inputs.environment }}
-          INPUT_TARGET: ${{ inputs.target }}
+          TAG: ${{ github.ref_name }}
           HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
           HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: |
           if [ "$HAS_TOKEN" != "true" ] || [ "$HAS_ACCOUNT" != "true" ]; then
-            if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-              echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID repository secrets."
-              exit 1
-            fi
             echo "::notice::Skipping Cloudflare deploy because CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID are not configured yet."
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             echo "environment=staging" >> "$GITHUB_OUTPUT"
             echo "frontend_new=false" >> "$GITHUB_OUTPUT"
             echo "desk=false" >> "$GITHUB_OUTPUT"
             echo "gallery=false" >> "$GITHUB_OUTPUT"
-            echo "app_version=${SHA:0:8}" >> "$GITHUB_OUTPUT"
+            echo "app_version=$TAG" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          echo "enabled=true" >> "$GITHUB_OUTPUT"
-
-          env_name="staging"
+          env_name=""
           frontend_new="false"
           desk="false"
           gallery="false"
-          app_version="${SHA:0:8}"
 
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            env_name="$INPUT_ENV"
-            case "$INPUT_TARGET" in
-              all)
-                frontend_new="true"; desk="true"; gallery="true" ;;
-              frontend-new)
-                frontend_new="true" ;;
-              desk)
-                desk="true" ;;
-              gallery)
-                gallery="true" ;;
-            esac
-          elif [ "$REF_TYPE" = "tag" ]; then
-            app_version="$REF_NAME"
-            if [[ "$REF_NAME" == desk-v*-staging* ]]; then
-              env_name="staging"; desk="true"
-            elif [[ "$REF_NAME" == desk-v* ]]; then
-              env_name="production"; desk="true"
-            elif [[ "$REF_NAME" == v*-staging* ]]; then
-              env_name="staging"; frontend_new="true"; gallery="true"
-            else
-              env_name="production"; frontend_new="true"; gallery="true"
-            fi
-          else
+          if [[ "$TAG" =~ ^desk-v[0-9]+\.[0-9]+\.[0-9]+-staging[0-9]*$ ]]; then
             env_name="staging"
-            changed="$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)"
-            if grep -qE '^(frontend-new/|\.github/workflows/cloudflare-deploy\.yml)' <<< "$changed"; then
-              frontend_new="true"
-            fi
-            if grep -qE '^(desk/|frontend-new/src/lib/ds/|frontend-new/src/app\.css|\.github/workflows/cloudflare-deploy\.yml)' <<< "$changed"; then
-              desk="true"
-            fi
-            if grep -qE '^(frontend-new/src/lib/(ds|ui|docs)/|frontend-new/src/routes/design-system/|frontend-new/scripts/docs/|frontend-new/wrangler\.gallery\.jsonc|\.github/workflows/cloudflare-deploy\.yml)' <<< "$changed"; then
-              gallery="true"
-            fi
+            desk="true"
+          elif [[ "$TAG" =~ ^desk-v[0-9]+\.[0-9]+\.[0-9]+(\.(patch|hotfix)[1-9][0-9]*)?$ ]]; then
+            env_name="production"
+            desk="true"
+          elif [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-staging[0-9]*$ ]]; then
+            env_name="staging"
+            frontend_new="true"
+            gallery="true"
+          elif [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\.(patch|hotfix)[1-9][0-9]*)?$ ]]; then
+            env_name="production"
+            frontend_new="true"
+            gallery="true"
+          else
+            echo "::error::Unsupported release tag for Cloudflare deploy: $TAG"
+            exit 1
           fi
 
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
           echo "environment=$env_name" >> "$GITHUB_OUTPUT"
           echo "frontend_new=$frontend_new" >> "$GITHUB_OUTPUT"
           echo "desk=$desk" >> "$GITHUB_OUTPUT"
           echo "gallery=$gallery" >> "$GITHUB_OUTPUT"
-          echo "app_version=$app_version" >> "$GITHUB_OUTPUT"
+          echo "app_version=$TAG" >> "$GITHUB_OUTPUT"
 
   deploy-frontend-new:
     name: Deploy frontend-new (${{ needs.plan.outputs.environment }})
