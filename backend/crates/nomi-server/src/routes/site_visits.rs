@@ -133,7 +133,7 @@ pub async fn report(
     };
     let result = sqlx::query(
         "INSERT INTO site_hits (project_id, kind, referrer_host) \
-         SELECT id, $2, $3 FROM projects WHERE id = $1 AND shipyard_app IS NOT NULL",
+         SELECT id, $2, $3 FROM projects WHERE id = $1 AND (shipyard_app IS NOT NULL OR cf_script_name IS NOT NULL)",
     )
     .bind(project_id)
     .bind(kind)

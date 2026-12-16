@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
 use nomi_relay_client::{Relay, RelayConfig};
+use nomi_settings::config as app_config;
 use nomi_settings::crypto::{decrypt, encrypt};
 use nomi_shipyard::manifest::{
     self, secret_name, DEFAULT_RELAY_VERSION, SECRET_CONTROL_KEY, SECRET_ENCRYPTION_KEY, SECRET_FUNCTIONS_SECRET, SECRET_PGRST_PASSWORD, SHARED_DEV_APP, SHARED_DEV_APP_NAME, SHARED_DEV_ORG,
@@ -99,9 +100,59 @@ pub fn unavailable(stack: &Stack) -> String {
     }
 }
 
-/// How to call the shared development Relay when it has been provisioned and is ready; `Ok(None)`
-/// when it hasn't been provisioned yet; `Err(reason)` when it is still provisioning or failed.
+/// Direct shared dev Relay configured via Admin → Configuration → Relay (`shared_dev_url` +
+/// `shared_dev_control_key`, or `RELAY_SHARED_DEV_URL` / `RELAY_SHARED_DEV_CONTROL_KEY`).
+pub async fn configured_override(
+    pool: &PgPool,
+    settings_key: Option<&[u8; 32]>,
+) -> Option<RelayConfig> {
+    let key_env = app_config::settings_key();
+    let key = settings_key.or(key_env.as_ref());
+    let section = match app_config::load(pool, key, &app_config::RELAY).await {
+        Ok(saved) => saved.with_env(|k| std::env::var(k).ok()),
+        Err(_) => return None,
+    };
+    let url = section.get("shared_dev_url")?;
+    let control_key = section.get("shared_dev_control_key")?;
+    RelayConfig::from_values(Some(&url), Some(&control_key))
+}
+
+/// Whether a shared development Relay is available either via direct `RELAY` configuration or via
+/// the provisioned `shared_dev_relay` stack.
+pub async fn is_configured_or_provisioned(
+    pool: &PgPool,
+    settings_key: Option<&[u8; 32]>,
+) -> bool {
+    if configured_override(pool, settings_key).await.is_some() {
+        return true;
+    }
+    matches!(stack(pool).await, Ok(Some(_)))
+}
+
+/// Public URL of the active shared development Relay (if configured or provisioned).
+pub async fn shared_url(
+    pool: &PgPool,
+    settings_key: Option<&[u8; 32]>,
+) -> Option<String> {
+    if let Some(cfg) = configured_override(pool, settings_key).await {
+        return Some(cfg.control_url);
+    }
+    stack(pool)
+        .await
+        .ok()
+        .flatten()
+        .and_then(|s| s.url)
+        .map(|u| u.trim_end_matches('/').to_string())
+        .filter(|u| !u.is_empty())
+}
+
+/// How to call the shared development Relay when it has been configured (`config::RELAY`
+/// `shared_dev_url` + `shared_dev_control_key`) or provisioned and is ready; `Ok(None)` when
+/// neither is set; `Err(reason)` when the provisioned stack is still creating or failed.
 pub async fn config(pool: &PgPool, settings_key: Option<&[u8; 32]>) -> Result<Option<RelayConfig>, String> {
+    if let Some(cfg) = configured_override(pool, settings_key).await {
+        return Ok(Some(cfg));
+    }
     let Some(r) = row(pool).await? else { return Ok(None) };
     let sealed = r.3.clone();
     let stack = to_stack(r);
@@ -190,6 +241,21 @@ pub async fn mark_secrets_made(pool: &PgPool) -> Result<(), String> {
 /// What the admin configuration page renders for the shared dev Relay.
 pub async fn admin_view(pool: &PgPool, settings_key: &[u8; 32], shipyard_configured: bool) -> Result<AdminView, String> {
     let images_configured = crate::relay_backend::images_set(pool, settings_key).await;
+    if let Some(configured) = configured_override(pool, Some(settings_key)).await {
+        return Ok(AdminView {
+            shipyard_configured,
+            images_configured,
+            can_provision: shipyard_configured && images_configured,
+            state: READY.to_string(),
+            url: Some(configured.control_url),
+            version: Some("shared".to_string()),
+            shipyard_org: SHARED_DEV_ORG.to_string(),
+            shipyard_app: SHARED_DEV_APP.to_string(),
+            step: None,
+            error: None,
+            updated_at: None,
+        });
+    }
     let stack = stack(pool).await?;
     Ok(match stack {
         Some(s) => AdminView {

@@ -37,7 +37,10 @@ const HEALTH_WAIT: Duration = Duration::from_secs(180);
 const CONTROL_KEY_BYTES: usize = 32;
 /// A development backend nobody has used for this long is shut down (its data stays).
 pub const DEV_IDLE_AFTER: Duration = Duration::from_secs(60 * 60);
-/// How often Nomi looks for idle development backends.
+/// A Free-tier production Relay nobody has used or visited for this long is scaled to 0
+/// (preserving its Postgres volume); Paid-tier production Relays stay Always-On 24/7.
+pub const PROD_FREE_IDLE_AFTER: Duration = Duration::from_secs(6 * 60 * 60);
+/// How often Nomi looks for idle development and Free-tier production backends.
 pub const IDLE_CHECK_EVERY: Duration = Duration::from_secs(5 * 60);
 /// How long a caller waits for a sleeping backend to wake before saying it's still waking.
 pub const BACKEND_READY_WAIT: Duration = Duration::from_secs(120);
@@ -199,6 +202,36 @@ async fn at(deps: &Deps<'_>, project_id: Uuid, env: &str, step: &'static str) ->
 }
 
 async fn set_up(deps: &Deps<'_>, project_id: Uuid, env: &str, has_functions: bool) -> Result<(), Failed> {
+    if env == DEV {
+        if let Ok(Some(shared_dev)) = crate::shared_dev_relay::config(deps.pool, Some(deps.settings_key)).await {
+            let target = crate::shipyard::load_target(deps.pool, project_id)
+                .await
+                .map_err(fail(STEP_SETUP))?
+                .ok_or_else(|| Failed { step: STEP_SETUP, message: "the project no longer exists".to_string() })?;
+            let relay = Relay::new(deps.http, &shared_dev);
+            let made = ensure_backend_with_retry(&relay, project_id, &target.name)
+                .await
+                .map_err(|e| Failed { step: STEP_SETUP, message: describe(&e) })?;
+            sqlx::query("UPDATE projects SET relay_project_id = $1, updated_at = now() WHERE id = $2")
+                .bind(made.id)
+                .bind(project_id)
+                .execute(deps.pool)
+                .await
+                .map_err(fail(STEP_SETUP))?;
+            project_relays::upsert_shared_ready(
+                deps.pool,
+                deps.settings_key,
+                project_id,
+                DEV,
+                &shared_dev.control_url,
+                &shared_dev.control_key,
+            )
+            .await
+            .map_err(fail(STEP_SETUP))?;
+            return Ok(());
+        }
+    }
+
     let client = Shipyard::new(deps.http, deps.shipyard);
 
     let images = match images(deps.pool, deps.settings_key).await {
@@ -770,14 +803,29 @@ async fn backend_target(pool: &PgPool, project_id: Uuid) -> Result<(String, Stri
     Ok((target.org_key(), app))
 }
 
+/// Whether a plan is Paid (Always-On 24/7 production Relay) rather than Free (auto-sleep on idle).
+pub fn is_paid_plan(plan: &nomi_usage::plans::PlanRow) -> bool {
+    plan.price_idr.is_some_and(|price| price > 0)
+}
+
 /// Shuts down the development backends nobody has used for `idle_after`: every service scaled to
-/// nothing, the database's data kept. Answers how many it stopped. A Shipyard that can't scale
-/// yet (`NotFound`) leaves them all running.
+/// nothing, the database's data kept. Skips projects backed by the shared multi-tenant dev Relay.
+/// Answers how many it stopped. A Shipyard that can't scale yet (`NotFound`) leaves them all running.
 pub async fn sleep_idle(deps: &Deps<'_>, idle_after: Duration) -> Result<usize, String> {
     let client = Shipyard::new(deps.http, deps.shipyard);
+    let shared_url = crate::shared_dev_relay::shared_url(deps.pool, Some(deps.settings_key)).await;
     let mut stopped = 0;
     for project_id in project_relays::idle_dev(deps.pool, idle_after.as_secs() as i64).await? {
-        let (org, backend) = backend_target(deps.pool, project_id).await?;
+        if let Some(ref shared) = shared_url {
+            if let Ok(Some(stack)) = project_relays::stack(deps.pool, project_id, DEV).await {
+                if stack.url.as_deref() == Some(shared.as_str()) {
+                    continue;
+                }
+            }
+        }
+        let Ok((org, backend)) = backend_target(deps.pool, project_id).await else {
+            continue;
+        };
         match client.scale_env(&org, &backend, DEV, 0).await {
             Ok(_) => {
                 project_relays::set_state(deps.pool, project_id, DEV, SLEEPING, None, None).await?;
@@ -793,7 +841,42 @@ pub async fn sleep_idle(deps: &Deps<'_>, idle_after: Duration) -> Result<usize, 
     Ok(stopped)
 }
 
-/// Checks for idle development backends every `IDLE_CHECK_EVERY`, for as long as Nomi runs.
+/// Scales idle Free-tier `production` Relays to 0 replicas (preserving their Postgres volume) so
+/// Shipyard VPS RAM is reserved for active apps; Paid-tier `production` Relays stay Always-On 24/7.
+pub async fn sleep_idle_free_production(deps: &Deps<'_>, idle_after: Duration) -> Result<usize, String> {
+    let client = Shipyard::new(deps.http, deps.shipyard);
+    let mut stopped = 0;
+    for (project_id, owner_id) in project_relays::idle_production(deps.pool, idle_after.as_secs() as i64).await? {
+        let sub = match nomi_usage::plans::subscription_for(deps.pool, owner_id).await {
+            Ok(sub) => sub,
+            Err(e) => {
+                tracing::warn!(error = %e, %project_id, %owner_id, "couldn't check owner plan for production Relay sleep policy");
+                continue;
+            }
+        };
+        if is_paid_plan(&sub.plan) {
+            continue;
+        }
+        let Ok((org, backend)) = backend_target(deps.pool, project_id).await else {
+            continue;
+        };
+        match client.scale_env(&org, &backend, PRODUCTION, 0).await {
+            Ok(_) => {
+                project_relays::set_state(deps.pool, project_id, PRODUCTION, SLEEPING, None, None).await?;
+                stopped += 1;
+                tracing::info!(%project_id, "an idle Free-tier production Relay was scaled to sleep");
+            }
+            Err(nomi_shipyard::ShipyardError::NotFound(_)) => {
+                return Err("Shipyard can't scale an environment yet, so idle production backends keep running".to_string());
+            }
+            Err(e) => tracing::warn!(error = ?e, %project_id, "couldn't sleep an idle Free-tier production Relay"),
+        }
+    }
+    Ok(stopped)
+}
+
+/// Checks for idle development and Free-tier production backends every `IDLE_CHECK_EVERY`, for as
+/// long as Nomi runs.
 pub async fn sleep_loop(pool: PgPool, http: reqwest::Client, shipyard: ShipyardConfig, settings_key: [u8; 32]) {
     let mut said_so = false;
     loop {
@@ -808,28 +891,31 @@ pub async fn sleep_loop(pool: PgPool, http: reqwest::Client, shipyard: ShipyardC
             }
             Err(_) => {}
         }
+        if let Err(e) = sleep_idle_free_production(&deps, PROD_FREE_IDLE_AFTER).await {
+            tracing::debug!(error = %e, "idle Free-tier production Relay sweep skipped");
+        }
     }
 }
 
-/// Starts a sleeping development backend and waits for Relay to answer again. Only the caller
-/// that wins the claim does the work; the rest just see `waking`.
-async fn wake(deps: &Deps<'_>, project_id: Uuid) {
+/// Starts a sleeping backend for `env` and waits for Relay to answer again. Only the caller that
+/// wins the claim does the work; the rest just see `waking`.
+async fn wake_env(deps: &Deps<'_>, project_id: Uuid, env: &str) {
     let started = async {
         let (org, backend) = backend_target(deps.pool, project_id).await?;
         let client = Shipyard::new(deps.http, deps.shipyard);
-        client.scale_env(&org, &backend, DEV, 1).await.map_err(|e| format!("{e:?}"))?;
-        let stack = project_relays::stack(deps.pool, project_id, DEV).await?.ok_or("the backend is gone")?;
-        let control_key = project_relays::control_key(deps.pool, deps.settings_key, project_id, DEV).await?.ok_or("the backend's key is missing")?;
+        client.scale_env(&org, &backend, env, 1).await.map_err(|e| format!("{e:?}"))?;
+        let stack = project_relays::stack(deps.pool, project_id, env).await?.ok_or("the backend is gone")?;
+        let control_key = project_relays::control_key(deps.pool, deps.settings_key, project_id, env).await?.ok_or("the backend's key is missing")?;
         let config = RelayConfig::from_values(stack.url.as_deref(), Some(&control_key)).ok_or("the backend has no address")?;
         wait_for_relay(deps.http, &config).await
     }
     .await;
     let outcome = match started {
-        Ok(()) => project_relays::set_state(deps.pool, project_id, DEV, READY, None, None).await,
-        Err(message) => project_relays::set_state(deps.pool, project_id, DEV, FAILED, Some(STEP_WAKE), Some(&message)).await,
+        Ok(()) => project_relays::set_state(deps.pool, project_id, env, READY, None, None).await,
+        Err(message) => project_relays::set_state(deps.pool, project_id, env, FAILED, Some(STEP_WAKE), Some(&message)).await,
     };
     if let Err(e) = outcome {
-        tracing::error!(error = %e, %project_id, "couldn't record a backend waking");
+        tracing::error!(error = %e, %project_id, env, "couldn't record a backend waking");
     }
 }
 
@@ -838,7 +924,7 @@ async fn wake(deps: &Deps<'_>, project_id: Uuid) {
 pub fn wake_in_background(pool: PgPool, http: reqwest::Client, shipyard: ShipyardConfig, settings_key: [u8; 32], project_id: Uuid) {
     tokio::spawn(async move {
         if matches!(project_relays::claim_wake(&pool, project_id, DEV).await, Ok(true)) {
-            wake(&Deps { pool: &pool, http: &http, shipyard: &shipyard, settings_key: &settings_key }, project_id).await;
+            wake_env(&Deps { pool: &pool, http: &http, shipyard: &shipyard, settings_key: &settings_key }, project_id, DEV).await;
         }
     });
 }
@@ -848,17 +934,26 @@ pub fn wake_in_background(pool: PgPool, http: reqwest::Client, shipyard: Shipyar
 /// (Koda's tools, the preview). `Ok` when it's ready
 /// or has no sleeping backend; the reason in words otherwise.
 pub async fn ensure_awake(deps: &Deps<'_>, project_id: Uuid) -> Result<(), String> {
-    wait_until_ready(deps, project_id, BACKEND_READY_WAIT).await
+    wait_until_ready_env(deps, project_id, DEV, BACKEND_READY_WAIT).await
+}
+
+/// Wakes a sleeping `env` (`dev` or Free-tier `production`) Relay and waits up to `BACKEND_READY_WAIT`.
+pub async fn ensure_awake_env(deps: &Deps<'_>, project_id: Uuid, env: &str) -> Result<(), String> {
+    wait_until_ready_env(deps, project_id, env, BACKEND_READY_WAIT).await
 }
 
 /// `ensure_awake`, waiting up to `wait`.
 pub async fn wait_until_ready(deps: &Deps<'_>, project_id: Uuid, wait: Duration) -> Result<(), String> {
-    if project_relays::claim_wake(deps.pool, project_id, DEV).await? {
-        wake(deps, project_id).await;
+    wait_until_ready_env(deps, project_id, DEV, wait).await
+}
+
+async fn wait_until_ready_env(deps: &Deps<'_>, project_id: Uuid, env: &str, wait: Duration) -> Result<(), String> {
+    if project_relays::claim_wake(deps.pool, project_id, env).await? {
+        wake_env(deps, project_id, env).await;
     }
     let deadline = tokio::time::Instant::now() + wait;
     loop {
-        match project_relays::stack(deps.pool, project_id, DEV).await? {
+        match project_relays::stack(deps.pool, project_id, env).await? {
             Some(stack) if stack.state == WAKING || stack.state == CREATING => {}
             Some(stack) if stack.state == FAILED => return Err(project_relays::unavailable(&stack)),
             _ => return Ok(()),
@@ -896,7 +991,7 @@ pub(crate) async fn prepare_for_publish(
     let has_dev_stack = project_relays::stack(pool, project_id, DEV).await?.is_some();
     let uses_shared_dev = !has_dev_stack
         && crate::relay_ops::on_relay(pool, project_id).await.unwrap_or(false)
-        && crate::shared_dev_relay::stack(pool).await?.is_some();
+        && crate::shared_dev_relay::is_configured_or_provisioned(pool, Some(&settings_key)).await;
     if !has_dev_stack && !uses_shared_dev {
         return Ok(None);
     }
@@ -904,6 +999,13 @@ pub(crate) async fn prepare_for_publish(
     if let Some(stack) = project_relays::stack(pool, project_id, PRODUCTION).await? {
         if stack.state == READY {
             return Ok(None);
+        }
+        if stack.state == SLEEPING || stack.state == WAKING {
+            if let Some(shipyard) = state.shipyard() {
+                let deps = Deps { pool, http: state.http_client(), shipyard, settings_key: &settings_key };
+                ensure_awake_env(&deps, project_id, PRODUCTION).await?;
+                return Ok(None);
+            }
         }
         let age: Option<i64> = sqlx::query_scalar("SELECT extract(epoch FROM now() - updated_at)::bigint FROM project_relays WHERE project_id = $1 AND env = $2")
             .bind(project_id)

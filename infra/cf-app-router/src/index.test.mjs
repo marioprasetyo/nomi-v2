@@ -4,11 +4,15 @@ import router, { extractSubdomainSlug, normalizeHost } from './index.mjs';
 
 function makeKv(initial = {}) {
 	const store = new Map(Object.entries(initial));
+	const reads = [];
 	return {
-		async get(key, type) {
+		reads,
+		async get(key, options) {
+			reads.push({ key, options });
 			if (!store.has(key)) return null;
 			const raw = store.get(key);
-			if (type === 'json') {
+			const wantJson = options === 'json' || (typeof options === 'object' && options?.type === 'json');
+			if (wantJson) {
 				return typeof raw === 'string' ? JSON.parse(raw) : raw;
 			}
 			return typeof raw === 'string' ? raw : JSON.stringify(raw);
@@ -80,15 +84,16 @@ describe('cf-app-router fetch handler', () => {
 		assert.equal(dispatcher.calls[0].forwardedHost, 'kopi-1a2b3c.nomiapp.wb.id');
 	});
 
-	it('dispatches verified custom domains via KV domain:<hostname> lookup', async () => {
+	it('dispatches verified custom domains via KV domain:<hostname> lookup with 60s cacheTtl', async () => {
 		const dispatcher = makeDispatcher({
 			'kopi-1a2b3c': async () => new Response('custom domain live', { status: 200 }),
 		});
+		const kv = makeKv({
+			'domain:order.warungkopi.co.id': { slug: 'kopi-1a2b3c' },
+		});
 		const env = {
 			APPS_BASE_DOMAIN: 'nomiapp.wb.id',
-			APP_ROUTES: makeKv({
-				'domain:order.warungkopi.co.id': { slug: 'kopi-1a2b3c' },
-			}),
+			APP_ROUTES: kv,
 			DISPATCHER: dispatcher,
 		};
 		const res = await router.fetch(new Request('https://order.warungkopi.co.id/checkout'), env);
@@ -96,6 +101,10 @@ describe('cf-app-router fetch handler', () => {
 		assert.equal(await res.text(), 'custom domain live');
 		assert.equal(dispatcher.calls[0].slug, 'kopi-1a2b3c');
 		assert.equal(dispatcher.calls[0].forwardedHost, 'order.warungkopi.co.id');
+		assert.deepEqual(kv.reads, [
+			{ key: 'domain:order.warungkopi.co.id', options: { type: 'json', cacheTtl: 60 } },
+			{ key: 'app:kopi-1a2b3c', options: { type: 'json', cacheTtl: 60 } },
+		]);
 	});
 
 	it('blocks apps marked offline in KV with 503 and no-store cache control', async () => {

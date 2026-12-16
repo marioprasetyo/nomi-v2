@@ -196,6 +196,8 @@ pub(crate) async fn start_cloudflare_publish(
                 if let Some(prod) = found.environment(DEFAULT_ENV) {
                     public_env.push(("PUBLIC_NOMI_URL".to_string(), prod.url.clone()));
                     public_env.push(("PUBLIC_NOMI_KEY".to_string(), prod.anon_key.clone()));
+                    worker_secrets.push(("PUBLIC_NOMI_URL".to_string(), prod.url.clone()));
+                    worker_secrets.push(("PUBLIC_NOMI_KEY".to_string(), prod.anon_key.clone()));
                     worker_secrets.push((crate::relay_ops::SECRET_URL.to_string(), prod.url.clone()));
                     worker_secrets.push((
                         crate::relay_ops::SECRET_ANON_KEY.to_string(),

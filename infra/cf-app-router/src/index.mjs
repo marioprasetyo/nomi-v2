@@ -55,6 +55,8 @@ function isMissingWorkerError(err) {
 	);
 }
 
+const KV_READ_OPTIONS = { type: 'json', cacheTtl: 60 };
+
 async function resolveRoute(hostname, baseDomain, kv) {
 	const subdomainSlug = extractSubdomainSlug(hostname, baseDomain);
 	if (subdomainSlug) {
@@ -63,7 +65,7 @@ async function resolveRoute(hostname, baseDomain, kv) {
 	if (hostname === baseDomain || !kv) {
 		return null;
 	}
-	const record = await kv.get(`domain:${hostname}`, 'json').catch(() => null);
+	const record = await kv.get(`domain:${hostname}`, KV_READ_OPTIONS).catch(() => null);
 	if (!record) return null;
 	if (typeof record === 'string') {
 		return SLUG_RE.test(record) ? { slug: record, domainOffline: false } : null;
@@ -98,7 +100,7 @@ export default {
 		}
 
 		if (env.APP_ROUTES) {
-			const appState = await env.APP_ROUTES.get(`app:${resolved.slug}`, 'json').catch(() => null);
+			const appState = await env.APP_ROUTES.get(`app:${resolved.slug}`, KV_READ_OPTIONS).catch(() => null);
 			if (appState && typeof appState === 'object' && appState.offline) {
 				return statusPage(503, 'App is offline', 'The owner has taken this app offline.', {
 					'retry-after': '60',

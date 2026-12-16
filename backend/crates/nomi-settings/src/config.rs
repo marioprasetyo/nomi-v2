@@ -144,6 +144,8 @@ pub const RELAY: SectionDef = SectionDef {
         field("sdk_version", "RELAY_SDK_VERSION", Kind::Text),
         field("cli_package", "RELAY_CLI_PACKAGE", Kind::Text),
         field("cli_version", "RELAY_CLI_VERSION", Kind::Text),
+        field("shared_dev_url", "RELAY_SHARED_DEV_URL", Kind::Text),
+        field("shared_dev_control_key", "RELAY_SHARED_DEV_CONTROL_KEY", Kind::Secret),
     ],
 };
 

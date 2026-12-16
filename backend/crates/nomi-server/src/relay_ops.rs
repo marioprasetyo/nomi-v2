@@ -423,6 +423,9 @@ impl RelayOps for ServerRelayOps {
     }
 
     async fn is_available(&self) -> bool {
+        if crate::shared_dev_relay::configured_override(&self.pool, self.settings_key().as_ref()).await.is_some() {
+            return true;
+        }
         if let Ok(Some(stack)) = crate::shared_dev_relay::stack(&self.pool).await {
             if stack.state == crate::shared_dev_relay::READY {
                 return true;

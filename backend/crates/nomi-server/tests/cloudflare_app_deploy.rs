@@ -524,3 +524,293 @@ async fn publishes_renames_rolls_back_syncs_secrets_and_deletes_app_on_cloudflar
     .await;
     assert_eq!(st, StatusCode::NO_CONTENT);
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn shared_dev_relay_config_short_circuits_shipyard_and_skips_dev_idle_sleep(pool: PgPool) {
+    use nomi_server::project_relays::{self, READY, SHARED_DEV_VERSION};
+    use nomi_server::relay_backend::{self, Deps, DEV};
+    use nomi_shipyard::ShipyardConfig;
+    use std::collections::BTreeMap;
+
+    let shipyard_server = MockServer::start().await;
+    let shared_relay = MockServer::start().await;
+
+    // Shipyard must NOT be called at all when shared_dev_url + shared_dev_control_key are set.
+    Mock::given(method("PUT"))
+        .respond_with(ResponseTemplate::new(500))
+        .expect(0)
+        .mount(&shipyard_server)
+        .await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(500))
+        .expect(0)
+        .mount(&shipyard_server)
+        .await;
+    Mock::given(method("PATCH"))
+        .respond_with(ResponseTemplate::new(500))
+        .expect(0)
+        .mount(&shipyard_server)
+        .await;
+
+    let user_id: Uuid = sqlx::query_scalar("INSERT INTO users DEFAULT VALUES RETURNING id")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let org_id: Uuid = sqlx::query_scalar("INSERT INTO organizations (name) VALUES ('Kopi Dev') RETURNING id")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let session_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO sessions (org_id, user_id, channel, chat_id) VALUES ($1, $2, 'web', $3) RETURNING id",
+    )
+    .bind(org_id)
+    .bind(user_id)
+    .bind(Uuid::new_v4().to_string())
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let project_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO projects (user_id, org_id, session_id, name, backend) VALUES ($1, $2, $3, 'Dev Shop', 'relay') RETURNING id",
+    )
+    .bind(user_id)
+    .bind(org_id)
+    .bind(session_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    Mock::given(method("PUT"))
+        .and(path(format!("/control/projects/{project_id}")))
+        .and(header("authorization", "Bearer shared-dev-secret"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "data": {
+                "id": project_id,
+                "name": "Dev Shop",
+                "environments": {
+                    "dev": {
+                        "url": format!("{}/p/{project_id}", shared_relay.uri()),
+                        "anon_key": "dev-anon",
+                        "service_key": "dev-service"
+                    }
+                }
+            },
+            "error": null
+        })))
+        .expect(1)
+        .mount(&shared_relay)
+        .await;
+
+    let changes = BTreeMap::from([
+        ("shared_dev_url".to_string(), shared_relay.uri()),
+        ("shared_dev_control_key".to_string(), "shared-dev-secret".to_string()),
+    ]);
+    nomi_settings::config::save(
+        &pool,
+        &nomi_test_support::TEST_SETTINGS_KEY,
+        &nomi_settings::config::RELAY,
+        &changes,
+        user_id,
+    )
+    .await
+    .unwrap();
+
+    let http = reqwest::Client::new();
+    let shipyard = ShipyardConfig {
+        base_url: shipyard_server.uri(),
+        key: "ship_key".into(),
+        reveal_key: None,
+        webhook_secret: None,
+    };
+    let deps = Deps {
+        pool: &pool,
+        http: &http,
+        shipyard: &shipyard,
+        settings_key: &nomi_test_support::TEST_SETTINGS_KEY,
+    };
+
+    assert!(relay_backend::run(&deps, project_id, DEV, false).await);
+
+    let view = nomi_server::shared_dev_relay::admin_view(
+        &pool,
+        &nomi_test_support::TEST_SETTINGS_KEY,
+        true,
+    )
+    .await
+    .unwrap();
+    assert_eq!(view.state, READY);
+    assert_eq!(view.url.as_deref(), Some(shared_relay.uri().as_str()));
+
+    let stack = project_relays::stack(&pool, project_id, DEV)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(stack.state, READY);
+    assert_eq!(stack.version, SHARED_DEV_VERSION);
+    assert_eq!(stack.url.as_deref(), Some(shared_relay.uri().as_str()));
+
+    // Even if last_used_at is aged past DEV_IDLE_AFTER, sleep_idle must NEVER stop a shared dev Relay.
+    sqlx::query("UPDATE project_relays SET last_used_at = now() - interval '10 hours' WHERE project_id = $1 AND env = 'dev'")
+        .bind(project_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let stopped = relay_backend::sleep_idle(&deps, Duration::from_secs(60))
+        .await
+        .unwrap();
+    assert_eq!(stopped, 0);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn free_tier_prod_relay_sleeps_when_idle_while_paid_tier_stays_always_on(pool: PgPool) {
+    use nomi_server::project_relays::{self, READY, SLEEPING};
+    use nomi_server::relay_backend::{self, Deps, PRODUCTION};
+    use nomi_shipyard::ShipyardConfig;
+
+    let shipyard_server = MockServer::start().await;
+
+    let org_id: Uuid = sqlx::query_scalar("INSERT INTO organizations (name) VALUES ('Tier Org') RETURNING id")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    // Free user (default plan, price_idr IS NULL / 0) vs Paid user (Pro plan with price_idr > 0)
+    let free_user: Uuid = sqlx::query_scalar("INSERT INTO users DEFAULT VALUES RETURNING id")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let paid_user: Uuid = sqlx::query_scalar("INSERT INTO users DEFAULT VALUES RETURNING id")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let paid_plan_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO plans (slug, name, monthly_tokens, price_idr, is_default, is_active) \
+         VALUES ('pro-always-on', 'Pro', 5000000, 199000, false, true) RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO user_subscriptions (user_id, plan_id) VALUES ($1, $2)",
+    )
+    .bind(paid_user)
+    .bind(paid_plan_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let make_prod_project = |owner: Uuid, app_slug: &'static str| {
+        let pool = pool.clone();
+        async move {
+            let sid: Uuid = sqlx::query_scalar(
+                "INSERT INTO sessions (org_id, user_id, channel, chat_id) VALUES ($1, $2, 'web', $3) RETURNING id",
+            )
+            .bind(org_id)
+            .bind(owner)
+            .bind(Uuid::new_v4().to_string())
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            let pid: Uuid = sqlx::query_scalar(
+                "INSERT INTO projects (user_id, org_id, session_id, name, backend, shipyard_app) \
+                 VALUES ($1, $2, $3, $4, 'relay', $4) RETURNING id",
+            )
+            .bind(owner)
+            .bind(org_id)
+            .bind(sid)
+            .bind(app_slug)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            project_relays::begin(
+                &pool,
+                &nomi_test_support::TEST_SETTINGS_KEY,
+                pid,
+                PRODUCTION,
+                "ctrl-key",
+                "0.1.5",
+            )
+            .await
+            .unwrap();
+            project_relays::set_url(&pool, pid, PRODUCTION, &format!("https://{app_slug}-backend.ship.test"))
+                .await
+                .unwrap();
+            project_relays::set_state(&pool, pid, PRODUCTION, READY, None, None)
+                .await
+                .unwrap();
+            sqlx::query(
+                "UPDATE project_relays SET last_used_at = now() - interval '12 hours' WHERE project_id = $1 AND env = 'production'",
+            )
+            .bind(pid)
+            .execute(&pool)
+            .await
+            .unwrap();
+            pid
+        }
+    };
+
+    let free_idle_project = make_prod_project(free_user, "free-idle-app").await;
+    let free_visited_project = make_prod_project(free_user, "free-visited-app").await;
+    let paid_idle_project = make_prod_project(paid_user, "paid-idle-app").await;
+
+    // Record a recent visitor hit on free_visited_project so it stays awake.
+    sqlx::query("INSERT INTO site_hits (project_id, kind) VALUES ($1, 'visit')")
+        .bind(free_visited_project)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    // Only free-idle-app should receive scale_env(..., production, 0).
+    Mock::given(method("PATCH"))
+        .and(path(format!("/orgs/{org_id}/apps/free-idle-app/envs/production/scale")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "data": { "replicas": 0 },
+            "error": null
+        })))
+        .expect(1)
+        .mount(&shipyard_server)
+        .await;
+
+    let http = reqwest::Client::new();
+    let shipyard = ShipyardConfig {
+        base_url: shipyard_server.uri(),
+        key: "ship_key".into(),
+        reveal_key: None,
+        webhook_secret: None,
+    };
+    let deps = Deps {
+        pool: &pool,
+        http: &http,
+        shipyard: &shipyard,
+        settings_key: &nomi_test_support::TEST_SETTINGS_KEY,
+    };
+
+    let slept = relay_backend::sleep_idle_free_production(&deps, Duration::from_secs(6 * 3600))
+        .await
+        .unwrap();
+    assert_eq!(slept, 1);
+
+    assert_eq!(
+        project_relays::stack(&pool, free_idle_project, PRODUCTION)
+            .await
+            .unwrap()
+            .unwrap()
+            .state,
+        SLEEPING
+    );
+    assert_eq!(
+        project_relays::stack(&pool, free_visited_project, PRODUCTION)
+            .await
+            .unwrap()
+            .unwrap()
+            .state,
+        READY
+    );
+    assert_eq!(
+        project_relays::stack(&pool, paid_idle_project, PRODUCTION)
+            .await
+            .unwrap()
+            .unwrap()
+            .state,
+        READY
+    );
+}

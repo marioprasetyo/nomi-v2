@@ -220,6 +220,7 @@ impl<'a> CloudflareClient<'a> {
             "main_module": artifact.main_module,
             "compatibility_date": DEFAULT_COMPATIBILITY_DATE,
             "compatibility_flags": ["nodejs_compat"],
+            "placement": { "mode": "smart" },
             "keep_bindings": ["secret_text"],
             "bindings": bindings,
         });
@@ -1093,6 +1094,7 @@ mod tests {
         assert!(put_body.contains("PUBLIC_NOMI_URL"));
         assert!(put_body.contains("PUBLIC_NOMI_KEY"));
         assert!(put_body.contains("keep_bindings"));
+        assert!(put_body.contains("\"placement\":{\"mode\":\"smart\"}"));
     }
 
     #[tokio::test]

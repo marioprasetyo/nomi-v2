@@ -5,8 +5,9 @@ Cloudflare Workers for Platforms dispatch router for user-published Nomi apps (`
 ## Architecture
 
 - **Subdomain routing:** Extracts `<slug>` from `<slug>.<APPS_BASE_DOMAIN>` (configured in Admin → Configuration → Domains → `apps_base_domain`, e.g. `nomiapp.wb.id`) and dispatches to `env.DISPATCHER.get(slug)`.
-- **Custom domains:** Resolves `domain:<hostname>` in Workers KV (`APP_ROUTES`) to `{ slug }` and dispatches to the same User Worker. Pairs with Cloudflare for SaaS Custom Hostnames on the `APPS_BASE_DOMAIN` zone.
-- **Instant offline toggle:** Checks `app:<slug>` in `APP_ROUTES` (`{ offline: true }`) before dispatching so `Take offline` takes effect globally without deleting the app's Worker or secrets.
+- **Custom domains:** Resolves `domain:<hostname>` in Workers KV (`APP_ROUTES`, `cacheTtl: 60`) to `{ slug }` and dispatches to the same User Worker. Pairs with Cloudflare for SaaS Custom Hostnames on the `APPS_BASE_DOMAIN` zone.
+- **Instant offline toggle:** Checks `app:<slug>` in `APP_ROUTES` (`{ offline: true }`, `cacheTtl: 60`) before dispatching so `Take offline` takes effect globally within 60 seconds without deleting the app's Worker, Prod Relay, or Postgres data.
+- **Sora static previews:** HTML decks and design previews stay on Shipyard VPS (`ShipyardStaticPublisher`) behind Cloudflare DNS orange-cloud CDN caching so they never accumulate per-revision Worker scripts.
 
 ## One-time Cloudflare Setup
 
