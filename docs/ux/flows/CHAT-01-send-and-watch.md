@@ -6,55 +6,52 @@
 - **Backend:** `sessions.rs`, `message_steps.rs`, `realtime.rs`, `model_options.rs`
 - **Preview:** `/redesign?view=chat`
 - **PR:** none yet
-- **E2E:** none yet
+- **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
 
 ## User story
 As a builder, I want to send a message and see what the crew is really doing until the reply lands, so that I trust the work.
 
 ## Acceptance
 - The thinking timeline names the real tool and target ("Reading bca-sep-2026.pdf · page 4 of 12").
-- The view follows new messages unless I scrolled up, then offers "Jump to latest".
+- The view follows new messages unless I scrolled up, then offers an interruptible "Jump to latest" pill.
 - Stop ends the run; nothing arrives after Stop.
 - Picking crew, model and thinking level is possible from the composer.
 
 ## Happy path
-1. Open a chat (Koda in the preview).
-2. Pick crew, model and thinking level; attach if needed.
-3. Send; the thinking timeline shows each step with its duration.
-4. The reply arrives with follow-up chips; tap one to continue.
-5. Open the app from the reply's project block (BUILD-01).
+1. Open a new chat (`/(app)/chat/new`) or an existing thread (`/(app)/chat/[id]`).
+2. Pick crew (`@mention`), model, and thinking level; attach files if needed.
+3. Send; newly sent user turn animates cleanly (`180ms`, `--nv-ease-out`), live WebSocket stream updates thinking phase, tool progress, and reply tokens in real time.
+4. Reply arrives with structured v4 agent response cards and follow-up chips; tap one to continue.
+5. Open any generated app directly from the reply's project launch card (`MessageArtifactCard`) or desktop top-bar chip.
 
 ## States
 | State | Behaviour |
 |---|---|
-| **Empty** | Not designed yet: a new chat with no messages. |
-| **Loading** | Thinking timeline with a Stop button while streaming. |
-| **Error** | Not designed yet: send failed, run failed, provider down (see CHAT-11). |
-| **Populated** | BCA statement summary with Rp 1.850.000 net, QRIS table, preview block. |
-| **Mobile** | Back to Crew, short labels, full-width launch button, wrapped composer footer, no tab bar. |
+| **Empty** | `/(app)/chat/new` centers the Nomi mascot, title, and starter prompts with a calm 2-beat entrance (`0ms` lead, `60ms` starters, instant under reduced motion). |
+| **Loading** | Live thinking indicator and streaming text with a Stop button (`Escape` or click) while the crew runs; never animates individual streaming token chunks. |
+| **Error** | Inline v4 `RunStateCard` explaining the cause in plain words with one-click Retry, Switch model, or Top up — zero raw HTTP status codes (see CHAT-11). |
+| **Populated** | Centered 720px thread inside v4 `AppShell` (`ChatWorkspaceShell`), sticky composer, desktop `ctb-bar` header (rename, project link, Share, Chat options), and all 11 v4 agent response blocks. |
+| **Mobile** | Full-bleed thread with sticky phone nav bar (Back to Chats + Chat options sheet), no bottom tab bar, wrapped composer footer, and 1:1 swipe-to-dismiss sheets. |
 
 ## Viewports
-- Desktop 1280×800: thread centred in the stage, composer pinned.
-- Tablet 820×1180: same, sidebar as overlay.
-- Mobile 390×844 and 320 reflow: full-bleed thread, sticky header with Back.
+- Desktop 1280×800: 54px spine + 256px workspace rail + centered 720px thread + optional 300ms slide-in `FileViewer` drawer.
+- Tablet 820×1180: collapsible rail drawer + full thread column.
+- Mobile 390×844 and 320 reflow: full-bleed thread, sticky nav bar, no tab bar, zero horizontal overflow.
 
 ## Components
+- `src/lib/ui/shells/AppShell.svelte`
 - `src/lib/ui/blocks/ChatTurn.svelte`
 - `src/lib/ui/blocks/ThinkingTimeline.svelte`
-- `src/lib/ui/blocks/PromptComposer.svelte`
-- `src/lib/ui/blocks/ModelPicker.svelte`
 - `src/lib/ui/blocks/MessageArtifactCard.svelte`
-- `src/lib/ui/shells/TopBar.svelte`
+- `src/lib/ui/blocks/RunStateCard.svelte`
+- `src/lib/ui/primitives/Button.svelte`
 
 ## Design system decisions
-- Ported from `$lib/ds`: `$lib/ds/chat` `Thought`, `ThoughtSteps`, `JumpToLatest`, `StopHint`.
-- New in `$lib/ui`: none.
-- Route-local: chat header.
-
-## Notes from the preview
-- Preview bugs to avoid in production: Stop does not cancel the pending reply; the crew picker hides the sixth crew member.
+- Ported from `$lib/ds`: live WebSocket turn reducer, outbox, follow-ups, and model/vision picker preserved inside `ChatView.svelte` while upgrading all reply blocks, workspace chrome, error cards, and transitions onto `$lib/ui`.
+- New in `$lib/ui`: interruptible `Jump to latest` pill transitions, 300ms `--nv-ease-drawer` file drawer entrance, and `MessageArtifactCard` auto-open countdown.
+- Route-local: `src/routes/(app)/ChatWorkspaceShell.svelte`, desktop `ctb-bar` in `src/routes/(app)/chat/[id]/+page.svelte`.
 
 ## Verification
-- [ ] Desktop, tablet and mobile in dark and light in the preview
+- [ ] Desktop, tablet and mobile in dark and light verified live
 - [ ] Every state above reachable and checked
 - [ ] Production route on `$lib/ui` with a Playwright e2e

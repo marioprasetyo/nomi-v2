@@ -13,8 +13,13 @@
 		code?: string;
 		status?: string;
 		url?: string;
+		href?: string;
+		openLabel?: string;
+		countdownSeconds?: number | null;
+		stayLabel?: string;
 		onCopy?: (code: string) => void;
 		onOpen?: () => void;
+		onStay?: () => void;
 	};
 
 	let {
@@ -27,8 +32,13 @@
 		code = '<section class="qris-banner">...</section>',
 		status = 'Live · v3',
 		url = 'warung-kopi.nomi.build',
+		href,
+		openLabel = 'Open workspace',
+		countdownSeconds = null,
+		stayLabel = 'Stay here',
 		onCopy,
 		onOpen,
+		onStay,
 	}: Props = $props();
 
 	let tab = $state<'preview' | 'code'>('preview');
@@ -46,19 +56,42 @@
 </script>
 
 {#if kind === 'project'}
-	<div class="ma-launch">
+	<article class="ma-launch" aria-label={title}>
 		<div class="ma-launch-left">
 			<Mascot agent="koda" size={20} live />
 			<div class="ma-launch-copy">
 				<span class="ma-launch-name">{title}</span>
-				<span class="ma-launch-meta">{status} · {url}</span>
+				<span class="ma-launch-meta">
+					{#if status && url}
+						{status} · {url}
+					{:else if status || url}
+						{status || url}
+					{/if}
+					{#if countdownSeconds !== null && countdownSeconds > 0}
+						{#if status || url} · {/if}<span role="status">opening in {countdownSeconds}s</span>
+					{/if}
+				</span>
 			</div>
 		</div>
-		<button type="button" class="ma-launch-btn" onclick={() => onOpen?.()}>
-			<span>Open workspace</span>
-			<Icon icon={ArrowUpRight} size={13} />
-		</button>
-	</div>
+		<div class="ma-launch-actions">
+			{#if countdownSeconds !== null && countdownSeconds > 0 && onStay}
+				<button type="button" class="ma-stay-btn" onclick={() => onStay?.()}>
+					{stayLabel}
+				</button>
+			{/if}
+			{#if href}
+				<a class="ma-launch-btn" {href}>
+					<span>{openLabel}</span>
+					<Icon icon={ArrowUpRight} size={13} />
+				</a>
+			{:else}
+				<button type="button" class="ma-launch-btn" onclick={() => onOpen?.()}>
+					<span>{openLabel}</span>
+					<Icon icon={ArrowUpRight} size={13} />
+				</button>
+			{/if}
+		</div>
+	</article>
 {:else}
 	<div class="ma-card">
 		<div class="ma-head">
@@ -262,6 +295,36 @@
 		overflow-wrap: anywhere;
 	}
 
+	.ma-launch-actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-shrink: 0;
+	}
+
+	.ma-stay-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 32px;
+		padding: 0 12px;
+		border-radius: 9px;
+		border: 1px solid var(--nv-border-strong);
+		background: var(--nv-bg);
+		color: var(--nv-text);
+		font-size: 12.5px;
+		font-weight: 500;
+		cursor: pointer;
+		touch-action: manipulation;
+		user-select: none;
+		-webkit-user-select: none;
+		transition: background var(--nv-dur-fast) ease, transform var(--nv-dur-fast) var(--nv-ease-out);
+	}
+
+	.ma-stay-btn:active {
+		transform: scale(0.97);
+	}
+
 	.ma-launch-btn {
 		display: inline-flex;
 		align-items: center;
@@ -275,6 +338,7 @@
 		color: var(--nv-accent-ink);
 		font-size: 12.5px;
 		font-weight: 600;
+		text-decoration: none;
 		cursor: pointer;
 		touch-action: manipulation;
 		user-select: none;
@@ -299,6 +363,14 @@
 			align-items: stretch;
 		}
 
+		.ma-launch-actions {
+			display: grid;
+			grid-auto-flow: column;
+			grid-auto-columns: minmax(0, 1fr);
+			width: 100%;
+		}
+
+		.ma-stay-btn,
 		.ma-launch-btn {
 			width: 100%;
 			min-height: 44px;

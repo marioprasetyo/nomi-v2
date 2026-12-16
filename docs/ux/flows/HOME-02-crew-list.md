@@ -6,52 +6,51 @@
 - **Backend:** `sessions.rs`, `agents.rs`, `dynamic_agents.rs`
 - **Preview:** `/redesign?view=crew`
 - **PR:** none yet
-- **E2E:** none yet
+- **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
 
 ## User story
 As a builder, I want a messenger-style list of my crew and project rooms with unread and "needs you" markers, so that I can talk to the right specialist.
 
 ## Acceptance
-- Groups: Needs you, Project rooms, Direct crew; empty groups hide, and an empty list says so.
-- Rows show the bare mascot, role, last message and unread count.
-- Search filters by name and shows "No crew or rooms match" when nothing matches.
+- Groups: Pinned, Working now, Today, and earlier dates; empty groups hide, and an empty list says so.
+- Rows show the bare mascot, chat title, preview, and time, with quick actions on desktop and long-press sheet on mobile.
+- Search filters by title and filter chips narrow by status, showing an honest empty state when nothing matches.
 - Tapping a row opens that chat (CHAT-01).
 
 ## Happy path
-1. Open Crew.
-2. See "Needs you" (Nomi: "Ready to publish Warung Kopi v3 live?"), project rooms and direct crew.
-3. Filter All or Unread, or search.
-4. Open a chat.
+1. Open Chats (`/(app)/chats`) from the workspace rail or the phone bottom bar.
+2. Browse Pinned, Working now, and chronological chat groups, or pick a crew member from the v4 workspace rail.
+3. Filter by status or search chats by title; press `F2` to rename inline or open the chat options menu.
+4. Open a chat thread or tap New chat (`/(app)/chat/new`).
 
 ## States
 | State | Behaviour |
 |---|---|
-| **Empty** | Not designed yet: "Direct crew" renders with nothing in it and a no-match search shows blank groups. |
-| **Loading** | Not designed yet. |
-| **Error** | Not designed yet. |
-| **Populated** | Koda, Dana, Sora, Kala, Rena plus the warung-kopi room with a 4-mascot cluster. |
-| **Mobile** | This list is the Crew tab on phones; desktop shows it in the sidebar. |
+| **Empty** | Centered empty prompt with Nomi mascot and New chat button when no chats exist, or a clear "No chats match" state with Reset filter when search/filter finds nothing. |
+| **Loading** | Instant SSR render with optimistic row updates on pin, rename, move, or delete; skeleton placeholders shown in the workspace search palette while querying `/search`. |
+| **Error** | `StateBanner` (`kind="error"`) with plain human cause and a Retry button — zero raw HTTP status numbers or backend error slugs. |
+| **Populated** | Grouped chats (Pinned, Working now, Today, Earlier) inside the v4 `AppShell` workspace with live recent threads, Crew list, `PlanCard` usage, and `⌘K` search palette. |
+| **Mobile** | Full-screen list with search, filter pills, 5-tab `MobileTabBar` (`Home`, `Chats`, `Projects`, `Inbox`, `You`), and swipe-to-dismiss `Dialog` action sheets for rename, pin, move, and delete. |
 
 ## Viewports
-- Desktop 1280×800: list lives in the shell sidebar.
-- Tablet 820×1180: sidebar overlay.
-- Mobile 390×844 and 320 reflow: full-screen list with tab bar.
+- Desktop 1280×800: 54px icon spine + 256px workspace rail + full chats index stage.
+- Tablet 820×1180: collapsible workspace rail drawer + chats stage.
+- Mobile 390×844 and 320 reflow: full-screen chats list with bottom tab bar and touch-dismissible action sheets.
 
 ## Components
-- `src/lib/ui/blocks/CrewRow.svelte`
-- `src/lib/ui/blocks/PlanCard.svelte`
+- `src/lib/ui/shells/AppShell.svelte`
 - `src/lib/ui/shells/MobileTabBar.svelte`
-- `src/lib/ui/primitives/Segmented.svelte`
+- `src/lib/ui/blocks/PlanCard.svelte`
+- `src/lib/ui/blocks/StateBanner.svelte`
+- `src/lib/ui/primitives/Dialog.svelte`
+- `src/lib/ui/primitives/Button.svelte`
 
 ## Design system decisions
-- Ported from `$lib/ds`: `$lib/ds/chat` thread list parts.
-- New in `$lib/ui`: none.
-- Route-local: none.
-
-## Notes from the preview
-- The plan usage line ("62% credits used") is hard-coded in the preview.
+- Ported from `$lib/ds`: chat list filtering, grouping, keyboard rename (`F2`), and move-to-project dialog behavior wired into v4 `ChatWorkspaceShell`.
+- New in `$lib/ui`: swipe-to-dismiss mobile bottom sheet gesture on `Dialog.svelte`.
+- Route-local: `src/routes/(app)/ChatWorkspaceShell.svelte`.
 
 ## Verification
-- [ ] Desktop, tablet and mobile in dark and light in the preview
+- [ ] Desktop, tablet and mobile in dark and light verified live
 - [ ] Every state above reachable and checked
 - [ ] Production route on `$lib/ui` with a Playwright e2e

@@ -13,13 +13,8 @@
 	import NavBar from '$lib/ds/thread/PhoneChatNavBar.svelte';
 	import Mascot from '$lib/ds/agents/Mascot.svelte';
 	import { phoneView } from '$lib/phone.svelte';
+	import ChatWorkspaceShell from '../../ChatWorkspaceShell.svelte';
 
-	// A blank chat (New chat in the sidebar, ⌘K): laid out as a chat (Flow / Chat — Ask → think →
-	// answer, ENb07: the thread column 720, the composer pinned at the bottom), with the starters
-	// where the thread will be. Its first message makes the chat and opens it in place.
-	// On a phone it's Flow / Mobile Chat — Start & answer, step 2: the nav bar (New chat, Nomi),
-	// Nomi's mascot over the question at 22 and the line under it, centred, the pen's own starters
-	// (kEp8c) 8 apart at 15, and the phone's composer.
 	let { data } = $props();
 	const guess = () => data.phone;
 	const phone = phoneView(guess());
@@ -46,7 +41,7 @@
 		draft = text;
 		if (started.kind === 'offline') toasts.show({ kind: 'error', title: m.home_start_failed(), detail: m.home_start_offline() });
 		else if (started.kind === 'signed_out') header.signedOutDraft = text;
-		else toasts.show({ kind: 'error', title: m.home_start_failed(), detail: started.message || undefined });
+		else toasts.show({ kind: 'error', title: m.home_start_failed() });
 	}
 
 	onMount(() => {
@@ -56,42 +51,133 @@
 
 <svelte:head><title>{m.nav_new_chat()} · {m.app_name()}</title></svelte:head>
 
-{#if phone.current}
-	<div class="flex h-full flex-col">
-		<NavBar title={m.nav_new_chat()} who={{ agent: 'nomi', name: 'Nomi' }} onback={() => void goto('/chats')} />
-		<div class="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-5">
-			<div class="flex flex-col items-center gap-5 pt-12">
-				<Mascot agent="nomi" size={32} />
-				<h1 class="text-center text-phone-display font-semibold text-text">{m.chat_blank_title()}</h1>
-				<p class="text-center text-body leading-comfy text-text-2">{m.home_intro()}</p>
-				<PhoneStarters items={phonePicks} onpick={(index) => start(phonePicks[index].text)} />
+<ChatWorkspaceShell
+	theme={data.theme}
+	recents={data.recents}
+	unread={data.unread}
+	usage={data.usage}
+	crew={data.crew.rows}
+	showBottomBar={false}
+>
+	{#if phone.current}
+		<div class="flex h-full flex-col">
+			<NavBar title={m.nav_new_chat()} who={{ agent: 'nomi', name: 'Nomi' }} onback={() => void goto('/chats')} />
+			<div class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 pt-4 pb-5">
+				<div class="nc-empty-mobile">
+					<div class="nc-lead">
+						<Mascot agent="nomi" size={32} live />
+						<h1 class="text-center text-phone-display font-semibold text-text">{m.chat_blank_title()}</h1>
+						<p class="text-center text-body leading-comfy text-text-2">{m.home_intro()}</p>
+					</div>
+					<div class="nc-support">
+						<PhoneStarters items={phonePicks} onpick={(index) => start(phonePicks[index].text)} />
+					</div>
+				</div>
+			</div>
+			<PhoneComposer bind:value={draft} bind:field placeholder={m.mobile_message()} {crew} model={modelLabel} onsend={start} />
+		</div>
+	{:else}
+		<header class="nc-topbar">
+			<span class="nc-topbar-title">{m.nav_new_chat()}</span>
+		</header>
+		<div class="flex min-h-0 flex-1 flex-col">
+			<div class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 pt-6 lg:px-12 lg:pt-10">
+				<div class="mx-auto flex min-h-full w-full max-w-180 flex-col justify-center gap-6 pb-8">
+					<div class="nc-lead-desktop">
+						<Mascot agent="nomi" size={32} live />
+						<h1 class="text-display font-medium tracking-display text-text">{m.chat_blank_title()}</h1>
+					</div>
+					{#if picks.length > 0}
+						<div class="nc-support">
+							<Starters items={picks} onpick={(index) => start(picks[index].text)} />
+						</div>
+					{/if}
+				</div>
+			</div>
+			<div class="px-4 pb-4 lg:px-12 lg:pb-6">
+				<div class="mx-auto w-full max-w-180">
+					<ChatComposer
+						bind:value={draft}
+						bind:field
+						placeholder={m.chat_placeholder()}
+						{busy}
+						pickerAbove
+						{crew}
+						model={modelLabel}
+						{models}
+						onsend={start}
+						onmodel={(key) => (modelKey = key)}
+					/>
+				</div>
 			</div>
 		</div>
-		<PhoneComposer bind:value={draft} bind:field placeholder={m.mobile_message()} {crew} model={modelLabel} onsend={start} />
-	</div>
-{:else}
-<div class="flex h-full flex-col">
-	<div class="min-h-0 flex-1 overflow-y-auto px-4 pt-6 lg:px-12 lg:pt-10">
-		<div class="mx-auto flex min-h-full w-full max-w-180 flex-col justify-center gap-6 pb-8">
-			<h1 class="text-display font-medium tracking-display text-text">{m.chat_blank_title()}</h1>
-			{#if picks.length > 0}<Starters items={picks} onpick={(index) => start(picks[index].text)} />{/if}
-		</div>
-	</div>
-	<div class="px-4 pb-4 lg:px-12 lg:pb-6">
-		<div class="mx-auto w-full max-w-180">
-			<ChatComposer
-				bind:value={draft}
-				bind:field
-				placeholder={m.chat_placeholder()}
-				{busy}
-				pickerAbove
-				{crew}
-				model={modelLabel}
-				{models}
-				onsend={start}
-				onmodel={(key) => (modelKey = key)}
-			/>
-		</div>
-	</div>
-</div>
-{/if}
+	{/if}
+</ChatWorkspaceShell>
+
+<style>
+	.nc-topbar {
+		display: flex;
+		height: var(--nv-topbar-h);
+		flex-shrink: 0;
+		align-items: center;
+		padding-inline: 18px;
+		border-bottom: 1px solid var(--nv-border);
+		background: color-mix(in oklab, var(--nv-bg) 92%, transparent);
+		backdrop-filter: blur(12px);
+	}
+
+	.nc-topbar-title {
+		font-size: var(--nv-text-body);
+		font-weight: 600;
+		color: var(--nv-text);
+	}
+
+	.nc-empty-mobile {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 20px;
+		padding-top: 40px;
+	}
+
+	.nc-lead {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 10px;
+		transition: opacity var(--nv-dur-menu) var(--nv-ease-out), transform var(--nv-dur-menu) var(--nv-ease-out);
+	}
+
+	.nc-lead-desktop {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 12px;
+		transition: opacity var(--nv-dur-menu) var(--nv-ease-out), transform var(--nv-dur-menu) var(--nv-ease-out);
+	}
+
+	.nc-support {
+		width: 100%;
+		transition: opacity var(--nv-dur-menu) var(--nv-ease-out) 60ms, transform var(--nv-dur-menu) var(--nv-ease-out) 60ms;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		@starting-style {
+			.nc-lead,
+			.nc-lead-desktop,
+			.nc-support {
+				opacity: 0;
+				transform: translateY(8px);
+			}
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.nc-lead,
+		.nc-lead-desktop,
+		.nc-support {
+			transition: opacity var(--nv-dur-fast) ease;
+			transition-delay: 0ms;
+		}
+	}
+</style>

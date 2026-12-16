@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { onMount, tick, untrack, type Snippet } from 'svelte';
 	import { ArrowUpRight, Check, Copy, Cpu, Download, FilePlus2, FolderCheck, FolderInput, Hourglass, ImageOff, Info, KeyRound, List, LogIn, Maximize2, Minimize2, Pencil, Pin, PinOff, RefreshCw, RotateCcw, RotateCw, Share, Sparkles, TextSelect, ThumbsDown, ThumbsUp, Trash2, Undo2, Unplug, X } from '@lucide/svelte';
+	import { browser } from '$app/environment';
 	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { getThemeContext } from '$lib/ds/chrome/themeContext';
+	import '$lib/ui/tokens.css';
 	import { m } from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { AgentStatus, MessageItem, MessageVersion, RenderedMessage, RerunResult, ThinkingLevel } from '$lib/adapters/api';
@@ -67,6 +70,8 @@
 	import { phoneView } from '$lib/phone.svelte';
 	import { imagesLine, imagesOf, replyBlocks, type MadeImage } from '$lib/adapters/blocks';
 	import ReplyBlocks from '$lib/chat/ReplyBlocks.svelte';
+	import RunStateCard from '$lib/ui/blocks/RunStateCard.svelte';
+	import type { MediaSource } from '$lib/ui/blocks/MediaBlock.svelte';
 	import CodeQuote from '$lib/ds/build/CodeQuote.svelte';
 	import PhoneErrorCard from '$lib/ds/thread/PhoneErrorCard.svelte';
 	import PhoneCutNotice from '$lib/ds/thread/PhoneCutNotice.svelte';
@@ -95,6 +100,15 @@
 	import ChatImages from '$lib/ds/thread/ChatImages.svelte';
 	import FileSheetHeader from '$lib/ds/thread/FileSheetHeader.svelte';
 	import type { Shell } from '$lib/server/shell';
+
+	const themeCtx = getThemeContext();
+	const paneTheme = $derived<'dark' | 'light'>(
+		themeCtx?.theme === 'light' || themeCtx?.theme === 'dark'
+			? themeCtx.theme
+			: browser && window.matchMedia('(prefers-color-scheme: light)').matches
+				? 'light'
+				: 'dark',
+	);
 
 	// A chat, as its page and a project's workspace show it.
 	// Flow / Chat — Ask → think → answer (ENb07), Message controls (Cf6GO), Like & dislike (HKYo1),
@@ -1201,7 +1215,7 @@
 
 	// The viewer (G12): a sent file opened beside the chat (a PDF at page 1, the browser's own
 	// reader drawing it), a photo in the lightbox; anything else downloads.
-	type Viewer = { file: SentFile; trigger: HTMLElement | null; status: 'loading' | 'ready' | 'error'; pages: number | null; started: number; code: string | null; attempt: number };
+	type Viewer = { file: SentFile; trigger: HTMLElement | null; status: 'loading' | 'ready' | 'error'; pages: number | null; page: number; started: number; code: string | null; attempt: number };
 	let viewer = $state<Viewer | null>(null);
 	let photo = $state<{ file: SentFile; src?: string; trigger: HTMLElement | null; index: number; count: number; at: string } | null>(null);
 	let viewerNow = $state(Date.now());
@@ -1222,20 +1236,26 @@
 			photo = { file, src, trigger, index: imageChips.indexOf(chip) + 1, count: imageChips.length, at: '' };
 		} else if (chip.uploaded?.kind === 'pdf') {
 			const file: SentFile = { id: chip.uploaded.id, name: chip.uploaded.name, kind: 'pdf', size: chip.uploaded.size };
-			viewer = { file, trigger, status: 'loading', pages: null, started: Date.now(), code: null, attempt: 0 };
+			viewer = { file, trigger, status: 'loading', pages: null, page: 1, started: Date.now(), code: null, attempt: 0 };
 			void loadViewer();
 		}
 	}
 
-	function openFile(file: SentFile, all: SentFile[], at: string) {
+	function openFile(file: SentFile, all: SentFile[], at: string, initialPage = 1) {
 		const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		if (file.kind === 'image') {
 			const photos = all.filter((one) => one.kind === 'image');
 			photo = { file, trigger, index: photos.indexOf(file) + 1, count: photos.length, at };
 		} else if (file.kind === 'pdf') {
-			viewer = { file, trigger, status: 'loading', pages: null, started: Date.now(), code: null, attempt: 0 };
+			viewer = { file, trigger, status: 'loading', pages: null, page: Math.max(1, initialPage), started: Date.now(), code: null, attempt: 0 };
 			void loadViewer();
 		} else window.location.assign(`/attachments/${file.id}/content?download`);
+	}
+
+	function openSourceFile(source: MediaSource) {
+		if (!source.fileId) return;
+		const file: SentFile = { id: source.fileId, name: source.title, kind: 'pdf' };
+		openFile(file, [file], '', source.pages?.[0] ?? 1);
 	}
 
 	async function loadViewer() {
@@ -1246,7 +1266,7 @@
 		const response = await fetch(`/attachments/${opened.file.id}`).catch(() => null);
 		if (viewer?.attempt !== attempt) return;
 		if (!response?.ok) {
-			viewer = { ...viewer, status: 'error', code: `preview_failed · ${response?.status ?? 'offline'}` };
+			viewer = { ...viewer, status: 'error', code: null };
 			liveText = m.files_viewer_error_title();
 			return;
 		}
@@ -1254,7 +1274,7 @@
 		viewer = { ...viewer, pages: details?.pages || null };
 		setTimeout(() => {
 			if (viewer?.attempt === attempt && viewer.status === 'loading') {
-				viewer = { ...viewer, status: 'error', code: 'preview_timeout · 30 s' };
+				viewer = { ...viewer, status: 'error', code: null };
 				liveText = m.files_viewer_error_title();
 			}
 		}, PREVIEW_TIMEOUT_MS);
@@ -1389,22 +1409,22 @@
 		name={open.file.name}
 		meta={[kindLabel(open.file), pages ?? (open.file.size !== undefined ? formatBytes(open.file.size) : null), phone ? m.files_yours_phone() : m.files_yours()].filter(Boolean).join(' · ')}
 		status={open.status}
-		step={open.pages ? m.files_opening({ page: '1', pages: String(open.pages) }) : m.files_opening_page({ page: '1' })}
+		step={open.pages ? m.files_opening({ page: String(open.page), pages: String(open.pages) }) : m.files_opening_page({ page: String(open.page) })}
 		elapsed={shortElapsed(viewerNow - open.started)}
 		note={phone ? m.files_viewer_note_phone() : m.files_viewer_note()}
-		error={open.code ? { body: m.files_viewer_error_body({ page: '1' }), code: open.code } : undefined}
+		error={open.status === 'error' ? { body: m.files_viewer_error_body({ page: String(open.page) }), code: '' } : undefined}
 		{phone}
 		downloadHref="/attachments/{open.file.id}/content?download"
 		onretry={() => void loadViewer()}
 		onclose={() => void closeViewer()}
 	>
 		{#key open.attempt}
-			<iframe title={open.file.name} src="/attachments/{open.file.id}/content#page=1" class="min-h-0 w-full flex-1 rounded-sm bg-surface outline -outline-offset-1 outline-border" onload={viewerLoaded}></iframe>
+			<iframe title={open.file.name} src="/attachments/{open.file.id}/content#page={open.page}" class="min-h-0 w-full flex-1 rounded-sm bg-surface outline -outline-offset-1 outline-border" onload={viewerLoaded}></iframe>
 		{/key}
 	</FileViewer>
 {/snippet}
 
-<div class="flex h-full w-full min-h-0 flex-1">
+<div class="flex h-full w-full min-h-0 flex-1" data-nv-root={pane ? '' : undefined} data-theme={pane ? paneTheme : undefined}>
 <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col">
 	{#if phone && !pane}<NavBar title={shownTitle ?? m.nav_new_chat()} who={answering} onback={() => void goto('/chats')} onmenu={() => (sheet = { kind: 'chat' })} />{/if}
 	{#if phone && !pane && madeProject}
@@ -1480,7 +1500,7 @@
 						{/if}
 					</div>
 				{:else if entry.type === 'user'}
-					<div class="flex flex-col gap-1.5" data-message-id={entry.message.id}>{@render userMessage(entry.message, entry.latest)}</div>
+					<div class="cv-user-turn flex flex-col gap-1.5" data-fresh={!loadedAtStart.has(entry.message.id) ? 'true' : undefined} data-message-id={entry.message.id}>{@render userMessage(entry.message, entry.latest)}</div>
 				{:else}
 					{@const message = entry.message}
 					{@const start = entries.slice(0, index).findLast((one) => one.type === 'user')}
@@ -1540,10 +1560,30 @@
 									<ReplyText text={turn.reply.text} status="interrupted" reason={turn.end.reason} oncontinue={continueReply} onrestart={() => entry.failure?.retry && retryRun(message, entry.failure.text)} />
 								{:else if entry.failure && phone}
 									{@const view = phoneFailure(message, entry.failure)}
-									<PhoneErrorCard sentence={entry.failure.text} {...view} />
+									<RunStateCard
+										kind={entry.failure.kind === 'quota' ? 'quota' : 'failed'}
+										title={view.title}
+										body={entry.failure.text}
+										primaryLabel={view.primary?.label}
+										primaryHref={view.primary?.href}
+										secondaryLabel={view.secondary?.label}
+										secondaryHref={view.secondary?.href}
+										onPrimary={view.primary?.onclick}
+										onSecondary={view.secondary?.onclick}
+									/>
 								{:else if entry.failure}
 									{@const view = failureActions(message, entry.failure)}
-									<FailedReply text={entry.failure.text} title={view.title} actions={view.actions} />
+									<RunStateCard
+										kind={entry.failure.kind === 'quota' ? 'quota' : 'failed'}
+										title={view.title}
+										body={entry.failure.text}
+										primaryLabel={view.actions[0]?.label}
+										primaryHref={view.actions[0]?.href}
+										secondaryLabel={view.actions[1]?.label}
+										secondaryHref={view.actions[1]?.href}
+										onPrimary={view.actions[0]?.onclick}
+										onSecondary={view.actions[1]?.onclick}
+									/>
 								{:else}
 									{@const images = imagesOf([...entry.cards, message])}
 									{@const supportGenUi = isSupportReply(message, { fromSupport: data.fromSupport }) && (data.genUiEnabled || hasSupportGenUiMeta(message))}
@@ -1575,6 +1615,7 @@
 												onreload={() => void fetchMessage(card.id)}
 												chatId={chatId}
 												onanswer={() => field?.focus()}
+												onOpenSourceFile={openSourceFile}
 											/>
 										</div>
 									{/each}
@@ -1597,6 +1638,7 @@
 										sentAt={message.created_at}
 										fresh={!loadedAtStart.has(message.id)}
 										opening={opening?.messageId === message.id ? { seconds: opening.seconds, onstay: stayHere } : undefined}
+										onOpenSourceFile={openSourceFile}
 									/>
 									{#if continued && message.created_at > continued.after}<TurnNote icon={Unplug} text={phone ? m.phone_net_continued() : m.continued_note({ elapsed: continued.elapsed })} />{/if}
 									{#if phone}
@@ -1709,9 +1751,9 @@
 	</div>
 
 	<div use:forwardScrollTo={() => scroller} class={['relative shrink-0 overscroll-none', !phone && 'px-4 pb-4', !phone && !pane && 'lg:px-12 lg:pb-6']}>
-		{#if !atLatest && entries.length > 0}
-			<div class="absolute -top-12 left-1/2 -translate-x-1/2"><JumpToLatest count={unseen} onclick={() => jumpToLatest(true)} /></div>
-		{/if}
+		<div class="cv-jump" data-shown={!atLatest && entries.length > 0 ? 'true' : 'false'}>
+			<JumpToLatest count={unseen} onclick={() => jumpToLatest(true)} />
+		</div>
 		{#if phone}
 			{#if quote}<div class="px-4 pb-2"><CodeQuote file={quote.file} range={quote.range} snippet={quote.snippet} onremove={() => onunquote?.()} /></div>{/if}
 			<PhoneChatFlows {flows} {entries} chat={shownTitle ?? m.nav_new_chat()} {language} {working} onsend={(text) => void send(text)} onfocus={() => requestAnimationFrame(() => field?.focus())} />
@@ -1762,7 +1804,7 @@
 		{/if}
 	</div>
 </div>
-{#if viewer && !phone}{@render fileViewer(viewer)}{/if}
+{#if viewer && !phone}<div class="cv-drawer">{@render fileViewer(viewer)}</div>{/if}
 </div>
 
 {#if phone}
@@ -2050,3 +2092,58 @@
 		onclose={() => void closeViewer()}
 	/>
 {/if}
+
+<style>
+	.cv-user-turn[data-fresh='true'] {
+		transition: opacity var(--nv-dur-base) var(--nv-ease-out), transform var(--nv-dur-base) var(--nv-ease-out);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		@starting-style {
+			.cv-user-turn[data-fresh='true'] {
+				opacity: 0;
+				transform: translateY(8px);
+			}
+		}
+	}
+
+	.cv-jump {
+		position: absolute;
+		top: -48px;
+		left: 50%;
+		z-index: 15;
+		transform: translateX(-50%) translateY(0) scale(1);
+		opacity: 1;
+		pointer-events: auto;
+		transition: opacity var(--nv-dur-base) var(--nv-ease-out), transform var(--nv-dur-base) var(--nv-ease-out);
+	}
+
+	.cv-jump[data-shown='false'] {
+		opacity: 0;
+		transform: translateX(-50%) translateY(8px) scale(0.96);
+		pointer-events: none;
+		transition: opacity var(--nv-dur-fast) var(--nv-ease-out), transform var(--nv-dur-fast) var(--nv-ease-out);
+	}
+
+	.cv-drawer {
+		display: flex;
+		min-height: 0;
+		transition: opacity var(--nv-dur-menu) var(--nv-ease-drawer), transform var(--nv-dur-menu) var(--nv-ease-drawer);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		@starting-style {
+			.cv-drawer {
+				opacity: 0;
+				transform: translateX(24px);
+			}
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.cv-jump,
+		.cv-jump[data-shown='false'] {
+			transform: translateX(-50%);
+		}
+	}
+</style>

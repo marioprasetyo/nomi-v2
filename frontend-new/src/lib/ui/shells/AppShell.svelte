@@ -5,11 +5,12 @@
 		railOpen?: boolean;
 		spine?: Snippet;
 		rail?: Snippet;
+		topbar?: Snippet;
 		bottomBar?: Snippet;
 		children: Snippet;
 	};
 
-	let { railOpen = true, spine, rail, bottomBar, children }: Props = $props();
+	let { railOpen = true, spine, rail, topbar, bottomBar, children }: Props = $props();
 </script>
 
 <div class="as-root">
@@ -24,9 +25,14 @@
 			{@render rail()}
 		</nav>
 	{/if}
-	<main id="nv-shell-main" tabindex="-1" class="as-stage" data-rail={railOpen}>
-		{@render children()}
-	</main>
+	<div class="as-stage" data-rail={railOpen}>
+		{#if topbar}
+			{@render topbar()}
+		{/if}
+		<main id="nv-shell-main" tabindex="-1" class="as-main">
+			{@render children()}
+		</main>
+	</div>
 	{#if bottomBar}
 		<div class="as-bottom">
 			{@render bottomBar()}
@@ -100,6 +106,15 @@
 
 	.as-stage[data-rail='false'] {
 		margin-inline-start: var(--nv-shell-inset);
+	}
+
+	.as-main {
+		display: flex;
+		min-height: 0;
+		min-width: 0;
+		flex: 1;
+		flex-direction: column;
+		overflow: hidden;
 	}
 
 	.as-bottom {

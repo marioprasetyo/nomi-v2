@@ -64,6 +64,13 @@
 	-webkit-tap-highlight-color: transparent;
 }
 
+[data-nv-root][data-theme-switching],
+[data-nv-root][data-theme-switching] *,
+[data-nv-root][data-theme-switching] *::before,
+[data-nv-root][data-theme-switching] *::after {
+	transition: none !important;
+}
+
 @media (max-width: 640px) {
 	[data-nv-root] {
 		--nv-text-title: 16px;
@@ -272,7 +279,7 @@
 	outline-offset: 2px;
 }
 
-[data-nv-root] :is(input, textarea):focus-visible {
+[data-nv-root] :is(input, textarea):not(.outline-none):focus-visible {
 	outline: 2px solid var(--nv-accent);
 	outline-offset: -1px;
 }

@@ -1,48 +1,54 @@
 # CHAT-05 — Copy, rate, edit, retry or delete a message
 
-- **Status:** `proposed`
+- **Status:** `designed`
 - **Domain:** CHAT
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `message_retry.rs`, `message_rerun.rs`, `message_delete.rs`
-- **Preview:** none yet
+- **Preview:** `/ds`
 - **PR:** none yet
-- **E2E:** none yet
+- **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
 
 ## User story
 As a builder, I want simple actions on each message (copy, like or dislike, edit, retry, delete), so that I fix a turn without starting over.
 
 ## Acceptance
 - Actions sit in one quiet row under each reply and are reachable by keyboard.
-- Editing my message re-runs from that point and keeps the old version reachable.
-- Deleting asks for confirmation and says what else is removed.
+- Editing my message re-runs from that point and keeps the old version reachable via version stepper (`1 / 2`).
+- Deleting asks for confirmation and explains what else is removed.
 - Dislike asks one optional question about what went wrong.
 
 ## Happy path
-Not designed yet.
+1. Hover or tab to a completed reply to reveal copy, like, dislike, retry/regenerate, and delete actions.
+2. Click Like (`aria-pressed="true"`) or Dislike (opens optional feedback reason dialog/sheet).
+3. Click Edit on the latest user turn to revise and re-run; step between versions with the version control.
+4. Click Delete to inspect the impact preview dialog and confirm removal.
 
 ## States
 | State | Behaviour |
 |---|---|
-| **Empty** | Not designed yet. |
-| **Loading** | Not designed yet. |
-| **Error** | Not designed yet. |
-| **Populated** | Not designed yet. |
-| **Mobile** | Not designed yet. |
+| **Empty** | Message actions stay hidden while a turn is still streaming or empty. |
+| **Loading** | Disabled action buttons with live busy state while rerunning or deleting a message. |
+| **Error** | Plain human error toast or inline `RunStateCard` if edit/retry/delete fails, preserving draft text. |
+| **Populated** | Quiet action bar under replies, inline message editor with version switcher on edited user turns, and confirmation dialogs. |
+| **Mobile** | Long-press or tap actions open a touch-friendly bottom sheet with 44px targets and swipe-to-dismiss gesture. |
 
 ## Viewports
-- Desktop 1280×800: not designed yet.
-- Tablet 820×1180: not designed yet.
-- Mobile 390×844 and 320 reflow: not designed yet.
+- Desktop 1280×800: quiet inline action bar under each turn + centered confirmation modal.
+- Tablet 820×1180: same inline action bar with comfortable tap targets.
+- Mobile 390×844 and 320 reflow: action sheet and bottom-anchored editor with zero clipped buttons.
 
 ## Components
-None yet.
+- `src/lib/ui/blocks/ChatTurn.svelte`
+- `src/lib/ui/blocks/RunStateCard.svelte`
+- `src/lib/ui/primitives/Dialog.svelte`
+- `src/lib/ui/primitives/Button.svelte`
 
 ## Design system decisions
-- Ported from `$lib/ds`: none yet.
-- New in `$lib/ui`: none yet.
-- Route-local: none yet.
+- Ported from `$lib/ds`: `ReplyBar`, `MessageEditor`, `PhoneMessageEditor`, and `PhoneDislikeSheet` wired into the v4 thread stage with consistent token colors.
+- New in `$lib/ui`: swipe-to-dismiss `Dialog.svelte` and `RunStateCard.svelte` for failed rerun recovery.
+- Route-local: `src/lib/chat/ChatView.svelte`.
 
 ## Verification
-- [ ] Desktop, tablet and mobile in dark and light
+- [ ] Desktop, tablet and mobile in dark and light verified live
 - [ ] Every state above reachable and checked
 - [ ] Production route on `$lib/ui` with a Playwright e2e

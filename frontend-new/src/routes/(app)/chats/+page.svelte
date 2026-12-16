@@ -1,11 +1,10 @@
 <script lang="ts">
-	import { ChevronDown, FolderCheck, FolderInput, MessageSquare, Pencil, Pin, PinOff, SearchX, SquarePen, Trash2 } from '@lucide/svelte';
+	import { ChevronDown, FolderCheck, FolderInput, MessageSquare, Pencil, Pin, PinOff, Plus, SearchX, SquarePen, Trash2 } from '@lucide/svelte';
 	import { goto, invalidate } from '$app/navigation';
 	import { refreshInBackground } from '$lib/navigation/refresh';
 	import { m } from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { chatList, isWorking, type ChatListFilter, type ChatListRow as Row } from '$lib/chat/chatList';
-	import { clock as timeOf } from '$lib/chat/dates';
 	import { clock } from '$lib/clock';
 	import { callJson } from '$lib/chat/client';
 	import { chatHeader } from '$lib/chat/header.svelte';
@@ -18,16 +17,18 @@
 	import PhoneSearch from '$lib/ds/inputs/PhoneSearch.svelte';
 	import EmptyState from '$lib/ds/lists/EmptyState.svelte';
 	import ProjectEmpty from '$lib/ds/projects/ProjectEmpty.svelte';
-	import LoadError from '$lib/ds/projects/LoadError.svelte';
 	import ChatListRow from '$lib/ds/thread/ChatListRow.svelte';
 	import PhoneChatRow from '$lib/ds/thread/PhoneChatRow.svelte';
 	import MoveDialog from '$lib/ds/chat/MoveDialog.svelte';
 	import LargeTitle from '$lib/ds/chrome/LargeTitle.svelte';
 	import Fab from '$lib/ds/chrome/Fab.svelte';
 	import ThemePickerButton from '$lib/ds/chrome/ThemePickerButton.svelte';
-	import BottomSheet from '$lib/ds/overlays/BottomSheet.svelte';
 	import SheetRow from '$lib/ds/mobile/SheetRow.svelte';
 	import { phoneView } from '$lib/phone.svelte';
+	import Button from '$lib/ui/primitives/Button.svelte';
+	import Dialog from '$lib/ui/primitives/Dialog.svelte';
+	import StateBanner from '$lib/ui/blocks/StateBanner.svelte';
+	import ChatWorkspaceShell from '../ChatWorkspaceShell.svelte';
 
 	let { data } = $props();
 
@@ -60,7 +61,6 @@
 			] as const
 		).map(([value, label]) => ({ value, label, ...(data.sessions && !retrying && { count: list.counts[value] }) })),
 	);
-	const reason = $derived(data.failedAt ? m.chats_load_error_reason({ status: data.status, time: timeOf(data.failedAt, time.timeZone) }) : '');
 
 	$effect(() => {
 		if (!anyWorking) return;
@@ -80,7 +80,7 @@
 
 	async function patch(row: Row, body: Record<string, unknown>): Promise<boolean> {
 		const result = await callJson(`/chat/${row.id}/api/session`, { method: 'PATCH', body });
-		if (!result.ok) toasts.show({ kind: 'error', title: m.chat_change_failed(), detail: result.message || undefined });
+		if (!result.ok) toasts.show({ kind: 'error', title: m.chat_change_failed() });
 		else await invalidate('app:shell');
 		return result.ok;
 	}
@@ -122,7 +122,7 @@
 			() => {
 				void fetch(`/chat/${id}/api/session`, { method: 'DELETE', keepalive: true })
 					.then((response) => {
-						if (!response.ok) throw new Error(String(response.status));
+						if (!response.ok) throw new Error('delete_failed');
 						return invalidate('app:shell');
 					})
 					.catch(() => toasts.show({ kind: 'error', title: m.chat_delete_failed() }))
@@ -177,130 +177,210 @@
 	</div>
 {/snippet}
 
-{#if phone.current}
-	<div class="flex h-full flex-col overflow-hidden">
-		<div class="shrink-0 bg-bg">
-			<LargeTitle title={m.chats_title()}>
-				{#snippet trailing()}
-					<ThemePickerButton />
-				{/snippet}
-			</LargeTitle>
-			{#if !none && data.sessions}
-				<div class="px-4 pb-2.5"><PhoneSearch placeholder={m.chats_search()} bind:value={query} /></div>
-			{/if}
-		</div>
-		<div class="flex min-h-0 flex-1 flex-col overflow-y-auto pb-20">
-			{#if !data.sessions}
-				<div class="px-4 pt-4"><LoadError phone reason={reason} title={m.chats_load_error_title()} body={m.chats_load_error_body()} onretry={retry} /></div>
-			{:else if none}
-				<div class="px-4"><EmptyState icon={MessageSquare} title={m.chats_empty_title()} body={m.chats_empty_body()} action={{ label: m.nav_new_chat(), href: '/chat/new' }} /></div>
-			{:else if list.groups.length === 0}
-				<div class="px-4"><EmptyState icon={SearchX} title={m.chats_none_title()} body={m.chats_none_body({ query: query.trim() })} /></div>
-			{:else}
-				{#each list.groups as group (group.key)}
-					<section class="flex flex-col" aria-label={group.label}>
-						<h2 class="px-5 pt-3.5 pb-1 font-mono text-label tracking-label text-text-3 uppercase">{group.label}</h2>
-						{#each group.rows as row (row.id)}
-							<PhoneChatRow
-								href={row.href}
-								title={row.title}
-								preview={row.working ?? (row.line || undefined)}
-								time={row.time}
-								agent={row.agent}
-								working={row.working ? m.chats_working() : undefined}
-								more={m.chat_more_for({ title: row.title })}
-								onmore={() => (sheet = row)}
-							/>
-						{/each}
-					</section>
-				{/each}
-			{/if}
-		</div>
-		<div class="fixed right-4 bottom-14"><Fab label={m.nav_new_chat()} icon={SquarePen} iconSize={22} href="/chat/new" /></div>
-		<BottomSheet open={sheet !== null} title={sheet?.title ?? ''} subtitle={sheet?.time} onclose={() => (sheet = null)}>
-			{#if sheet}
-				{@const row = sheet}
-				<SheetRow
-					icon={row.pinned ? PinOff : Pin}
-					label={row.pinned ? m.chat_unpin_top() : m.chat_pin_top()}
-					onclick={() => {
-						const chosen = row;
-						sheet = null;
-						void pin(chosen);
-					}}
-				/>
-				{#if !row.own}
-					<span class="h-px bg-border"></span>
-					<SheetRow
-						icon={Trash2}
-						label={m.chat_delete()}
-						danger
-						onclick={() => {
-							const chosen = row;
-							sheet = null;
-							remove(chosen);
-						}}
-					/>
+<ChatWorkspaceShell
+	theme={data.theme}
+	recents={data.recents}
+	unread={data.unread}
+	usage={data.usage}
+	crew={data.crew.rows}
+	showBottomBar={true}
+>
+	{#snippet topbar()}
+		{#if !phone.current}
+			<header class="ch-topbar">
+				<div class="ch-topbar-copy">
+					<span class="ch-topbar-title">{m.chats_title()}</span>
+					{#if data.meta}
+						<span class="ch-topbar-meta">{data.meta}</span>
+					{/if}
+				</div>
+				<Button variant="primary" size="sm" href="/chat/new">
+					<Icon icon={Plus} size={14} />
+					<span>{m.nav_new_chat()}</span>
+				</Button>
+			</header>
+		{/if}
+	{/snippet}
+
+	{#if phone.current}
+		<div class="flex h-full flex-col overflow-hidden">
+			<div class="shrink-0 bg-bg">
+				<LargeTitle title={m.chats_title()}>
+					{#snippet trailing()}
+						<ThemePickerButton />
+					{/snippet}
+				</LargeTitle>
+				{#if !none && data.sessions}
+					<div class="px-4 pb-2.5"><PhoneSearch placeholder={m.chats_search()} bind:value={query} /></div>
 				{/if}
-			{/if}
-		</BottomSheet>
-	</div>
-{:else}
-	<div class="mx-auto flex w-full max-w-220 flex-col gap-4">
-		<header class="flex flex-col gap-1.5">
-			<h1 class="text-display font-medium tracking-display text-text">{m.chats_title()}</h1>
-			<p class="text-body text-text-2">{m.chats_intro()}</p>
-		</header>
-		{#if none && !retrying}
-			<ProjectEmpty icon={MessageSquare} title={m.chats_empty_title()} body={m.chats_empty_body()} action={{ label: m.nav_new_chat(), icon: SquarePen, onclick: () => goto('/chat/new') }} />
-		{:else}
-			<div class="flex items-center gap-3">
-				<div class="min-w-0 flex-1"><Search placeholder={m.chats_search()} bind:value={query} /></div>
-				<Segmented label={m.chats_filter_label()} options={filters} bind:value={filter} />
 			</div>
-			{#if retrying}
-				{@render loading()}
-			{:else if !data.sessions}
-				<LoadError {reason} title={m.chats_load_error_title()} body={m.chats_load_error_body()} onretry={retry} />
-			{:else if list.groups.length === 0}
-				{#if query.trim()}
-					<ProjectEmpty icon={SearchX} title={m.chats_none_title()} body={m.chats_none_body({ query: query.trim() })} />
+			<div class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain pb-20">
+				{#if !data.sessions}
+					<div class="px-4 pt-4">
+						<StateBanner kind="error" title={m.chats_load_error_title()} detail={m.chats_load_error_body()} actionLabel={m.action_retry()} onAction={retry} />
+					</div>
+				{:else if none}
+					<div class="px-4"><EmptyState icon={MessageSquare} title={m.chats_empty_title()} body={m.chats_empty_body()} action={{ label: m.nav_new_chat(), href: '/chat/new' }} /></div>
+				{:else if list.groups.length === 0}
+					<div class="px-4"><EmptyState icon={SearchX} title={m.chats_none_title()} body={m.chats_none_body({ query: query.trim() })} /></div>
 				{:else}
-					<ProjectEmpty icon={MessageSquare} title={m.chats_filter_none_title()} body={m.chats_filter_none_body()} action={{ label: m.chats_filter_all(), onclick: () => (filter = 'all') }} />
-				{/if}
-			{:else}
-				{#each shownGroups as group (group.key)}
-					<section class="flex flex-col" aria-label={group.label}>
-						<h2 class="flex gap-2 pb-1.5 font-mono text-label text-text-2 uppercase">{group.label}<span class="text-text-3">{group.rows.length}</span></h2>
-						<div class="flex flex-col">
+					{#each list.groups as group (group.key)}
+						<section class="flex flex-col" aria-label={group.label}>
+							<h2 class="px-5 pt-3.5 pb-1 font-mono text-label tracking-label text-text-3 uppercase">{group.label}</h2>
 							{#each group.rows as row (row.id)}
-								<ChatListRow
+								<PhoneChatRow
 									href={row.href}
 									title={row.title}
-									line={row.line || undefined}
+									preview={row.working ?? (row.line || undefined)}
 									time={row.time}
 									agent={row.agent}
-									working={row.working}
-									project={row.project}
+									working={row.working ? m.chats_working() : undefined}
 									more={m.chat_more_for({ title: row.title })}
-									menu={menuFor(row)}
-									renaming={renaming === row.id}
-									onstartrename={() => (renaming = row.id)}
-									onrename={(name) => rename(row, name)}
-									oncancelrename={() => (renaming = null)}
+									onmore={() => (sheet = row)}
 								/>
 							{/each}
-						</div>
-					</section>
-				{/each}
-				{#if earlier && !showEarlier && list.groups.length > 1}
-					<button type="button" class="inline-flex items-center gap-2 self-start rounded-xs py-0.5 text-ui text-text-2 hover:text-text" onclick={() => (showEarlier = true)}>
-						{m.chats_show_earlier({ count: earlier.rows.length })}
-						<span class="inline-flex text-text-3"><Icon icon={ChevronDown} size={12} /></span>
-					</button>
+						</section>
+					{/each}
 				{/if}
-			{/if}
-		{/if}
-	</div>
-	<MoveDialog bind:open={moveOpen} projects={data.projects} initialChosen={moving ? (sessions.find((session) => session.id === moving?.id)?.in_project_id ?? undefined) : undefined} onmove={move} />
-{/if}
+			</div>
+			<div class="fixed right-4 bottom-16 z-20"><Fab label={m.nav_new_chat()} icon={SquarePen} iconSize={22} href="/chat/new" /></div>
+			<Dialog open={sheet !== null} title={sheet?.title ?? ''} size="sm" onclose={() => (sheet = null)}>
+				{#if sheet}
+					{@const row = sheet}
+					<div class="ch-sheet-list">
+						<SheetRow
+							icon={row.pinned ? PinOff : Pin}
+							label={row.pinned ? m.chat_unpin_top() : m.chat_pin_top()}
+							onclick={() => {
+								const chosen = row;
+								sheet = null;
+								void pin(chosen);
+							}}
+						/>
+						{#if !row.own}
+							<span class="h-px bg-border"></span>
+							<SheetRow
+								icon={Trash2}
+								label={m.chat_delete()}
+								danger
+								onclick={() => {
+									const chosen = row;
+									sheet = null;
+									remove(chosen);
+								}}
+							/>
+						{/if}
+					</div>
+				{/if}
+			</Dialog>
+		</div>
+	{:else}
+		<div class="ch-scroll" data-nv-scroll>
+			<div class="mx-auto flex w-full max-w-220 flex-col gap-4">
+				<header class="flex flex-col gap-1.5">
+					<h1 class="text-display font-medium tracking-display text-text">{m.chats_title()}</h1>
+					<p class="text-body text-text-2">{m.chats_intro()}</p>
+				</header>
+				{#if none && !retrying}
+					<ProjectEmpty icon={MessageSquare} title={m.chats_empty_title()} body={m.chats_empty_body()} action={{ label: m.nav_new_chat(), icon: SquarePen, onclick: () => goto('/chat/new') }} />
+				{:else}
+					<div class="flex items-center gap-3">
+						<div class="min-w-0 flex-1"><Search placeholder={m.chats_search()} bind:value={query} /></div>
+						<Segmented label={m.chats_filter_label()} options={filters} bind:value={filter} />
+					</div>
+					{#if retrying}
+						{@render loading()}
+					{:else if !data.sessions}
+						<StateBanner kind="error" title={m.chats_load_error_title()} detail={m.chats_load_error_body()} actionLabel={m.action_retry()} onAction={retry} />
+					{:else if list.groups.length === 0}
+						{#if query.trim()}
+							<ProjectEmpty icon={SearchX} title={m.chats_none_title()} body={m.chats_none_body({ query: query.trim() })} />
+						{:else}
+							<ProjectEmpty icon={MessageSquare} title={m.chats_filter_none_title()} body={m.chats_filter_none_body()} action={{ label: m.chats_filter_all(), onclick: () => (filter = 'all') }} />
+						{/if}
+					{:else}
+						{#each shownGroups as group (group.key)}
+							<section class="flex flex-col" aria-label={group.label}>
+								<h2 class="flex gap-2 pb-1.5 font-mono text-label text-text-2 uppercase">{group.label}<span class="text-text-3">{group.rows.length}</span></h2>
+								<div class="flex flex-col">
+									{#each group.rows as row (row.id)}
+										<ChatListRow
+											href={row.href}
+											title={row.title}
+											line={row.line || undefined}
+											time={row.time}
+											agent={row.agent}
+											working={row.working}
+											project={row.project}
+											more={m.chat_more_for({ title: row.title })}
+											menu={menuFor(row)}
+											renaming={renaming === row.id}
+											onstartrename={() => (renaming = row.id)}
+											onrename={(name) => rename(row, name)}
+											oncancelrename={() => (renaming = null)}
+										/>
+									{/each}
+								</div>
+							</section>
+						{/each}
+						{#if earlier && !showEarlier && list.groups.length > 1}
+							<button type="button" class="inline-flex items-center gap-2 self-start rounded-xs py-0.5 text-ui text-text-2 hover:text-text" onclick={() => (showEarlier = true)}>
+								{m.chats_show_earlier({ count: earlier.rows.length })}
+								<span class="inline-flex text-text-3"><Icon icon={ChevronDown} size={12} /></span>
+							</button>
+						{/if}
+					{/if}
+				{/if}
+			</div>
+		</div>
+		<MoveDialog bind:open={moveOpen} projects={data.projects} initialChosen={moving ? (sessions.find((session) => session.id === moving?.id)?.in_project_id ?? undefined) : undefined} onmove={move} />
+	{/if}
+</ChatWorkspaceShell>
+
+<style>
+	.ch-topbar {
+		display: flex;
+		height: var(--nv-topbar-h);
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding-inline: 18px;
+		border-bottom: 1px solid var(--nv-border);
+		background: color-mix(in oklab, var(--nv-bg) 92%, transparent);
+		backdrop-filter: blur(12px);
+	}
+
+	.ch-topbar-copy {
+		display: flex;
+		min-width: 0;
+		align-items: baseline;
+		gap: 8px;
+	}
+
+	.ch-topbar-title {
+		font-size: var(--nv-text-body);
+		font-weight: 600;
+		color: var(--nv-text);
+	}
+
+	.ch-topbar-meta {
+		font-size: var(--nv-text-meta);
+		color: var(--nv-text-3);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.ch-scroll {
+		min-height: 0;
+		flex: 1;
+		overflow-y: auto;
+		overscroll-behavior-y: contain;
+		padding: 28px 32px 48px;
+	}
+
+	.ch-sheet-list {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+</style>

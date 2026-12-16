@@ -2,7 +2,7 @@
 
 Every user-facing flow in Nomi, one story per file in [`flows/`](flows/). Read the story before you change a page, and update it in the same PR.
 
-49 stories · 18 designed · 28 proposed · 3 building · 0 shipped
+49 stories · 28 designed · 18 proposed · 3 building · 0 shipped
 
 ## How this works
 
@@ -44,16 +44,16 @@ Every user-facing flow in Nomi, one story per file in [`flows/`](flows/). Read t
 | ID | Story | Routes | Status |
 |---|---|---|---|
 | [CHAT-01](flows/CHAT-01-send-and-watch.md) | Send a message and watch the crew work | `/(app)/chat/[id]`, `/(app)/chat/new` | `designed` |
-| [CHAT-02](flows/CHAT-02-approve-a-plan.md) | Approve a plan before the crew runs it | `/(app)/chat/[id]` | `proposed` |
-| [CHAT-03](flows/CHAT-03-text-responses.md) | Read text replies clearly: prose, code, tables and sources | `/(app)/chat/[id]` | `proposed` |
-| [CHAT-04](flows/CHAT-04-files-and-voice.md) | Attach files or speak, with honest limits | `/(app)/chat/[id]` | `proposed` |
-| [CHAT-05](flows/CHAT-05-message-actions.md) | Copy, rate, edit, retry or delete a message | `/(app)/chat/[id]` | `proposed` |
-| [CHAT-06](flows/CHAT-06-long-threads.md) | Keep long multi-crew threads under control | `/(app)/chat/[id]` | `proposed` |
-| [CHAT-07](flows/CHAT-07-weak-connection.md) | Keep working on a weak connection | `/(app)/chat/[id]` | `proposed` |
-| [CHAT-08](flows/CHAT-08-share-a-chat.md) | Share a read-only chat link | `/(app)/chat/[id]`, `/shared/[token]` | `proposed` |
-| [CHAT-09](flows/CHAT-09-specialist-cards.md) | See specialist results as clear cards | `/(app)/chat/[id]` | `proposed` |
-| [CHAT-10](flows/CHAT-10-artifact-responses.md) | Open what the crew made: files, designs, decks and builds | `/(app)/chat/[id]` | `proposed` |
-| [CHAT-11](flows/CHAT-11-honest-failures.md) | Understand when a reply fails or stops | `/(app)/chat/[id]` | `proposed` |
+| [CHAT-02](flows/CHAT-02-approve-a-plan.md) | Approve a plan before the crew runs it | `/(app)/chat/[id]` | `designed` |
+| [CHAT-03](flows/CHAT-03-text-responses.md) | Read text replies clearly: prose, code, tables and sources | `/(app)/chat/[id]` | `designed` |
+| [CHAT-04](flows/CHAT-04-files-and-voice.md) | Attach files or speak, with honest limits | `/(app)/chat/[id]` | `designed` |
+| [CHAT-05](flows/CHAT-05-message-actions.md) | Copy, rate, edit, retry or delete a message | `/(app)/chat/[id]` | `designed` |
+| [CHAT-06](flows/CHAT-06-long-threads.md) | Keep long multi-crew threads under control | `/(app)/chat/[id]` | `designed` |
+| [CHAT-07](flows/CHAT-07-weak-connection.md) | Keep working on a weak connection | `/(app)/chat/[id]` | `designed` |
+| [CHAT-08](flows/CHAT-08-share-a-chat.md) | Share a read-only chat link | `/(app)/chat/[id]`, `/shared/[token]` | `designed` |
+| [CHAT-09](flows/CHAT-09-specialist-cards.md) | See specialist results as clear cards | `/(app)/chat/[id]` | `designed` |
+| [CHAT-10](flows/CHAT-10-artifact-responses.md) | Open what the crew made: files, designs, decks and builds | `/(app)/chat/[id]` | `designed` |
+| [CHAT-11](flows/CHAT-11-honest-failures.md) | Understand when a reply fails or stops | `/(app)/chat/[id]` | `designed` |
 
 ## BUILD — Build workspace and studios
 

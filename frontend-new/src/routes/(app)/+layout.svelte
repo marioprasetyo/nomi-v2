@@ -749,4 +749,4 @@
 
 <!-- On a phone the toasts come at the top of the screen (Flow / Mobile — You & Settings, step 23),
      clear of the tab bar and the thumb; a project's workspace shows its own region. -->
-{#if !phone.current}<ToastRegion />{:else if !isWorkspace && !isV4}<PhoneToastRegion />{/if}
+{#if !phone.current}<ToastRegion />{:else if !isWorkspace}<PhoneToastRegion />{/if}
