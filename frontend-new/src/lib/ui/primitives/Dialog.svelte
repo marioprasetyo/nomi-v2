@@ -6,6 +6,7 @@
 	type Props = {
 		open?: boolean;
 		title: string;
+		subtitle?: string;
 		size?: 'sm' | 'md' | 'lg';
 		onclose?: () => void;
 		children: Snippet;
@@ -15,6 +16,7 @@
 	let {
 		open = $bindable(false),
 		title,
+		subtitle,
 		size = 'md',
 		onclose,
 		children,
@@ -30,6 +32,7 @@
 	let dragLastY = 0;
 	let dragLastTime = 0;
 	let dragOffset = 0;
+	let dragActive = false;
 
 	function close() {
 		resetDragStyles();
@@ -48,6 +51,7 @@
 		}
 		dragPointerId = -1;
 		dragOffset = 0;
+		dragActive = false;
 	}
 
 	function isSheetViewport(): boolean {
@@ -58,7 +62,7 @@
 		if (!isSheetViewport() || event.button !== 0) return false;
 		const target = event.target as HTMLElement | null;
 		if (!target) return false;
-		if (target.closest('button, a, input, textarea, select, [data-swipe-ignore]')) return false;
+		if (target.closest('button, a, input, textarea, select, label, [data-swipe-ignore]')) return false;
 		const body = target.closest('.nv-dlg-body');
 		if (body && body.scrollTop > 0) return false;
 		return true;
@@ -72,14 +76,19 @@
 		dragStartTime = performance.now();
 		dragLastTime = dragStartTime;
 		dragOffset = 0;
-		panelEl.setPointerCapture?.(event.pointerId);
-		panelEl.style.transition = 'none';
-		if (backdropEl) backdropEl.style.transition = 'none';
+		dragActive = false;
 	}
 
 	function onSheetPointerMove(event: PointerEvent) {
 		if (event.pointerId !== dragPointerId || !panelEl) return;
 		const rawDy = event.clientY - dragStartY;
+		if (!dragActive) {
+			if (Math.abs(rawDy) < 6) return;
+			dragActive = true;
+			panelEl.setPointerCapture?.(event.pointerId);
+			panelEl.style.transition = 'none';
+			if (backdropEl) backdropEl.style.transition = 'none';
+		}
 		const dy = rawDy < 0 ? rawDy * 0.2 : rawDy;
 		dragOffset = dy;
 		dragLastY = event.clientY;
@@ -94,6 +103,10 @@
 
 	function onSheetPointerUp(event: PointerEvent) {
 		if (event.pointerId !== dragPointerId || !panelEl) return;
+		const wasActive = dragActive;
+		dragPointerId = -1;
+		dragActive = false;
+		if (!wasActive) return;
 		const elapsed = Math.max(1, performance.now() - dragLastTime);
 		const totalElapsed = Math.max(1, performance.now() - dragStartTime);
 		const instantVelocity = ((event.clientY - dragLastY) / elapsed) * 1000;
@@ -101,7 +114,6 @@
 		const velocity = Math.max(instantVelocity, avgVelocity);
 		const h = Math.max(panelEl.offsetHeight, 1);
 		const shouldDismiss = dragOffset > h * 0.35 || (dragOffset > 28 && velocity > 500);
-		dragPointerId = -1;
 
 		const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 		const dur = reduced ? '140ms' : '260ms';
@@ -160,7 +172,12 @@
 				<span class="nv-dlg-grab"></span>
 			</div>
 			<div class="nv-dlg-head">
-				<h2 id={titleId} class="nv-dlg-title">{title}</h2>
+				<div class="nv-dlg-head-copy">
+					<h2 id={titleId} class="nv-dlg-title">{title}</h2>
+					{#if subtitle}
+						<p class="nv-dlg-subtitle">{subtitle}</p>
+					{/if}
+				</div>
 				<button type="button" class="nv-dlg-close" aria-label="Close dialog" onclick={close}>
 					<Icon icon={X} size={16} />
 				</button>
@@ -219,6 +236,15 @@
 		}
 	}
 
+	@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+		@starting-style {
+			.nv-dlg-panel {
+				opacity: 0;
+				transform: translateY(32px);
+			}
+		}
+	}
+
 	.nv-dlg-panel[data-size='sm'] {
 		max-width: 380px;
 	}
@@ -252,6 +278,14 @@
 		border-bottom: 1px solid var(--nv-border);
 	}
 
+	.nv-dlg-head-copy {
+		display: flex;
+		min-width: 0;
+		flex: 1;
+		flex-direction: column;
+		gap: 2px;
+	}
+
 	.nv-dlg-title {
 		margin: 0;
 		font-size: var(--nv-text-title);
@@ -260,6 +294,13 @@
 		letter-spacing: -0.01em;
 		color: var(--nv-text);
 		text-wrap: balance;
+	}
+
+	.nv-dlg-subtitle {
+		margin: 0;
+		font-size: var(--nv-text-meta);
+		line-height: 1.4;
+		color: var(--nv-text-3);
 	}
 
 	.nv-dlg-close {

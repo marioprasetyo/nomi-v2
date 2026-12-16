@@ -105,7 +105,7 @@ export async function loadShell(event: ApiEvent & { userAgent: string }, now: Da
 		timeZone,
 		usage: usage ? { card: usageCard(usage), meter: usageMeter(usage, getLocale()), account: accountLine(usage), canUpgrade: usage.can_upgrade, tokens: { used: formatTokens(usage.tokens_used), total: formatTokens(usage.plan.monthly_tokens) } } : null,
 		unread: unread?.unread ?? 0,
-		recents: recents(sessions?.sessions ?? [], now, undefined, undefined, timeZone ?? undefined),
+		recents: recents(sessions?.sessions ?? [], now, undefined, 50, timeZone ?? undefined),
 		chats: chatsCount(sessions?.sessions ?? []),
 		crew: { rows: crewRows(members), summary: crewSummary(members) },
 		chat: { enterSends: preferences?.enter_sends ?? true, startsWith: (preferences?.default_agent && crewOf(preferences.default_agent)) || null },

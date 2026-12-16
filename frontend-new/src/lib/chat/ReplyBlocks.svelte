@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Check, CornerDownRight, Info } from '@lucide/svelte';
+	import { ArrowUpRight, Calendar, Check, CornerDownRight, Eye, FileText, HardDrive, Info, Mail, Plug, ShieldCheck, Table, Unplug } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
 	import { m } from '$lib/paraglide/messages';
 	import { answersText, formText, type ReplyBlock } from '$lib/adapters/blocks';
@@ -18,7 +18,8 @@
 	import MessageArtifactCard from '$lib/ui/blocks/MessageArtifactCard.svelte';
 	import ProgressBlock from '$lib/ui/blocks/ProgressBlock.svelte';
 	import RunStateCard from '$lib/ui/blocks/RunStateCard.svelte';
-	import PhoneConnectSheet from '$lib/ds/thread/PhoneConnectSheet.svelte';
+	import Button from '$lib/ui/primitives/Button.svelte';
+	import Dialog from '$lib/ui/primitives/Dialog.svelte';
 	import { projectHref, projectLine } from './projectCard';
 	import { clock } from './dates';
 	import { callJson } from './client';
@@ -112,6 +113,13 @@
 
 	const when = (iso: string) => new Date(iso).toLocaleString(language, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone });
 	const cellText = (cell: unknown): string => (typeof cell === 'object' && cell !== null && 'value' in cell ? String((cell as { value: unknown }).value ?? '') : String(cell ?? ''));
+	const CONNECT_GLYPH: Record<string, typeof Plug> = {
+		calendar: Calendar,
+		gmail: Mail,
+		drive: HardDrive,
+		docs: FileText,
+		sheets: Table,
+	};
 </script>
 
 {#if phone}<p class="sr-only" aria-live="polite">{announce}</p>{/if}
@@ -366,16 +374,63 @@
 					onConnect={() => void goto('/settings/connections')}
 				/>
 				{#if phone && block.reason !== 'key_rejected' && block.reason !== 'service_not_allowed'}
-					<PhoneConnectSheet
+					{@const connectGlyph = CONNECT_GLYPH[block.services[0] ?? ''] ?? Plug}
+					{@const connectTitle = block.provider === 'google' ? m.phone_connect_title_google({ service: block.service }) : m.phone_connect_sheet_title({ service: block.service })}
+					<Dialog
 						open={latest && !working && connectShown[block.key] !== false}
-						agent={block.agent}
-						{agentName}
-						service={block.service}
-						provider={block.provider}
-						services={block.services}
-						resume={chatId}
-						onanswer={() => ((connectShown[block.key] = false), setTimeout(() => onanswer?.()))}
-					/>
+						title={connectTitle}
+						subtitle={m.phone_connect_needs({ agent: agentName })}
+						onclose={() => {
+							connectShown = { ...connectShown, [block.key]: false };
+						}}
+					>
+						<div class="rb-connect">
+							<div class="rb-connect-head">
+								<span class="rb-connect-badge" aria-hidden="true">
+									<Icon icon={connectGlyph} size={20} />
+								</span>
+								<p class="rb-connect-lead">{m.phone_connect_lead()}</p>
+							</div>
+							<p class="rb-connect-point">
+								<span class="rb-connect-ic"><Icon icon={Eye} size={16} /></span>
+								<span>{m.phone_connect_only()}</span>
+							</p>
+							<p class="rb-connect-point">
+								<span class="rb-connect-ic rb-connect-ic-accent"><Icon icon={ShieldCheck} size={16} /></span>
+								<span>{m.phone_connect_asks()}</span>
+							</p>
+							<p class="rb-connect-point">
+								<span class="rb-connect-ic"><Icon icon={Unplug} size={16} /></span>
+								<span>{m.phone_connect_disconnect()}</span>
+							</p>
+							{#if block.provider === 'google' || block.provider === 'github'}
+								<form method="POST" action="/settings/connections?/{block.provider}" class="rb-connect-form">
+									{#each block.services as one (one)}
+										<input type="hidden" name="service" value={one} />
+									{/each}
+									<input type="hidden" name="resume" value={chatId} />
+									<Button type="submit" variant="primary">
+										<span>{block.provider === 'google' ? m.phone_connect_with_google() : m.phone_connect_with_github()}</span>
+										<Icon icon={ArrowUpRight} size={16} />
+									</Button>
+								</form>
+							{:else}
+								<Button variant="primary" href="/settings/connections">
+									<span>{m.phone_connect_open_connections()}</span>
+									<Icon icon={ArrowUpRight} size={16} />
+								</Button>
+							{/if}
+							<Button
+								variant="secondary"
+								onclick={() => {
+									connectShown = { ...connectShown, [block.key]: false };
+									setTimeout(() => onanswer?.());
+								}}
+							>
+								{m.phone_connect_answer({ agent: agentName })}
+							</Button>
+						</div>
+					</Dialog>
 				{/if}
 			{:else if block.kind === 'stopped'}
 				<RunStateCard
@@ -535,5 +590,67 @@
 			min-height: 44px;
 			border-radius: var(--nv-r-md);
 		}
+	}
+
+	.rb-connect {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+
+	.rb-connect :global(.nv-btn) {
+		width: 100%;
+		min-height: 44px;
+	}
+
+	.rb-connect-form {
+		width: 100%;
+	}
+
+	.rb-connect-head {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+
+	.rb-connect-badge {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 44px;
+		height: 44px;
+		border-radius: 12px;
+		background: var(--nv-accent-soft);
+		color: var(--nv-accent-text);
+		flex-shrink: 0;
+	}
+
+	.rb-connect-lead {
+		margin: 0;
+		flex: 1;
+		min-width: 0;
+		font-size: 14px;
+		line-height: 1.45;
+		color: var(--nv-text);
+	}
+
+	.rb-connect-point {
+		margin: 0;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		font-size: 13.5px;
+		line-height: 1.45;
+		color: var(--nv-text-2);
+	}
+
+	.rb-connect-ic {
+		display: inline-flex;
+		flex-shrink: 0;
+		color: var(--nv-text-3);
+	}
+
+	.rb-connect-ic-accent {
+		color: var(--nv-accent-text);
 	}
 </style>

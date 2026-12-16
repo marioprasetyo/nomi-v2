@@ -44,9 +44,9 @@ As a builder, I want simple actions on each message (copy, like or dislike, edit
 - `src/lib/ui/primitives/Button.svelte`
 
 ## Design system decisions
-- Ported from `$lib/ds`: `ReplyBar`, `MessageEditor`, `PhoneMessageEditor`, and `PhoneDislikeSheet` wired into the v4 thread stage with consistent token colors.
+- Ported from `$lib/ds`: replaced legacy `ReplyBar`, `MessageEditor`, `PhoneMessageEditor`, `PhoneActionBar`, and `PhoneDislikeSheet` on primary chat routes with pure v4 `$lib/ui/` components (`ChatReplyBar`, `MobileChatActionBar`, `MobileMessageEditor`, `MobileChatSheets`) and consistent token colors.
 - New in `$lib/ui`: swipe-to-dismiss `Dialog.svelte` and `RunStateCard.svelte` for failed rerun recovery.
-- Route-local: `src/lib/chat/ChatView.svelte`.
+- Route-local: `src/lib/chat/ChatView.svelte`, `src/lib/chat/ChatReplyBar.svelte`, `src/lib/chat/MobileChatActionBar.svelte`, `src/lib/chat/MobileMessageEditor.svelte`, `src/lib/chat/MobileChatSheets.svelte`.
 
 ## Verification
 - [ ] Desktop, tablet and mobile in dark and light verified live

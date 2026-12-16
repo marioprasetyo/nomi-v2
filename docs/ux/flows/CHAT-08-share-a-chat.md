@@ -37,13 +37,14 @@ As a builder, I want to share a read-only link to a chat and choose whether atta
 - Mobile 390×844 and 320 reflow: full-width fluid column, wrapped metadata, full-width recovery action buttons.
 
 ## Components
+- `src/lib/ui/shells/PublicShell.svelte`
 - `src/lib/ui/primitives/Badge.svelte`
 - `src/lib/ui/primitives/Button.svelte`
 - `src/lib/ui/primitives/Dialog.svelte`
 
 ## Design system decisions
-- Ported from `$lib/ds`: `/shared/[token]/+page.svelte` migrated completely off legacy `$lib/ds/surfaces` onto `[data-nv-root]` v4 tokens, `Badge`, and `Button`.
-- New in `$lib/ui`: none (uses existing `Badge` and `Button` primitives).
+- Ported from `$lib/ds`: `/shared/[token]/+page.svelte` migrated completely off legacy `$lib/ds/surfaces` and `$lib/ds/thread/` onto `PublicShell.svelte`, `[data-nv-root]` v4 tokens, `Badge`, `Button`, and pure v4 markdown/file rendering (zero legacy `$lib/ds/` component imports).
+- New in `$lib/ui`: none (reuses `PublicShell`, `Badge`, and `Button`).
 - Route-local: `src/routes/shared/[token]/+page.svelte`.
 
 ## Verification

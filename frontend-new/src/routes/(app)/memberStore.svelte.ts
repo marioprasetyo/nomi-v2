@@ -5,6 +5,7 @@ import type { ModelOptions, ProjectSummary, ThinkingLevel } from '$lib/adapters/
 import type { Recent, WorkspaceRow } from '$lib/adapters/shell';
 import type { CrewId } from '$lib/ds/agents/crew';
 import { blockedReason, composeMessage, extensionOf, formatBytes, kindLabel, progressParts } from '$lib/chat/attachments';
+import { allBoundDmSessionIds, allGroupSessionIds, findDmRecent, formatGroupName, getGroupChats, mentionedAgents, rememberGroupChat } from '$lib/chat/dmThreads';
 import { startChat } from '$lib/chat/start';
 import { ComposerUploads, type Chip } from '$lib/chat/uploads.svelte';
 import { m } from '$lib/paraglide/messages';
@@ -23,7 +24,7 @@ export type MemberData = {
 	recents: Recent[];
 	projects: ProjectSummary[];
 	models: ModelOptions;
-	crew: { agent?: CrewId; name: string; role: string; state?: string }[];
+	crew: { agent?: CrewId; look?: CrewId; agentType?: string; isOwn?: boolean; name: string; role: string; state?: string }[];
 	chat: { enterSends: boolean; startsWith: CrewId | null };
 };
 
@@ -39,8 +40,121 @@ const initials = (name: string) =>
 
 const host = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
-function chatOf(recent: Recent): ChatThread {
-	return { id: recent.href, title: recent.title, roleTag: '', group: recent.kind === 'project' ? 'workspace' : 'crew', agent: recent.kind === 'project' ? 'koda' : 'nomi', updated: recent.when, unread: 0, preview: '', messages: [] };
+const CORE_CREW: CrewId[] = ['nomi', 'koda', 'dana', 'sora', 'kala'];
+const ROLE_TAG: Partial<Record<CrewId, string>> = {
+	nomi: 'Team lead',
+	koda: 'Builder',
+	dana: 'Finance',
+	sora: 'Design',
+	kala: 'Schedule',
+};
+
+function activeHomeChats(data: MemberData): ChatThread[] {
+	const recents = data.recents;
+	if (recents.length === 0) return [];
+
+	const threads: ChatThread[] = [];
+	const validChatIds = new Set(
+		recents
+			.filter((r) => r.kind === 'chat' && r.href.startsWith('/chat/'))
+			.map((r) => r.href.slice('/chat/'.length)),
+	);
+	const boundDmIds = allBoundDmSessionIds(validChatIds);
+	const groupIds = allGroupSessionIds(validChatIds);
+
+	for (const recent of recents) {
+		if (recent.kind === 'project') {
+			threads.push({
+				id: recent.href,
+				title: recent.title,
+				roleTag: 'App room',
+				group: 'workspace',
+				agent: 'koda',
+				updated: recent.when,
+				unread: 0,
+				preview: 'App building room',
+				messages: [],
+			});
+		}
+	}
+
+	for (const group of getGroupChats(validChatIds)) {
+		const recent = recents.find((r) => r.href === `/chat/${group.id}`);
+		threads.push({
+			id: `/chat/${group.id}`,
+			title: group.name,
+			roleTag: 'Group',
+			group: 'crew',
+			agent: group.agents[0] ?? 'nomi',
+			members: group.agents.slice(0, 3),
+			updated: recent?.when ?? '',
+			unread: 0,
+			preview: recent?.title ?? 'Group chat',
+			messages: [],
+		});
+	}
+
+	const fallbackNomiDm =
+		recents.find((r) => {
+			if (r.kind !== 'chat' || !r.href.startsWith('/chat/')) return false;
+			const sid = r.href.slice('/chat/'.length);
+			return !boundDmIds.has(sid) && !groupIds.has(sid);
+		}) ?? null;
+
+	const crewById = new Map<CrewId, MemberData['crew'][number]>();
+	for (const member of data.crew) {
+		if (member.agent) crewById.set(member.agent, member);
+	}
+
+	const orderedMembers: MemberData['crew'] = [];
+	const seen = new Set<string>();
+	for (const id of CORE_CREW) {
+		const m = crewById.get(id);
+		if (m) {
+			orderedMembers.push(m);
+			seen.add(m.name.toLowerCase());
+		}
+	}
+	for (const member of data.crew) {
+		if (member.agent || seen.has(member.name.toLowerCase())) continue;
+		orderedMembers.push(member);
+		seen.add(member.name.toLowerCase());
+	}
+
+	for (const member of orderedMembers) {
+		const isCustom = !member.agent;
+		const cid: CrewId = member.agent ?? member.look ?? 'koda';
+		const dmKey = isCustom ? member.name : cid;
+		const dmRecent = findDmRecent(dmKey, recents) ?? (cid === 'nomi' && !isCustom ? fallbackNomiDm : null);
+		if (!dmRecent) continue;
+		threads.push({
+			id: dmRecent.href,
+			title: member.name,
+			roleTag: isCustom ? 'Custom' : (ROLE_TAG[cid] ?? ''),
+			group: 'crew',
+			agent: cid,
+			updated: dmRecent.when,
+			unread: 0,
+			preview: member.state ?? dmRecent.title,
+			messages: [],
+		});
+	}
+
+	if (threads.length === 0 && fallbackNomiDm) {
+		threads.push({
+			id: fallbackNomiDm.href,
+			title: 'Nomi',
+			roleTag: 'Team lead',
+			group: 'crew',
+			agent: 'nomi',
+			updated: fallbackNomiDm.when,
+			unread: 0,
+			preview: fallbackNomiDm.title,
+			messages: [],
+		});
+	}
+
+	return threads;
 }
 
 function modelsOf(options: ModelOptions): ModelOption[] {
@@ -93,7 +207,7 @@ export class MemberStore extends NomiRedesignStore {
 		super();
 		this.inbox = [];
 		this.selectedThinking = 'Medium';
-		this.voiceInput = false;
+		this.voiceInput = true;
 		this.uploads = new ComposerUploads({
 			announce: ({ kind, name }) => (this.uploadNote = kind === 'uploaded' ? m.files_live_uploaded({ name }) : kind === 'failed' ? m.files_live_failed({ name }) : m.files_live_rejected({ name })),
 			discard: (id) => void fetch(`/attachments/${id}`, { method: 'DELETE', keepalive: true }).catch(() => undefined),
@@ -109,7 +223,7 @@ export class MemberStore extends NomiRedesignStore {
 		this.planCard = data.usage ? { title: data.usage.plan, share: data.usage.used, usage: data.usage.share, reset: data.usage.resets } : null;
 		this.workspaces = data.workspaces.map((ws) => ({ name: ws.name, meta: ws.meta }));
 		this.activeWorkspace = data.projectsWorkspace?.name ?? data.workspaces[0]?.name ?? '';
-		this.chats = data.recents.map(chatOf);
+		this.chats = activeHomeChats(data);
 		this.apps = data.projects.map((project) => appOf(project, this.activeWorkspace));
 		this.crew = data.crew.flatMap((member) => (member.agent ? [{ id: member.agent, name: member.name, role: member.role, specialty: member.role, status: member.state ? ('working' as const) : ('idle' as const) }] : []));
 		this.enterSends = data.chat.enterSends;
@@ -226,10 +340,25 @@ export class MemberStore extends NomiRedesignStore {
 
 	async startNewChat(text: string) {
 		this.streaming = true;
+		const crewLookup = (this.data?.crew ?? []).flatMap((member) => {
+			const mascot = member.agent ?? member.look;
+			return mascot ? [{ agent: mascot, name: member.name }] : [];
+		});
+		const mentioned = mentionedAgents(text, crewLookup);
 		const started = await startChat(this.#withFiles(text), { model: this.selectedModel || null, thinking: this.selectedThinking.toLowerCase() as ThinkingLevel });
 		this.streaming = false;
 		if (started.kind === 'opened') {
 			this.uploads?.clear();
+			const sessionId = started.href.startsWith('/chat/') ? started.href.slice('/chat/'.length) : '';
+			if (sessionId && mentioned.length >= 2) {
+				rememberGroupChat(
+					sessionId,
+					mentioned.map((a) => a.agent),
+					formatGroupName(mentioned.map((a) => a.name)),
+					mentioned.map((a) => a.name),
+					true,
+				);
+			}
 			return void goto(started.href);
 		}
 		this.toast(m.home_start_failed(), started.kind === 'offline' ? m.home_start_offline() : started.kind === 'failed' ? started.message || undefined : undefined);

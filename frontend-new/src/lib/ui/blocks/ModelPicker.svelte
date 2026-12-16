@@ -217,10 +217,10 @@
 			aria-haspopup="menu"
 			onclick={() => (open = !open)}
 		>
-			<Icon icon={Cpu} size={13} />
+			<span class="mp-trigger-ic" aria-hidden="true"><Icon icon={Cpu} size={13} /></span>
 			<span class="mp-trigger-name">{currentLabel}</span>
 			<span class="mp-trigger-think">{selectedThinking}</span>
-			<Icon icon={ChevronDown} size={12} />
+			<span class="mp-trigger-ic" aria-hidden="true"><Icon icon={ChevronDown} size={12} /></span>
 		</button>
 
 		{#if open}
@@ -271,7 +271,14 @@
 		}
 	}
 
+	.mp-trigger-ic {
+		display: inline-flex;
+		flex-shrink: 0;
+		align-items: center;
+	}
+
 	.mp-trigger-name {
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

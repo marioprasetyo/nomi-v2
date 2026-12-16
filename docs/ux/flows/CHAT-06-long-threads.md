@@ -12,9 +12,9 @@
 As a builder in a long thread with several crew members, I want to see hand-offs, rename, pin or summarise the thread and stop everyone at once, so that I stay in charge.
 
 ## Acceptance
-- Hand-offs between crew show who passed what to whom (`CrewActionCard kind="handoff"`).
-- Compacted history shows as a clean single-line summary pill (`RunStateCard kind="compacted"`).
-- Rename (`F2` or menu), Pin, Move, Export, Share, and Delete live in the desktop `ctb-bar` Chat options menu and mobile action sheet.
+- Hand-offs between crew show who passed what to whom (`CrewActionCard`) and multi-crew threads hydrate server-side as named Groups with overlapping live mascots and a Group Members popover/sheet (`Add crew` / `Open 1:1 DM`).
+- Compacted history shows as a clean single-line summary pill (`RunStateCard`).
+- Rename (`F2` or menu), Pin, Move, Export, Share, and Delete live in the desktop header Chat options menu and mobile `MobileChatSheets` action sheet.
 - Loading older messages preserves scroll position with zero jump, and `Jump to latest` is smoothly interruptible.
 
 ## Happy path

@@ -6,16 +6,16 @@
 - **Backend:** `home.rs`, `sessions.rs`, `showcase.rs`, `model_options.rs`
 - **Preview:** `/redesign`
 - **PR:** none yet
-- **E2E:** none yet
+- **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
 
 ## User story
 As a builder opening Nomi, I want one composer where I say what I want (app, deck or chat) and pick the model, so that I go from idea to work in seconds.
 
 ## Acceptance
 - The composer is the first thing on Home and is focused on desktop.
-- App, Deck and Chat modes change the button label ("Build app", "Create deck", "Ask Nomi").
-- Starter chips and three community builds fill or remix a prompt.
-- Submitting opens the right place: Build for apps and decks, Chat for questions.
+- App, Deck and Chat modes change the button label ("Build app", "Create deck", "Ask Nomi"), and users can attach files (picker or drag-and-drop), dictate by voice (`VoiceDictation`), or `@` mention any crew member directly.
+- The Home sidebar includes a `[ Crew | App ]` switcher and lists only active chats, groups, and project rooms (never cold crew placeholders).
+- Starter chips and three community builds fill or remix a prompt; submitting opens Build for apps and decks or Chat for questions.
 
 ## Happy path
 1. Read the greeting ("What are we building, Budi?").
@@ -27,16 +27,16 @@ As a builder opening Nomi, I want one composer where I say what I want (app, dec
 ## States
 | State | Behaviour |
 |---|---|
-| **Empty** | First visit: greeting, composer, starter chips and community builds. The button stays disabled until there is text. |
-| **Loading** | Not designed yet: community builds and recent apps while they load. |
-| **Error** | Not designed yet: prompt failed to send (keep the draft) and community builds failed to load. |
-| **Populated** | Workspace pill, "My apps" menu and recent work. |
-| **Mobile** | Icon-only mode chips, stacked composer footer, sideways-scrolling starter chips, community grid 2 then 1 column. |
+| **Empty** | First visit: greeting, composer, starter chips and community builds; sidebar shows a calm "No active chats yet" empty cue. The send button stays disabled until there is text. |
+| **Loading** | Instant SSR Home shell with v4 `Skeleton` placeholders in the sidebar and search palette while workspace threads hydrate. |
+| **Error** | `StateBanner` (`kind="error"`) or inline upload chip retry with plain human copy and draft preserved — zero raw HTTP status numbers. |
+| **Populated** | Workspace pill, "My apps" menu, `[ Crew | App ]` sidebar switcher with active DMs, groups, and project rooms, `@` crew mention picker, drag-and-drop `FileDropOverlay`, and real voice dictation. |
+| **Mobile** | Edge-to-edge `100dvh` canvas with floating glassy topbar (`[=]` slide-out `MobileDrawer`, centered workspace pill, Inbox & Search), snap-scrolling starter chips, 16px inputs, and single-column community cards under 440px (no 5-tab bottom bar). |
 
 ## Viewports
 - Desktop 1280×800: shell rail plus a centred composer, 3 community cards.
 - Tablet 820×1180: sidebar as overlay, 2-column cards.
-- Mobile 390×844 and 320 reflow: full-bleed, tab bar, 1-column cards under 440px.
+- Mobile 390×844 and 320 reflow: full-bleed with 1:1 swipeable slide-out `MobileDrawer` (Muse thumb bar, 3-col Crew mascot tiles, Groups, Project rooms, inline usage meter), 1-column cards under 440px.
 
 ## Components
 - `src/lib/ui/shells/AppShell.svelte`
@@ -52,7 +52,7 @@ As a builder opening Nomi, I want one composer where I say what I want (app, dec
 - Route-local: Home greeting and workspace pill.
 
 ## Notes from the preview
-- Attach and voice are stubs in the preview (fixed sample file, toast only).
+- Production Home (`/(app)`) wires real file uploads (`ComposerUploads` + drag-and-drop `FileDropOverlay`), `@` crew mention picker, and `VoiceDictation` when supported by the browser; `/redesign` preview keeps demo stubs when no upload store is attached.
 
 ## Verification
 - [ ] Desktop, tablet and mobile in dark and light in the preview

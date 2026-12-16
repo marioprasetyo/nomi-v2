@@ -2,7 +2,7 @@
 
 Every user-facing flow in Nomi, one story per file in [`flows/`](flows/). Read the story before you change a page, and update it in the same PR.
 
-49 stories · 28 designed · 18 proposed · 3 building · 0 shipped
+51 stories · 31 designed · 16 proposed · 4 building · 0 shipped
 
 ## How this works
 
@@ -37,7 +37,7 @@ Every user-facing flow in Nomi, one story per file in [`flows/`](flows/). Read t
 | [HOME-02](flows/HOME-02-crew-list.md) | Chat with any crew member directly | `/(app)/chats` | `designed` |
 | [HOME-03](flows/HOME-03-command-palette.md) | Jump anywhere with ⌘K | `/(app)` | `designed` |
 | [HOME-04](flows/HOME-04-switch-workspace.md) | Switch between personal and client workspaces | `/(app)`, `/(app)/settings/workspaces` | `designed` |
-| [HOME-05](flows/HOME-05-custom-crew.md) | Create and tune my own crew member | `/(app)/settings/crew` | `proposed` |
+| [HOME-05](flows/HOME-05-custom-crew.md) | Create and tune my own crew member | `/(app)/settings/crew` | `designed` |
 
 ## CHAT — Chat with the crew
 

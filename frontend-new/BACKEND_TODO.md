@@ -554,3 +554,13 @@ Found while moving the auth screens to v4 (2026-12-14).
 - **Until then:** Admin → Plans exposes all existing backend entitlement fields (`max_projects`, `max_storage_mb`, `sandbox_size`, `custom_domain`, `max_orgs`, `max_org_members`, `max_custom_crew`, `all_models`/`model_ids`, `monthly_tokens`, `price_idr`, `promo_*`), and admins list published-app / sandbox-hour notes in the plan's `features` bullets rendered on `/first-run` and `/settings/plan`.
 
 Found while wiring Admin → Plans and the onboarding paywall (2026-12-16).
+
+### Per-agent persistent 1-on-1 DMs and Hermes-style per-agent RAG memory
+- **Needed by:** *Chat Messenger v4* (`CHAT-01`, `CHAT-03`, `CHAT-05`): clicking a crew member (`Nomi`, `Koda`, `Dana`, `Sora`, `Kala`, or any custom agent) always resumes that agent's single persistent 1-on-1 thread instead of creating a new empty session, and each agent maintains persistent long-term RAG memory across turns.
+- **Why:** Users expect 1-on-1 agent conversations to work like persistent teammates (Grok Bot / Construct / Hermes Agent): returning to Dana continues their ongoing finance thread with persistent memory of their accounts, suppliers, and rules, without creating duplicate chats or losing agent-specific context across devices.
+- **What exists today:** `GET /api/sessions` returns flat chat sessions (`project_id`, `in_project_id`, `last_message`), `POST /api/sessions` always creates a new session, and `memory_items` (`routes/memory.rs`) already stores pgvector embeddings with `learned_by` plus a single user-wide `memory_profiles` row.
+- **Proposed contract:**
+  - `GET /api/agents/:type/dm` → `200 { session_id, created: bool, memory_count: number }` (unique `(user_id, dm_agent_type)` column on `sessions`, lazily created or returned).
+  - Per-agent scoped Hermes-style RAG memory: `agent_memory_profiles(user_id, agent_type, text, tokens, updated_at)` plus pgvector recall that merges agent-scoped memories (`learned_by = :agent_type`) with high-weight shared user facts, updated asynchronously after each DM turn.
+  - `GET /api/agents/:type/memory` → `200 { profile: { text, updated_at } | null, memories: MemoryItemResponse[] }` and `DELETE /api/agents/:type/memory/:memory_id` → `204`.
+- **Until then:** `frontend-new/` binds and resumes each agent's 1-on-1 DM session client-side against existing `sessions` (`src/lib/chat/dmThreads.ts`) so clicking an agent reopens its existing thread in the same browser without duplicating chats; per-agent memory inspector UI waits for `GET /api/agents/:type/memory`.

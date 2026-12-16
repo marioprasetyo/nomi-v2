@@ -1,372 +1,261 @@
 <script lang="ts">
-	import { ArrowLeft, Download, FolderInput, MoreHorizontal, Pencil, Pin, PinOff, Share, Trash2 } from '@lucide/svelte';
+	import { browser } from '$app/environment';
 	import { m } from '$lib/paraglide/messages';
+	import { crewIdOf } from '$lib/adapters/chat';
+	import { CREW, type CrewId } from '$lib/ds/agents/crew';
 	import { chatHeader, type ChatAction } from '$lib/chat/header.svelte';
+	import { GROUPS_CHANGED_EVENT, formatGroupName, getDmAgentForSession, getGroupChat, rememberGroupChat } from '$lib/chat/dmThreads';
 	import ChatView from '$lib/chat/ChatView.svelte';
-	import Icon from '$lib/ds/foundations/Icon.svelte';
-	import Button from '$lib/ui/primitives/Button.svelte';
+	import ChatTopBar from '../../ChatTopBar.svelte';
 	import ChatWorkspaceShell from '../../ChatWorkspaceShell.svelte';
+	import CustomAgentDialog, { type ManagedAgent } from '../../CustomAgentDialog.svelte';
 	import SupportSubChatsView from './SupportSubChatsView.svelte';
+
+	const VALID_CREW = new Set<string>(CREW.map((c) => c.id));
 
 	let { data } = $props();
 
 	const header = chatHeader();
 	const id = $derived(data.chat.id);
 	const title = $derived(header.shown(id, 'title', data.chat.title));
-	const meta = $derived(header.shown(id, 'meta', data.chat.meta));
 	const pinned = $derived(header.shown(id, 'pinned', data.chat.pinned));
 	const linkedProject = $derived(header.sessionId === id ? header.project : null);
+	const filedProject = $derived(
+		data.chat.inProjectId ? data.projects.find((p) => p.id === data.chat.inProjectId) ?? null : null,
+	);
+	const activeApp = $derived(
+		linkedProject
+			? { name: linkedProject.name, href: linkedProject.href }
+			: filedProject
+				? { name: filedProject.name, href: `/projects/${filedProject.id}` }
+				: null,
+	);
+	const working = $derived(Boolean(header.crew.working));
 
-	let menuOpen = $state(false);
+	let groupTick = $state(0);
+	$effect(() => {
+		if (!browser) return;
+		const onGroupsChanged = () => {
+			groupTick += 1;
+		};
+		window.addEventListener(GROUPS_CHANGED_EVENT, onGroupsChanged);
+		return () => window.removeEventListener(GROUPS_CHANGED_EVENT, onGroupsChanged);
+	});
+
+	const groupEntry = $derived.by(() => {
+		void groupTick;
+		return getGroupChat(id);
+	});
+	const dmKey = $derived(groupEntry ? null : getDmAgentForSession(id));
+	const dmCrewId = $derived<CrewId | null>(dmKey && VALID_CREW.has(dmKey) ? (dmKey as CrewId) : null);
+	const dmCustomMember = $derived(
+		dmKey && !dmCrewId ? data.crew.rows.find((row) => row.name.toLowerCase() === dmKey.toLowerCase()) : undefined,
+	);
+	let manageOpen = $state(false);
+	const managedAgent = $derived<ManagedAgent | null>(
+		dmCustomMember?.isOwn && dmCustomMember.agentType
+			? {
+					agentType: dmCustomMember.agentType,
+					name: dmCustomMember.name,
+					role: dmCustomMember.role,
+					look: dmCustomMember.look ?? 'koda',
+					shape: dmCustomMember.shape,
+					tone: dmCustomMember.tone,
+				}
+			: null,
+	);
+
+	function mascotOf(name: string | null | undefined): CrewId {
+		if (!name) return 'nomi';
+		const lower = name.trim().toLowerCase();
+		const match = data.crew.rows.find((row) => row.name.toLowerCase() === lower);
+		if (match?.agent) return match.agent;
+		if (match?.look) return match.look;
+		return crewIdOf(name);
+	}
+
+	const participants = $derived.by<CrewId[]>(() => {
+		if (groupEntry) {
+			return groupEntry.agents;
+		}
+		if (dmCustomMember) {
+			return [dmCustomMember.look ?? 'koda'];
+		}
+		const list: CrewId[] = [];
+		const add = (name: string | null | undefined) => {
+			if (!name) return;
+			const cid = mascotOf(name);
+			if (!list.includes(cid)) list.push(cid);
+		};
+		if (dmCrewId && !list.includes(dmCrewId)) list.push(dmCrewId);
+		for (const msg of data.messages) {
+			if (msg.sender !== 'user') add(msg.agent_display_name);
+		}
+		for (const name of header.crew.replied) add(name);
+		if (header.crew.working) add(header.crew.working);
+		if (list.length === 0) list.push('nomi');
+		return list;
+	});
+
+	const primaryAgent = $derived<CrewId>(
+		dmCrewId ?? (dmCustomMember ? (dmCustomMember.look ?? 'koda') : header.crew.working ? mascotOf(header.crew.working) : (participants.at(-1) ?? 'nomi')),
+	);
+
+	const crewName = (cid: CrewId) =>
+		data.crew.rows.find((row) => row.agent === cid)?.name ?? CREW.find((c) => c.id === cid)?.name ?? 'Nomi';
+
+	const HIDDEN_ADDABLE = new Set<string>(['personality', 'supervisor']);
+
+	const groupMembers = $derived.by(() => {
+		const names = groupEntry?.memberNames;
+		if (groupEntry && names?.length) {
+			return names.map((name, idx) => {
+				const row = data.crew.rows.find((r) => r.name.toLowerCase() === name.toLowerCase());
+				return {
+					agent: row?.agent ?? row?.look ?? groupEntry.agents[idx] ?? 'nomi',
+					shape: row?.shape,
+					tone: row?.tone,
+					name: row?.name ?? name,
+					role: row?.role,
+				};
+			});
+		}
+		return participants.map((cid) => {
+			const row = data.crew.rows.find((r) => r.agent === cid);
+			return {
+				agent: cid,
+				shape: row?.shape,
+				tone: row?.tone,
+				name: row?.name ?? crewName(cid),
+				role: row?.role,
+			};
+		});
+	});
+
+	const addableCrew = $derived.by(() => {
+		const present = new Set(groupMembers.map((member) => member.name.toLowerCase()));
+		return data.crew.rows
+			.filter((row) => (!row.agent || !HIDDEN_ADDABLE.has(row.agent)) && !present.has(row.name.toLowerCase()))
+			.map((row) => ({
+				agent: row.agent ?? row.look ?? 'koda',
+				shape: row.shape,
+				tone: row.tone,
+				name: row.name,
+				role: row.role,
+			}));
+	});
+
+	const agentLabel = $derived.by(() => {
+		if (groupEntry) return groupEntry.name;
+		if (dmCustomMember) return dmCustomMember.name;
+		if (dmKey && !dmCrewId) return dmKey;
+		if (participants.length > 1) {
+			const names = participants.slice(0, 2).map(crewName);
+			return participants.length > 2 ? `${names.join(', ')} +${participants.length - 2}` : names.join(' & ');
+		}
+		return crewName(primaryAgent);
+	});
+
+	const activeDmAgent = $derived(
+		participants.length <= 1 && !groupEntry
+			? { id: primaryAgent, name: agentLabel, custom: Boolean(dmCustomMember) }
+			: null,
+	);
+
+	$effect(() => {
+		if (!groupEntry && participants.length > 1) {
+			const names = participants.map(crewName);
+			rememberGroupChat(id, participants, formatGroupName(names), names, false);
+		}
+	});
+
 	let editValue = $state('');
-	let renameInput = $state<HTMLInputElement>();
 
 	$effect(() => {
 		if (header.renaming) {
 			editValue = title;
-			requestAnimationFrame(() => {
-				renameInput?.focus();
-				renameInput?.select();
-			});
 		}
 	});
 
-	function commitRename() {
-		const next = editValue.trim();
-		if (next) header.handlers?.rename(next);
+	function commitRename(nextRaw: string) {
+		const next = nextRaw.trim();
 		header.renaming = false;
-	}
-
-	function pick(action: ChatAction) {
-		menuOpen = false;
-		header.handlers?.pick(action);
-	}
-
-	function onkeydown(event: KeyboardEvent) {
-		if (menuOpen && event.key === 'Escape') {
-			event.preventDefault();
-			menuOpen = false;
+		if (next && next !== title) {
+			header.handlers?.rename(next);
 		}
+	}
+
+	function onAction(action: ChatAction) {
+		header.handlers?.pick(action);
 	}
 </script>
 
-<svelte:window {onkeydown} />
 <svelte:head><title>{title} · {m.app_name()}</title></svelte:head>
 
 <ChatWorkspaceShell
 	theme={data.theme}
+	personName={data.person.name}
 	recents={data.recents}
 	unread={data.unread}
 	usage={data.usage}
 	crew={data.crew.rows}
+	streaming={working}
 	showBottomBar={false}
 >
 	{#snippet topbar()}
 		{#if data.chat.chatType !== 'support_parent'}
-			<header class="ctb-bar">
-				<div class="ctb-left">
-					{#if data.chat.parentSessionId}
-						<a href="/chat/{data.chat.parentSessionId}" class="ctb-parent">
-							<Icon icon={ArrowLeft} size={14} />
-							<span>{data.chat.parentTitle ?? 'Back'}</span>
-						</a>
-					{/if}
-					{#if header.renaming}
-						<form
-							class="ctb-rename-form"
-							onsubmit={(e) => {
-								e.preventDefault();
-								commitRename();
-							}}
-						>
-							<input
-								bind:this={renameInput}
-								bind:value={editValue}
-								type="text"
-								aria-label={m.rename_label()}
-								class="ctb-rename-input"
-								onblur={commitRename}
-								onkeydown={(e) => {
-									if (e.key === 'Escape') {
-										e.preventDefault();
-										header.renaming = false;
-									}
-								}}
-							/>
-						</form>
-					{:else}
-						<div class="ctb-titles">
-							<span class="ctb-title">{title}</span>
-							{#if meta}
-								<span class="ctb-meta">{meta}</span>
-							{/if}
-						</div>
-					{/if}
-				</div>
-
-				<div class="ctb-right">
-					{#if linkedProject}
-						<a href={linkedProject.href} class="ctb-project" aria-label="Open {linkedProject.name}">{linkedProject.name}</a>
-					{/if}
-					<Button variant="secondary" size="sm" onclick={() => header.handlers?.share()}>
-						<Icon icon={Share} size={13} />
-						<span>{m.chat_share()}</span>
-					</Button>
-					<div class="ctb-menu-wrap">
-						<button
-							type="button"
-							class="ctb-more"
-							aria-label={m.chat_options()}
-							aria-haspopup="menu"
-							aria-expanded={menuOpen}
-							onclick={() => (menuOpen = !menuOpen)}
-						>
-							<Icon icon={MoreHorizontal} size={16} />
-						</button>
-						{#if menuOpen}
-							<div class="ctb-backdrop" role="presentation" onclick={() => (menuOpen = false)}></div>
-							<div class="ctb-menu" role="menu" aria-label={m.chat_options()}>
-								<button type="button" role="menuitem" class="ctb-item" onclick={() => pick('rename')}>
-									<Icon icon={Pencil} size={14} />
-									<span>{m.chat_rename()}</span>
-								</button>
-								<button type="button" role="menuitem" class="ctb-item" onclick={() => pick('pin')}>
-									<Icon icon={pinned ? PinOff : Pin} size={14} />
-									<span>{pinned ? m.chat_unpin() : m.chat_pin()}</span>
-								</button>
-								<button type="button" role="menuitem" class="ctb-item" onclick={() => pick('move')}>
-									<Icon icon={FolderInput} size={14} />
-									<span>{m.chat_move()}</span>
-								</button>
-								<button type="button" role="menuitem" class="ctb-item" onclick={() => pick('export')}>
-									<Icon icon={Download} size={14} />
-									<span>{m.chat_export()}</span>
-								</button>
-								<button type="button" role="menuitem" class="ctb-item" onclick={() => pick('share')}>
-									<Icon icon={Share} size={14} />
-									<span>{m.chat_share()}</span>
-								</button>
-								<span class="ctb-divider" role="separator"></span>
-								<button type="button" role="menuitem" class="ctb-item ctb-danger" onclick={() => pick('delete')}>
-									<Icon icon={Trash2} size={14} />
-									<span>{m.chat_delete()}</span>
-								</button>
-							</div>
-						{/if}
-					</div>
-				</div>
-			</header>
+			<div class="chat-desktop-bar">
+				<ChatTopBar
+					agent={primaryAgent}
+					shape={dmCustomMember?.shape}
+					tone={dmCustomMember?.tone}
+					label={agentLabel}
+					srTitle={title}
+					{participants}
+					{groupMembers}
+					{addableCrew}
+					{crewName}
+					{working}
+					parentBack={data.chat.parentSessionId ? { href: `/chat/${data.chat.parentSessionId}`, label: data.chat.parentTitle ?? 'Back' } : null}
+					{activeApp}
+					canLinkApp={data.projects.length > 0}
+					canShare
+					{pinned}
+					hasProjects={data.projects.length > 0}
+					renaming={header.renaming}
+					bind:renameValue={editValue}
+					customAgent={Boolean(managedAgent)}
+					onManageAgent={managedAgent ? () => (manageOpen = true) : undefined}
+					onAddCrew={(name) => header.handlers?.mention?.(name)}
+					{onAction}
+					onRenameCommit={commitRename}
+					onRenameCancel={() => (header.renaming = false)}
+				/>
+			</div>
 		{/if}
 	{/snippet}
 
 	{#if data.chat.chatType === 'support_parent'}
-		<SupportSubChatsView {title} sessions={data.subSessions ?? []} />
+		<SupportSubChatsView title={data.chat.title} sessions={data.subSessions} />
 	{:else}
-
-		<div class="ctb-body">
-			<ChatView {data} />
-		</div>
+		{#key id}
+			<ChatView
+				{data}
+				dmAgent={activeDmAgent}
+				groupTitle={groupEntry ? groupEntry.name : agentLabel}
+				{groupMembers}
+				{addableCrew}
+				onManageCrew={managedAgent ? () => (manageOpen = true) : undefined}
+				placeholder="Ask {agentLabel}…"
+			/>
+		{/key}
 	{/if}
+	<CustomAgentDialog bind:open={manageOpen} agent={managedAgent} sessionId={id} onclose={() => (manageOpen = false)} />
 </ChatWorkspaceShell>
 
 <style>
-	.ctb-bar {
-		display: flex;
-		height: var(--nv-topbar-h);
-		flex-shrink: 0;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-		padding-inline: 18px;
-		border-bottom: 1px solid var(--nv-border);
-		background: color-mix(in oklab, var(--nv-bg) 92%, transparent);
-		backdrop-filter: blur(12px);
-	}
-
-	.ctb-left,
-	.ctb-right {
-		display: flex;
-		min-width: 0;
-		align-items: center;
-		gap: 8px;
-	}
-
-	.ctb-right {
-		flex-shrink: 0;
-	}
-
-	.ctb-parent {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		padding: 4px 8px;
-		border-radius: var(--nv-r-sm);
-		color: var(--nv-text-2);
-		font-size: var(--nv-text-meta);
-		text-decoration: none;
-	}
-
-	.ctb-titles {
-		display: flex;
-		min-width: 0;
-		align-items: baseline;
-		gap: 8px;
-	}
-
-	.ctb-title {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-size: var(--nv-text-body);
-		font-weight: 600;
-		color: var(--nv-text);
-	}
-
-	.ctb-meta {
-		flex-shrink: 0;
-		font-size: var(--nv-text-meta);
-		color: var(--nv-text-3);
-	}
-
-	.ctb-rename-form {
-		display: flex;
-		min-width: 0;
-		flex: 1;
-	}
-
-	.ctb-rename-input {
-		width: 280px;
-		max-width: 100%;
-		height: 32px;
-		padding: 0 10px;
-		border-radius: var(--nv-r-sm);
-		border: 1px solid var(--nv-accent);
-		background: var(--nv-surface);
-		color: var(--nv-text);
-		font-size: var(--nv-text-body);
-		outline: none;
-		box-shadow: 0 0 0 3px var(--nv-accent-soft);
-	}
-
-	.ctb-project {
-		display: inline-flex;
-		height: 28px;
-		align-items: center;
-		padding: 0 10px;
-		border-radius: var(--nv-r-pill);
-		border: 1px solid var(--nv-border);
-		background: var(--nv-surface);
-		color: var(--nv-text-2);
-		font-size: var(--nv-text-meta);
-		font-weight: 500;
-		text-decoration: none;
-	}
-
-	.ctb-menu-wrap {
-		position: relative;
-	}
-
-	.ctb-more {
-		display: inline-flex;
-		width: 32px;
-		height: 32px;
-		align-items: center;
-		justify-content: center;
-		border-radius: var(--nv-r-sm);
-		border: 1px solid var(--nv-border);
-		background: var(--nv-surface);
-		color: var(--nv-text-2);
-		cursor: pointer;
-		touch-action: manipulation;
-		transition: background var(--nv-dur-fast) ease, color var(--nv-dur-fast) ease, transform var(--nv-dur-fast) var(--nv-ease-out);
-	}
-
-	.ctb-more:active {
-		transform: scale(0.95);
-	}
-
-	@media (hover: hover) and (pointer: fine) {
-		.ctb-more:hover {
-			background: var(--nv-surface-hover);
-			color: var(--nv-text);
-		}
-	}
-
-	.ctb-backdrop {
-		position: fixed;
-		inset: 0;
-		z-index: 40;
-	}
-
-	.ctb-menu {
-		position: absolute;
-		top: calc(100% + 6px);
-		right: 0;
-		z-index: 50;
-		display: flex;
-		min-width: 196px;
-		flex-direction: column;
-		gap: 2px;
-		padding: 5px;
-		border-radius: var(--nv-r-md);
-		border: 1px solid var(--nv-border-strong);
-		background: var(--nv-elevated);
-		box-shadow: var(--nv-shadow-float);
-		transform-origin: top right;
-		transition: opacity var(--nv-dur-base) var(--nv-ease-out), transform var(--nv-dur-base) var(--nv-ease-out);
-	}
-
-	@media (prefers-reduced-motion: no-preference) {
-		@starting-style {
-			.ctb-menu {
-				opacity: 0;
-				transform: scale(0.96) translateY(-4px);
-			}
-		}
-	}
-
-	.ctb-item {
-		display: flex;
-		width: 100%;
-		min-height: 34px;
-		align-items: center;
-		gap: 9px;
-		padding: 0 10px;
-		border: 0;
-		border-radius: var(--nv-r-sm);
-		background: transparent;
-		color: var(--nv-text);
-		font-size: var(--nv-text-control);
-		text-align: start;
-		cursor: pointer;
-	}
-
-	@media (hover: hover) and (pointer: fine) {
-		.ctb-item:hover {
-			background: var(--nv-surface-hover);
-		}
-	}
-
-	.ctb-danger {
-		color: var(--nv-danger);
-	}
-
-	.ctb-divider {
-		height: 1px;
-		margin: 4px 6px;
-		background: var(--nv-border);
-	}
-
-	.ctb-body {
-		display: flex;
-		min-height: 0;
-		flex: 1;
-		flex-direction: column;
-		overflow: hidden;
-	}
-
-	@media (max-width: 768px) {
-		.ctb-bar {
+	@media (max-width: 767px) {
+		.chat-desktop-bar {
 			display: none;
 		}
 	}

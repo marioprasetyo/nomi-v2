@@ -30,13 +30,13 @@ As a builder, I want to send a message and see what the crew is really doing unt
 | **Empty** | `/(app)/chat/new` centers the Nomi mascot, title, and starter prompts with a calm 2-beat entrance (`0ms` lead, `60ms` starters, instant under reduced motion). |
 | **Loading** | Live thinking indicator and streaming text with a Stop button (`Escape` or click) while the crew runs; never animates individual streaming token chunks. |
 | **Error** | Inline v4 `RunStateCard` explaining the cause in plain words with one-click Retry, Switch model, or Top up — zero raw HTTP status codes (see CHAT-11). |
-| **Populated** | Centered 720px thread inside v4 `AppShell` (`ChatWorkspaceShell`), sticky composer, desktop `ctb-bar` header (rename, project link, Share, Chat options), and all 11 v4 agent response blocks. |
-| **Mobile** | Full-bleed thread with sticky phone nav bar (Back to Chats + Chat options sheet), no bottom tab bar, wrapped composer footer, and 1:1 swipe-to-dismiss sheets. |
+| **Populated** | Centered 720px thread inside v4 `AppShell` (`ChatWorkspaceShell`), aura-rimmed `AuraChatComposer`, minimalist top header (bare mascot + name, Group Members popover/sheet, Share button on the left of the trailing cluster, and Chat options), and all 11 v4 agent response blocks. |
+| **Mobile** | Full-bleed `100dvh` thread with borderless floating glassy `MobileChatHeader` (`[←]` · centered `[Mascot(s) + Crew/Group name]` pill · `[Share | ⋯]`), expanding Aura composer pill with `[+]` Tools sheet (`Attach`, `Model & thinking`, `Bring crew`), circular bottom-right jump-to-latest button, 100% `$lib/ui/` clarify/plan/connect/file sheets, and zero legacy `$lib/ds/` mobile overlays. |
 
 ## Viewports
 - Desktop 1280×800: 54px spine + 256px workspace rail + centered 720px thread + optional 300ms slide-in `FileViewer` drawer.
 - Tablet 820×1180: collapsible rail drawer + full thread column.
-- Mobile 390×844 and 320 reflow: full-bleed thread, sticky nav bar, no tab bar, zero horizontal overflow.
+- Mobile 390×844 and 320 reflow: full-bleed thread, floating glassy topbar, expanding Aura composer, bottom-right jump button, no tab bar, zero horizontal overflow.
 
 ## Components
 - `src/lib/ui/shells/AppShell.svelte`
@@ -49,7 +49,7 @@ As a builder, I want to send a message and see what the crew is really doing unt
 ## Design system decisions
 - Ported from `$lib/ds`: live WebSocket turn reducer, outbox, follow-ups, and model/vision picker preserved inside `ChatView.svelte` while upgrading all reply blocks, workspace chrome, error cards, and transitions onto `$lib/ui`.
 - New in `$lib/ui`: interruptible `Jump to latest` pill transitions, 300ms `--nv-ease-drawer` file drawer entrance, and `MessageArtifactCard` auto-open countdown.
-- Route-local: `src/routes/(app)/ChatWorkspaceShell.svelte`, desktop `ctb-bar` in `src/routes/(app)/chat/[id]/+page.svelte`.
+- Route-local: `src/routes/(app)/ChatWorkspaceShell.svelte`, `src/lib/chat/AuraChatComposer.svelte`, `src/lib/chat/MobileChatHeader.svelte`, `src/lib/chat/MobileChatSheets.svelte`, and desktop top bar in `src/routes/(app)/chat/[id]/+page.svelte`.
 
 ## Verification
 - [ ] Desktop, tablet and mobile in dark and light verified live
