@@ -44,7 +44,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="sh-theme" data-nv-root data-theme={theme}>
+<div class="sh-theme h-dvh overflow-y-auto" style="height: var(--viewport-height, 100dvh)" data-nv-root data-theme={theme}>
 	<PublicShell homeHref="/" homeLabel="Nomi" navLabel="Shared chat navigation" nav={[]}>
 		{#snippet trailing()}
 			<div class="sh-head-actions">
