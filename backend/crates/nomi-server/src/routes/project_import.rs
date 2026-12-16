@@ -232,6 +232,9 @@ pub async fn import_batch(
         return Err((StatusCode::BAD_REQUEST, "send at most 500 files at a time".to_string()));
     }
     let mut conn = state.pool.acquire().await.map_err(internal("failed to import the code"))?;
+    clear_untouched_scaffold(&mut conn, &state.project_storage, project_id)
+        .await
+        .map_err(internal("failed to import the code"))?;
     let mut imported = 0;
     let mut skipped = 0;
     for file in &batch.files {

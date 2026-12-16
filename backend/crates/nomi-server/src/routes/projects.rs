@@ -244,18 +244,26 @@ pub async fn create_project_session(
         }
     }
     if kind == "web" {
-        if let Ok(mut conn) = state.pool.acquire().await {
-            if let Err(e) = nomi_agent_coding::scaffolds::seed_project_with_options(
-                &mut conn,
-                &state.project_storage,
-                created.project_id,
-                "sveltekit",
-                req.include_admin.unwrap_or(false),
-            )
+        let is_playground: bool = sqlx::query_scalar("SELECT is_playground FROM users WHERE id = $1")
+            .bind(claims.sub)
+            .fetch_optional(&state.pool)
             .await
-            {
-                tracing::warn!(error = %e, project_id = %created.project_id, "failed to seed default scaffold");
-            } else if let Ok(seo) = crate::routes::project_seo::load_seo(&state.pool, created.project_id).await {
+            .ok()
+            .flatten()
+            .unwrap_or(false);
+        if !is_playground {
+            if let Ok(mut conn) = state.pool.acquire().await {
+                if let Err(e) = nomi_agent_coding::scaffolds::seed_project_with_options(
+                    &mut conn,
+                    &state.project_storage,
+                    created.project_id,
+                    "sveltekit",
+                    req.include_admin.unwrap_or(false),
+                )
+                .await
+                {
+                    tracing::warn!(error = %e, project_id = %created.project_id, "failed to seed default scaffold");
+                } else if let Ok(seo) = crate::routes::project_seo::load_seo(&state.pool, created.project_id).await {
                 if let Ok(Some(bytes)) = state
                     .project_storage
                     .get_bytes(&project_file_key(created.project_id, "src/app.html"))
@@ -280,6 +288,7 @@ pub async fn create_project_session(
                             &html_files[0].1,
                         )
                         .await;
+                    }
                     }
                 }
             }
