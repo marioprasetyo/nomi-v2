@@ -23,8 +23,10 @@ use nomi_agent_core::{ContentBlock, Tool, ToolMedia, ToolOutcome, View};
 use nomi_llm::ToolDefinition;
 
 pub const READ_DESIGN_SKILL: &str = "read_design_skill";
+pub const BROWSE_REFERENCE: &str = "browse_reference";
 pub const GENERATE_IMAGE: &str = "generate_image";
 pub const PROPOSE_DIRECTIONS: &str = "propose_directions";
+pub const GENERATE_VISUAL_DIRECTIONS: &str = "generate_visual_directions";
 pub const SAVE_PREVIEW: &str = "save_preview";
 pub const PATCH_PREVIEW: &str = "patch_preview";
 pub const READ_PREVIEW: &str = "read_preview";
@@ -46,8 +48,12 @@ pub async fn list_connected(mcp: &dyn McpOps, user_id: Uuid) -> String {
     format_listing(&mcp.tools(user_id).await)
 }
 
-/// Calls the tool the input names. A failure comes back as words for Sora, never as a failed turn.
-pub async fn use_connected(mcp: &dyn McpOps, user_id: Uuid, input: &Value) -> Result<String, String> {
+/// Calls the tool the input names and returns both its text and any attached image blocks.
+pub async fn use_connected_with_media(
+    mcp: &dyn McpOps,
+    user_id: Uuid,
+    input: &Value,
+) -> Result<(String, Vec<ToolMedia>), String> {
     let text = |field: &str| input.get(field).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty());
     let server = text("server").ok_or("server is required")?;
     let tool = text("tool").ok_or("tool is required")?;
@@ -56,7 +62,30 @@ pub async fn use_connected(mcp: &dyn McpOps, user_id: Uuid, input: &Value) -> Re
         Some(arguments) if arguments.is_object() => arguments.clone(),
         Some(_) => return Err("arguments must be an object".to_string()),
     };
-    mcp.call(user_id, server, tool, arguments).await.map_err(|why| format!("{tool} on {server} didn't work: {why}. {CARRY_ON}"))
+    let out = mcp
+        .call_with_media(user_id, server, tool, arguments)
+        .await
+        .map_err(|why| format!("{tool} on {server} didn't work: {why}. {CARRY_ON}"))?;
+    let media = out
+        .images
+        .into_iter()
+        .enumerate()
+        .map(|(i, img)| {
+            let ext = img.media_type.rsplit('/').next().unwrap_or("png").to_string();
+            let name = format!("mcp-{server}-{tool}-{}.{ext}", i + 1);
+            ToolMedia {
+                media_type: img.media_type,
+                data: img.data,
+                name,
+            }
+        })
+        .collect();
+    Ok((out.text, media))
+}
+
+/// Calls the tool the input names. A failure comes back as words for Sora, never as a failed turn.
+pub async fn use_connected(mcp: &dyn McpOps, user_id: Uuid, input: &Value) -> Result<String, String> {
+    use_connected_with_media(mcp, user_id, input).await.map(|(text, _)| text)
 }
 
 /// `read_design_skill`: one skill from Sora's design library (`crate::library`).
@@ -398,7 +427,9 @@ impl Tool for UseConnectedTool {
 
     async fn execute(&self, _conn: &mut PoolConnection<Postgres>, ctx: &ToolContext<'_>, input: Value) -> Result<ToolOutcome, String> {
         let (_session_id, _agent_session_id, user_id) = (ctx.session_id, ctx.agent_session_id, ctx.user_id);
-        use_connected(self.mcp.as_ref(), user_id, &input).await.map(ToolOutcome::text)
+        let (text, media) = use_connected_with_media(self.mcp.as_ref(), user_id, &input).await?;
+        let outcome = ToolOutcome::text(text);
+        Ok(if media.is_empty() { outcome } else { outcome.with_media(media) })
     }
 }
 
@@ -713,7 +744,7 @@ impl Tool for ScreenshotPreview {
                 }]))
             }
             design_artifact::Kind::Design | design_artifact::Kind::Asset => {
-                let (summary, media) = render_pen_preview_attachment_with_images(version, &files, target, theme, image_bytes).await?;
+                let (summary, media, _) = render_pen_preview_attachment_with_images(version, &files, target, theme, image_bytes).await?;
                 Ok(ToolOutcome::text(summary).with_media(vec![media]))
             }
         }
@@ -773,7 +804,7 @@ async fn render_pen_preview_attachment_with_images(
     target: Option<&str>,
     theme: Option<&str>,
     image_bytes: std::collections::HashMap<String, (String, Vec<u8>)>,
-) -> Result<(String, ToolMedia), String> {
+) -> Result<(String, ToolMedia, Vec<String>), String> {
     let file_refs: Vec<(&str, &str)> = files.iter().map(|f| (f.path.as_str(), f.content.as_str())).collect();
     let families = crate::fonts::extract_font_families(&file_refs);
     let fontdb = crate::fonts::FontCache::global().ensure_loaded(&families).await;
@@ -791,12 +822,13 @@ async fn render_pen_preview_attachment_with_images(
     .await
     .map_err(|e| format!("screenshot worker failed: {e}"))??;
     let summary = screenshot_message(version, &shot);
+    let diagnostics = shot.diagnostics;
     let media = ToolMedia {
         media_type: "image/png".to_string(),
         data: shot.png_base64,
         name: format!("preview-v{version}-{}.png", target_slug(target)),
     };
-    Ok((summary, media))
+    Ok((summary, media, diagnostics))
 }
 
 async fn auto_attach_pen_screenshot(
@@ -804,20 +836,30 @@ async fn auto_attach_pen_screenshot(
     version: i32,
     kind: design_artifact::Kind,
     files: &[ArtifactFile],
-) -> (Option<String>, Vec<ToolMedia>) {
+) -> (Option<String>, Vec<ToolMedia>, Vec<String>) {
     if !matches!(kind, design_artifact::Kind::Design | design_artifact::Kind::Asset)
         || !files.iter().any(|f| f.path.ends_with(".pen"))
     {
-        return (None, Vec::new());
+        return (None, Vec::new(), Vec::new());
     }
     let image_bytes = fetch_preview_images(session_id, files).await;
     match render_pen_preview_attachment_with_images(version, files, None, None, image_bytes).await {
-        Ok((summary, media)) => (Some(summary), vec![media]),
+        Ok((summary, media, diagnostics)) => (Some(summary), vec![media], diagnostics),
         Err(err) => {
             tracing::warn!(%session_id, version, error = %err, "design preview: auto-attached screenshot failed");
-            (Some(format!("Auto-screenshot unavailable ({err}); call {SCREENSHOT_PREVIEW} to inspect visually.")), Vec::new())
+            (Some(format!("Auto-screenshot unavailable ({err}); call {SCREENSHOT_PREVIEW} to inspect visually.")), Vec::new(), Vec::new())
         }
     }
+}
+
+fn pen_diagnostics_quick(files: &[ArtifactFile]) -> Vec<String> {
+    if !files.iter().any(|f| f.path.ends_with(".pen")) {
+        return Vec::new();
+    }
+    let refs: Vec<(&str, &str)> = files.iter().map(|f| (f.path.as_str(), f.content.as_str())).collect();
+    crate::render::render_pen_screenshot(&refs, None, None)
+        .map(|s| s.diagnostics)
+        .unwrap_or_default()
 }
 
 fn extract_design_image_paths(content: &str) -> Vec<String> {
@@ -1057,7 +1099,7 @@ impl Tool for SavePreview {
             said.push_str(&format!("\nThis chat is a {project_type} project now: \"{}\". The person was shown its card and taken to it.", artifact.manifest.title));
             ContentBlock::ProjectLink { project_id, session_id, name: artifact.manifest.title.clone(), project_type: project_type.to_string() }
         });
-        let (shot_summary, media) = auto_attach_pen_screenshot(session_id, version, artifact.manifest.kind, &artifact.files).await;
+        let (shot_summary, media, _) = auto_attach_pen_screenshot(session_id, version, artifact.manifest.kind, &artifact.files).await;
         if let Some(summary) = shot_summary {
             said.push_str("\n\n");
             said.push_str(&summary);
@@ -1336,6 +1378,7 @@ impl Tool for PatchPreview {
                 .ok_or_else(|| format!("there is no preview in this chat yet: build one with {SAVE_PREVIEW}"))?,
         };
         let files = design_artifact::files(&mut **conn, session_id, base_version).await.map_err(unsaved)?;
+        let before_diags = pen_diagnostics_quick(&files);
         let patched = apply_pen_patch(&files, ops)?;
         let title = input.get("title").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).unwrap_or(&manifest.title);
         let synth_input = json!({
@@ -1357,7 +1400,28 @@ impl Tool for PatchPreview {
         let still_open = feedback.iter().filter(|f| f.status == Status::Open && !resolved.contains(&f.number)).count();
         let mut said = format!("Patched {} op(s) from version {base_version}. {}", ops.len(), saved_message(session_id, version, &artifact.manifest, &missing, None));
         said.push_str(&resolved_message(version, &resolved, still_open));
-        let (shot_summary, media) = auto_attach_pen_screenshot(session_id, version, artifact.manifest.kind, &artifact.files).await;
+        let (shot_summary, media, after_diags) = auto_attach_pen_screenshot(session_id, version, artifact.manifest.kind, &artifact.files).await;
+        if !before_diags.is_empty() && after_diags.is_empty() {
+            let vertical = nomi_agent_core::design_memory::infer_vertical(title);
+            if let Some(summary) = nomi_agent_core::design_memory::summarize_self_fix(vertical, &before_diags) {
+                let lesson = nomi_agent_core::design_memory::NewDesignLesson {
+                    scope: nomi_agent_core::design_memory::Scope::GlobalCraft,
+                    user_id: None,
+                    vertical: vertical.to_string(),
+                    modality: nomi_agent_core::design_memory::Modality::from_artifact_kind(artifact.manifest.kind),
+                    lesson_kind: nomi_agent_core::design_memory::LessonKind::SelfFix,
+                    summary,
+                    evidence: json!({
+                        "base_version": base_version,
+                        "fixed_version": version,
+                        "resolved_diagnostics": before_diags,
+                    }),
+                };
+                if let Err(err) = nomi_agent_core::design_memory::record_lesson(&mut **conn, lesson, None).await {
+                    tracing::warn!(%session_id, version, error = %err, "design memory: failed to store self_fix lesson");
+                }
+            }
+        }
         if let Some(summary) = shot_summary {
             said.push_str("\n\n");
             said.push_str(&summary);
@@ -1434,10 +1498,38 @@ impl Tool for ApproveVersion {
         if !said.as_deref().is_some_and(|said| quoted_in(said, quote)) {
             return Err(nomi_agent_core::prompts::DESIGN_APPROVAL_NOT_SAID.to_string());
         }
-        if design_artifact::version(&mut **conn, session_id, version).await.map_err(unsaved)?.is_none() {
-            return Err(format!("there is no preview version {version} in this chat"));
-        }
+        let manifest = design_artifact::version(&mut **conn, session_id, version)
+            .await
+            .map_err(unsaved)?
+            .ok_or_else(|| format!("there is no preview version {version} in this chat"))?;
         design_approval::approve(&mut **conn, session_id, user_id, version, note.as_deref()).await.map_err(unsaved)?;
+        if let Ok(all_feedback) = design_feedback::list(&mut **conn, session_id).await {
+            let vertical = nomi_agent_core::design_memory::infer_vertical(&manifest.title);
+            for item in all_feedback
+                .into_iter()
+                .filter(|f| f.status == Status::Resolved && f.resolved_in_version == Some(version))
+                .take(3)
+            {
+                let resolution = item.resolution.as_deref().unwrap_or("applied in approved version");
+                let summary = format!("User approved fix for \"{}\": {resolution}", item.body);
+                let lesson = nomi_agent_core::design_memory::NewDesignLesson {
+                    scope: nomi_agent_core::design_memory::Scope::User,
+                    user_id: Some(user_id),
+                    vertical: vertical.to_string(),
+                    modality: nomi_agent_core::design_memory::Modality::from_artifact_kind(manifest.kind),
+                    lesson_kind: nomi_agent_core::design_memory::LessonKind::FeedbackResolved,
+                    summary,
+                    evidence: json!({
+                        "version": version,
+                        "direction_id": manifest.direction_id,
+                        "feedback_number": item.number,
+                    }),
+                };
+                if let Err(err) = nomi_agent_core::design_memory::record_lesson(&mut **conn, lesson, None).await {
+                    tracing::warn!(%session_id, version, error = %err, "design memory: failed to store feedback_resolved lesson");
+                }
+            }
+        }
         Ok(ToolOutcome::text(nomi_agent_core::prompts::DESIGN_APPROVED_IN_CHAT.replace("{version}", &version.to_string())))
     }
 }
@@ -1568,17 +1660,302 @@ impl Tool for ReviewBuild {
         let project_id = named.ok_or("there is no project in this chat to check")?;
         let files = self.source.files(user_id, project_id).await.map_err(|why| format!("the build couldn't be checked: {why}"))?;
         let review = Review::of(&package, &files);
+        let adherence = crate::adherence::scan_build_adherence(&package, &files);
         let version = design_review::save(&mut **conn, session_id, agent_session_id, user_id, handoff_version, project_id, &review).await.map_err(unsaved)?;
-        Ok(ToolOutcome::text(review_message(&review.to_markdown(version, handoff_version), project_id, review.deviations().len())))
+        let total_issues = review.deviations().len() + adherence.violations.len();
+        if total_issues == 0 && version > 1 {
+            let vertical = nomi_agent_core::design_memory::infer_vertical(&package.direction_id);
+            let lesson = nomi_agent_core::design_memory::NewDesignLesson {
+                scope: nomi_agent_core::design_memory::Scope::GlobalCraft,
+                user_id: None,
+                vertical: vertical.to_string(),
+                modality: nomi_agent_core::design_memory::Modality::Design,
+                lesson_kind: nomi_agent_core::design_memory::LessonKind::VisualQaFix,
+                summary: format!(
+                    "Verified clean Koda build adherence (100/100) for {} direction with approved tokens and Google Fonts",
+                    package.direction_id
+                ),
+                evidence: json!({
+                    "handoff_version": handoff_version,
+                    "review_version": version,
+                    "adherence_score": adherence.score,
+                }),
+            };
+            let _ = nomi_agent_core::design_memory::record_lesson(&mut **conn, lesson, None).await;
+        }
+        let body = format!("{}\n\n{}", review.to_markdown(version, handoff_version), adherence.to_markdown());
+        Ok(ToolOutcome::text(review_message(&body, project_id, total_issues)))
+    }
+}
+
+/// `browse_reference`: SSRF-safe live URL visual/CSS reference digest extractor.
+pub struct BrowseReference;
+
+#[async_trait]
+impl Tool for BrowseReference {
+    fn definition(&self) -> ToolDefinition {
+        ToolDefinition {
+            name: BROWSE_REFERENCE.to_string(),
+            description: "Inspect a public inspiration URL (SSRF-safe) and extract its palette hexes, CSS custom properties, \
+                          Google Fonts, layout landmarks, and heading rhythm so you can distill structural craft into an \
+                          original direction without copying third-party branding."
+                .to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "url": {"type": "string", "description": "Public http:// or https:// reference website URL"}
+                },
+                "required": ["url"]
+            }),
+        }
+    }
+
+    fn group(&self) -> &'static str {
+        GROUP
+    }
+
+    fn keywords(&self) -> &'static [&'static str] {
+        &["design", "reference", "url", "inspiration", "browse", "css"]
+    }
+
+    async fn execute(&self, _conn: &mut PoolConnection<Postgres>, _ctx: &ToolContext<'_>, input: Value) -> Result<ToolOutcome, String> {
+        let url = input
+            .get("url")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or("url is required")?;
+        let digest = crate::reference_browser::browse_public_reference(url)
+            .await
+            .map_err(|why| format!("couldn't inspect reference URL: {why}. {CARRY_ON}"))?;
+        Ok(ToolOutcome::text(digest.to_markdown()))
+    }
+}
+
+/// `generate_visual_directions`: runs 3 parallel `.pen` workers to produce 3 complete, side-by-side
+/// visual directions on one zoomable canvas (Design 1, Design 2, Design 3), saves both the
+/// structured direction set and the combined visual preview, records any verified `self_fix`
+/// lessons, and attaches the overview screenshot for immediate review.
+pub struct GenerateVisualDirections {
+    pub worker: crate::directions_engine::SharedDirectionWorker,
+}
+
+#[async_trait]
+impl Tool for GenerateVisualDirections {
+    fn definition(&self) -> ToolDefinition {
+        ToolDefinition {
+            name: GENERATE_VISUAL_DIRECTIONS.to_string(),
+            description: "Generate 3 complete, clearly distinct visual designs (Design 1, Design 2, Design 3) in parallel on one \
+                          zoomable canvas so the person picks by looking at real screens instead of blind colour swatches. \
+                          Saves both the structured direction set and a side-by-side .pen canvas preview, runs automatic layout \
+                          and taste self-healing on each artboard, and attaches the overview screenshot. Use screen_type \
+                          'landing' for marketing/landing pages, 'webapp' for web apps/dashboards, or 'mobile' for mobile apps."
+                .to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string", "description": "Short project/exploration title (e.g. 'Kopi Pagi — 3 Directions')"},
+                    "screen_type": {"type": "string", "enum": ["landing", "webapp", "mobile"], "description": "Artboard geometry: landing (1280x1800), webapp (1280x900), or mobile (390x844)"},
+                    "shared_copy": {
+                        "type": "object",
+                        "description": "Real domain copy shared across all 3 directions for apples-to-apples comparison (brand, headline, subhead, primary_cta, secondary_cta, nav_items, metrics)"
+                    },
+                    "hero_image": {"type": "string", "description": "Optional _images/<file> path shared across directions"},
+                    "directions": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 4,
+                        "description": "The 2 to 4 (prefer 3) clearly distinct directions; each may optionally include taste_card_slug and inline pen JSON",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "string"},
+                                "name": {"type": "string"},
+                                "summary": {"type": "string"},
+                                "rationale": {"type": "string"},
+                                "trade_offs": {"type": "array", "items": {"type": "string"}},
+                                "palette": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {"name": {"type": "string"}, "hex": {"type": "string"}},
+                                        "required": ["name", "hex"]
+                                    }
+                                },
+                                "typography": {
+                                    "type": "object",
+                                    "properties": {"heading": {"type": "string"}, "body": {"type": "string"}},
+                                    "required": ["heading", "body"]
+                                },
+                                "layout": {"type": "string"},
+                                "imagery": {"type": "string"},
+                                "recommended": {"type": "boolean"},
+                                "taste_card_slug": {"type": "string", "description": "Optional slug from taste-references to anchor this worker's craft"},
+                                "pen": {"type": "object", "description": "Optional inline .pen JSON for this direction (skips worker call)"}
+                            },
+                            "required": ["id", "name", "summary", "rationale", "trade_offs", "palette", "typography", "layout"]
+                        }
+                    }
+                },
+                "required": ["screen_type", "shared_copy", "directions"]
+            }),
+        }
+    }
+
+    fn group(&self) -> &'static str {
+        GROUP
+    }
+
+    fn keywords(&self) -> &'static [&'static str] {
+        &["design", "directions", "visual", "canvas", "explore", "parallel"]
+    }
+
+    async fn execute(&self, conn: &mut PoolConnection<Postgres>, ctx: &ToolContext<'_>, input: Value) -> Result<ToolOutcome, String> {
+        let (session_id, agent_session_id, user_id) = (ctx.session_id, ctx.agent_session_id, ctx.user_id);
+        let set = DesignDirections::parse(&input)?;
+        let screen_type = crate::directions_engine::ScreenType::parse(input.get("screen_type").and_then(Value::as_str));
+        let shared_copy = input.get("shared_copy").cloned().unwrap_or_else(|| json!({}));
+        let hero_image = input.get("hero_image").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
+        let title = input
+            .get("title")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .or_else(|| {
+                shared_copy
+                    .get("brand")
+                    .and_then(Value::as_str)
+                    .map(|b| format!("{b} — {} Visual Directions", set.directions.len()))
+            })
+            .unwrap_or_else(|| format!("{} Visual Directions", set.directions.len()));
+
+        let raw_dirs = input.get("directions").and_then(Value::as_array).cloned().unwrap_or_default();
+        let inline_pens: Vec<Option<Value>> = raw_dirs.iter().map(|d| d.get("pen").cloned().filter(Value::is_object)).collect();
+        let taste_slugs: Vec<Option<String>> = raw_dirs
+            .iter()
+            .map(|d| d.get("taste_card_slug").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string))
+            .collect();
+
+        let unsaved = |e: sqlx::Error| {
+            tracing::error!(error = %e, "generate_visual_directions: db error");
+            "the visual directions couldn't be saved right now".to_string()
+        };
+
+        let brief_version = design_brief::latest(&mut **conn, session_id).await.map_err(unsaved)?.map(|(v, _)| v);
+        let query_hint = format!("{title} {}", shared_copy);
+        let recalled = nomi_agent_core::design_memory::retrieve_for_turn(
+            &mut **conn,
+            None,
+            user_id,
+            &query_hint,
+            nomi_agent_core::design_memory::Modality::Design,
+        )
+        .await;
+        let rag_block = nomi_agent_core::design_memory::format_for_prompt(&recalled);
+
+        let merged = crate::directions_engine::generate_parallel_directions_canvas(
+            self.worker.as_ref(),
+            session_id,
+            user_id,
+            &set.directions,
+            screen_type,
+            &shared_copy,
+            hero_image,
+            &inline_pens,
+            &taste_slugs,
+            rag_block.as_deref(),
+        )
+        .await;
+
+        let dir_version = design_directions::save(&mut **conn, session_id, agent_session_id, user_id, brief_version, &set)
+            .await
+            .map_err(unsaved)?;
+
+        let primary_dir_id = set
+            .directions
+            .iter()
+            .find(|d| d.recommended)
+            .or_else(|| set.directions.first())
+            .map(|d| d.id.as_str())
+            .unwrap_or("directions");
+
+        let synth_input = json!({
+            "direction_id": primary_dir_id,
+            "title": title,
+            "kind": "design",
+            "files": [{"path": PEN_ENTRY, "content": merged.canvas_pen}],
+        });
+        let artifact = DesignArtifact::parse(&synth_input)?;
+        let preview_version = design_artifact::save(&mut **conn, session_id, agent_session_id, user_id, Some(dir_version), &artifact)
+            .await
+            .map_err(unsaved)?;
+
+        // Write verified `self_fix` lessons for any parallel worker that self-healed to 0 diagnostics.
+        let vertical = nomi_agent_core::design_memory::infer_vertical(&query_hint);
+        for outcome in &merged.outcomes {
+            if !outcome.self_healed_diagnostics.is_empty() {
+                if let Some(summary) = nomi_agent_core::design_memory::summarize_self_fix(vertical, &outcome.self_healed_diagnostics) {
+                    let lesson = nomi_agent_core::design_memory::NewDesignLesson {
+                        scope: nomi_agent_core::design_memory::Scope::GlobalCraft,
+                        user_id: None,
+                        vertical: vertical.to_string(),
+                        modality: nomi_agent_core::design_memory::Modality::Design,
+                        lesson_kind: nomi_agent_core::design_memory::LessonKind::SelfFix,
+                        summary,
+                        evidence: json!({
+                            "preview_version": preview_version,
+                            "direction_id": outcome.direction_id,
+                            "screen_id": outcome.screen_id,
+                            "resolved_diagnostics": outcome.self_healed_diagnostics,
+                        }),
+                    };
+                    if let Err(err) = nomi_agent_core::design_memory::record_lesson(&mut **conn, lesson, None).await {
+                        tracing::warn!(%session_id, preview_version, error = %err, "design memory: failed to store worker self_fix");
+                    }
+                }
+            }
+        }
+
+        let names: Vec<String> = set
+            .directions
+            .iter()
+            .enumerate()
+            .map(|(i, d)| format!("Design {}: {} ({})", i + 1, d.name, d.id))
+            .collect();
+        let studio = studio_link(session_id, preview_version);
+        let mut said = format!(
+            "Generated {} visual directions (directions v{dir_version}, preview v{preview_version}) side-by-side on the Design Studio canvas: {}.\n\
+             Design Studio: {studio}\n\
+             The person can now compare all {} full visual screens directly on the canvas and click 'Build with Design X' to send their pick straight to Koda. \
+             Write one crisp sentence inviting them to compare and pick a direction.",
+            set.directions.len(),
+            names.join(", "),
+            set.directions.len(),
+        );
+        let (shot_summary, media, _) = auto_attach_pen_screenshot(session_id, preview_version, artifact.manifest.kind, &artifact.files).await;
+        if let Some(summary) = shot_summary {
+            said.push_str("\n\n");
+            said.push_str(&summary);
+        }
+        Ok(ToolOutcome { display_text: said, block: None, media })
     }
 }
 
 /// Sora's own tools.
-pub fn own_tools(mcp: &SharedMcpOps, publisher: &SharedStaticPublisher, source: &SharedProjectSource, images: &Option<ImagesConfig>) -> Vec<Box<dyn Tool>> {
+pub fn own_tools(
+    mcp: &SharedMcpOps,
+    publisher: &SharedStaticPublisher,
+    source: &SharedProjectSource,
+    images: &Option<ImagesConfig>,
+    direction_worker: &crate::directions_engine::SharedDirectionWorker,
+) -> Vec<Box<dyn Tool>> {
     vec![
         Box::new(ReadDesignSkill),
+        Box::new(BrowseReference),
         Box::new(GenerateImage { config: images.clone() }),
         Box::new(ProposeDirections),
+        Box::new(GenerateVisualDirections { worker: direction_worker.clone() }),
         Box::new(SavePreview { publisher: publisher.clone() }),
         Box::new(PatchPreview),
         Box::new(ReadPreview),
@@ -1953,5 +2330,29 @@ pub(crate) mod tests {
         assert!(check_pen_rewrite_guard(Some(1), &pen, &pen, &pen, false).is_ok());
         // HTML decks/videos are completely unaffected.
         assert!(check_pen_rewrite_guard(Some(1), &html, &[], &html, false).is_ok());
+    }
+
+    #[test]
+    fn own_tools_expose_group_keywords_and_sora_v5_schemas() {
+        let mcp: SharedMcpOps = std::sync::Arc::new(FakeMcp::default());
+        let publisher: SharedStaticPublisher = std::sync::Arc::new(nomi_agent_core::static_publish::NoStaticPublisher);
+        let source: SharedProjectSource = std::sync::Arc::new(nomi_agent_core::design_review::NoProjectSource);
+        let worker: crate::directions_engine::SharedDirectionWorker = std::sync::Arc::new(crate::directions_engine::NoDirectionWorker);
+        let tools = own_tools(&mcp, &publisher, &source, &None, &worker);
+        assert_eq!(tools.len(), 14);
+        for tool in &tools {
+            assert_eq!(tool.group(), GROUP);
+            assert!(!tool.keywords().is_empty());
+            assert!(!tool.definition().name.is_empty());
+        }
+        let browse_def = BrowseReference.definition();
+        assert_eq!(browse_def.name, BROWSE_REFERENCE);
+        assert_eq!(browse_def.input_schema["required"], json!(["url"]));
+        let dir_def = GenerateVisualDirections { worker }.definition();
+        assert_eq!(dir_def.name, GENERATE_VISUAL_DIRECTIONS);
+        assert_eq!(dir_def.input_schema["required"], json!(["screen_type", "shared_copy", "directions"]));
+        assert_eq!(target_slug(None), "all");
+        assert_eq!(target_slug(Some(" ")), "all");
+        assert_eq!(target_slug(Some("Hero Card/v2")), "hero-card-v2");
     }
 }
