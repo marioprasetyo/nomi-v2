@@ -112,10 +112,20 @@
 		font-size: 11.5px;
 		font-weight: 500;
 		cursor: pointer;
+		touch-action: manipulation;
+		user-select: none;
+		-webkit-user-select: none;
+		transition: border-color var(--nv-dur-fast) ease, transform var(--nv-dur-fast) var(--nv-ease-out);
 	}
 
-	.fc-retry:hover {
-		border-color: var(--nv-border-strong);
+	.fc-retry:active {
+		transform: scale(0.96);
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.fc-retry:hover {
+			border-color: var(--nv-border-strong);
+		}
 	}
 
 	.fc-remove {
@@ -127,15 +137,25 @@
 		width: 22px;
 		height: 22px;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--nv-r-xs);
 		background: transparent;
 		color: var(--nv-text-3);
 		cursor: pointer;
+		touch-action: manipulation;
+		user-select: none;
+		-webkit-user-select: none;
+		transition: background var(--nv-dur-fast) ease, color var(--nv-dur-fast) ease, transform var(--nv-dur-fast) var(--nv-ease-out);
 	}
 
-	.fc-remove:hover {
-		background: var(--nv-surface-hover);
-		color: var(--nv-text);
+	.fc-remove:active {
+		transform: scale(0.92);
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.fc-remove:hover {
+			background: var(--nv-surface-hover);
+			color: var(--nv-text);
+		}
 	}
 
 	.fc-remove::after {
@@ -156,7 +176,7 @@
 		display: block;
 		height: 100%;
 		background: var(--nv-accent);
-		transform-origin: left;
-		transition: transform 150ms ease-out;
+		transform-origin: left center;
+		transition: transform var(--nv-dur-fast) var(--nv-ease-out);
 	}
 </style>

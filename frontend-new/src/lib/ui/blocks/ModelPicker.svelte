@@ -253,11 +253,18 @@
 		font-size: 12.5px;
 		font-weight: 500;
 		cursor: pointer;
+		touch-action: manipulation;
+		user-select: none;
+		-webkit-user-select: none;
 		-webkit-tap-highlight-color: transparent;
-		transition: background 120ms ease, color 120ms ease;
+		transition: background var(--nv-dur-fast) ease, color var(--nv-dur-fast) ease, transform var(--nv-dur-fast) var(--nv-ease-out);
 	}
 
-	@media (hover: hover) {
+	.mp-trigger:active {
+		transform: scale(0.97);
+	}
+
+	@media (hover: hover) and (pointer: fine) {
 		.mp-trigger:hover {
 			background: var(--nv-surface-hover);
 			color: var(--nv-text);
@@ -300,11 +307,23 @@
 		inset-inline-start: 0;
 		z-index: 40;
 		overscroll-behavior: contain;
+		transform-origin: bottom left;
+		transition: opacity var(--nv-dur-base) var(--nv-ease-out), transform var(--nv-dur-base) var(--nv-ease-out);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		@starting-style {
+			.mp-pop {
+				opacity: 0;
+				transform: scale(0.96) translateY(4px);
+			}
+		}
 	}
 
 	.mp-pop[data-align='end'] {
 		inset-inline-start: auto;
 		inset-inline-end: 0;
+		transform-origin: bottom right;
 	}
 
 	.mp-section {
@@ -373,10 +392,17 @@
 		color: var(--nv-text);
 		text-align: start;
 		cursor: pointer;
-		transition: background 90ms ease;
+		touch-action: manipulation;
+		user-select: none;
+		-webkit-user-select: none;
+		transition: background var(--nv-dur-fast) ease, transform var(--nv-dur-fast) var(--nv-ease-out);
 	}
 
-	@media (hover: hover) {
+	.mp-row:active {
+		transform: scale(0.985);
+	}
+
+	@media (hover: hover) and (pointer: fine) {
 		.mp-row:hover {
 			background: var(--nv-surface-hover);
 		}
@@ -480,6 +506,14 @@
 		font-size: 12px;
 		font-weight: 500;
 		cursor: pointer;
+		touch-action: manipulation;
+		user-select: none;
+		-webkit-user-select: none;
+		transition: background var(--nv-dur-fast) ease, color var(--nv-dur-fast) ease, transform var(--nv-dur-fast) var(--nv-ease-out);
+	}
+
+	.mp-seg-btn:active {
+		transform: scale(0.97);
 	}
 
 	.mp-seg-btn[data-active='true'] {
@@ -506,7 +540,8 @@
 		}
 
 		.mp-seg-btn {
-			min-height: 36px;
+			min-height: 44px;
+			font-size: 13px;
 		}
 
 		.mp-scrim {

@@ -12,6 +12,13 @@
 	--nv-dur-menu: 250ms;
 	--nv-dur-sheet: 400ms;
 	--nv-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+	--nv-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+	--nv-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+	--nv-text-kpi: 24px;
+	--nv-text-title: 15px;
+	--nv-text-body: 14px;
+	--nv-text-control: 13px;
+	--nv-text-meta: 12px;
 
 	--nv-bg: oklch(0.142 0.006 260);
 	--nv-rail: oklch(0.168 0.007 260);
@@ -54,14 +61,31 @@
 	color-scheme: dark;
 	background: var(--nv-bg);
 	color: var(--nv-text);
+	-webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 640px) {
+	[data-nv-root] {
+		--nv-text-title: 16px;
+		--nv-text-body: 14.5px;
+		--nv-text-control: 14px;
+		--nv-text-meta: 12.5px;
+	}
+}
+
+[data-nv-root] [data-vp='mobile'] {
+	--nv-text-title: 16px;
+	--nv-text-body: 14.5px;
+	--nv-text-control: 14px;
+	--nv-text-meta: 12.5px;
 }
 
 [data-nv-root][data-theme='light'] {
 	--nv-bg: oklch(0.985 0.002 95);
-	--nv-rail: oklch(0.962 0.003 95);
+	--nv-rail: oklch(0.97 0.002 95);
 	--nv-surface: oklch(1 0 0);
-	--nv-surface-2: oklch(0.948 0.004 95);
-	--nv-surface-hover: oklch(0.928 0.005 95);
+	--nv-surface-2: oklch(0.954 0.003 95);
+	--nv-surface-hover: oklch(0.936 0.004 95);
 	--nv-elevated: oklch(1 0 0);
 	--nv-border: oklch(0 0 0 / 0.075);
 	--nv-border-strong: oklch(0 0 0 / 0.14);

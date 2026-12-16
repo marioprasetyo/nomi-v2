@@ -57,7 +57,10 @@ Every skill is already in `.agents/skills/` and `.claude/skills/`. Read `nomi-in
 | Stage | Skill | Mode | When to use it |
 |---|---|---|---|
 | **Foundation** | `design-system` | Auto | Always-on Nomi DS v4 & v3 rules, OKLCH tokens, responsive contracts, and lint gates |
-| **Foundation** | `nomi-interface-craft` | Auto | Judgment and v4 values learned from the Interfaces magazine: when to animate, motion tokens, multi-step flows, sheets, gates, forms, and the hand-off checklist |
+| **Foundation** | `nomi-interface-craft` | Auto | Judgment and v4 values learned from the Interfaces magazine + Emil craft: when to animate, motion tokens, multi-step flows, sheets, gates, forms, and the hand-off checklist |
+| **Foundation** | `emil-design-eng` | Auto | Emil Kowalski's design-engineering philosophy: press/hover physics, popover origins, blur-masked transitions, optical polish, and invisible details |
+| **Foundation** | `apple-design` / `mobile-native` | Auto | Fluid physical motion, spring handoff, `44px` touch UX, `100dvh`, safe-area insets, `(hover: hover) and (pointer: fine)` gating, `touch-action`, and `16px` mobile inputs |
+| **Foundation** | `ask-emil` / `learn-taste` | Auto | Route to the right craft/motion skill, or turn recurring design corrections into permanent rules in `DESIGN.md` |
 | **Explore** | `/explain-interface` | Manual | Reverse-engineer how a live website, visual effect, or interaction works from a URL or screenshot |
 | **Explore** | `/variant` | Manual | Generate 3 distinct UI explorations of a Nomi component or section side-by-side to pick a direction |
 | **Explore** | `/build-design` | Auto | Translate a Figma frame or screenshot directly into code using Nomi's `$lib/ui/` tokens & components |
@@ -66,7 +69,9 @@ Every skill is already in `.agents/skills/` and `.claude/skills/`. Read `nomi-in
 | **Build** | `/better-ui` | Auto | Polish surfaces, border radii, optical alignment, shadows, image outlines, and icon states |
 | **Build** | `/better-colors` | Auto | Tune OKLCH semantic tokens, Dark/Light contrast pairs, and soft Nomi Aura surfaces |
 | **Build** | `/better-typography` | Auto | Fix type scale, font features (`tabular-nums`), wrapping, truncation, and line length |
-| **Build** | `/better-motion` | Auto | Decide what should move and apply exact durations, easing, springs, and `prefers-reduced-motion` |
+| **Build** | `/better-motion` / `animate` / `choreograph` / `gestures` / `animation-performance` | Auto | Decide what should move, pick composite-only GPU curves/durations, coordinate staggers/swaps, and build 1:1 interruptible drag/sheet gestures |
+| **Stress-Test** | `fix-layout-shift` / `interrupt-ui` | Auto | Hunt & eliminate CLS/numeric width jitter and verify every transition reverses cleanly mid-flight |
+| **Review** | `review-animations` / `remove-animations` / `improve-animations` | Auto | Critique motion against Emil's craft bar, subtract unnecessary high-frequency animations, or audit motion across a module |
 | **Build** | `/better-writing` | Auto | Tighten labels, empty states, errors, and confirmations to Nomi's honest Indonesian-builder voice |
 | **Stress-Test** | `/state-machine` | Manual | Render every state (Empty, Loading, Error, Populated, Overflow) on a throwaway switcher to inspect |
 | **Stress-Test** | `/break` | Manual | Stress-test a component under adversarial edge cases (long names, slow networks, tiny widths) |
