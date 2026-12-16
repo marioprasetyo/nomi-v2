@@ -378,6 +378,12 @@ export type SharedDevRelayStatus = {
 	updated_at: string | null;
 };
 
+export type ShipyardBuilderStatus = {
+	configured: boolean;
+	shipyard_available: boolean;
+	url: string | null;
+};
+
 export type TestResult = { success: boolean; message: string };
 
 // Integrations: Shipyard (deploy.rs, admin_shipyard.rs) ------------------------------------------
