@@ -455,7 +455,7 @@ Opening \`nomi-v2\` in **Antigravity, Claude Code, Cursor, or Codex** requires z
 ## How to use the bundled skills
 
 - **Explore & prototype:** \`/explain-interface\` (study a URL or screenshot), \`/variant\` (compare 3 UI directions), \`/build-design\` (convert a Figma frame or mockup into Nomi \`$lib/ui/\` tokens & components).
-- **Build & polish (auto-loaded or \`/skill-name\`):** \`/design-system\` (Nomi v4 rules, user stories and Rule 0; loads by itself for UI work), \`/better-design-system\`, \`/better-layout\`, \`/better-ui\`, \`/better-colors\`, \`/better-typography\`, \`/better-motion\`, \`/better-writing\`, \`/bahasa-indonesia-plain\` (plain Indonesian UI copy).
+- **Build & polish (auto-loaded or \`/skill-name\`):** \`/design-system\` (Nomi v4 rules, user stories and Rule 0; loads by itself for UI work), \`/nomi-ui-flows\` (repo-synced per-user-story \`.pen\` flows and arrows in \`/flows\`), \`/better-design-system\`, \`/better-layout\`, \`/better-ui\`, \`/better-colors\`, \`/better-typography\`, \`/better-motion\`, \`/better-writing\`, \`/bahasa-indonesia-plain\` (plain Indonesian UI copy).
 - **Stress-test states & mobile:** \`/state-machine\` (inspect Empty/Loading/Error/Populated side-by-side), \`/break\` (adversarial edge cases), \`/viewport-audit\` (\`320px\` to \`1440px\` sweep), \`/better-accessibility\` (WCAG 2.2 AA).
 - **Pre-PR review & automation:** \`/interface-review\` (diff-only check before pushing), \`/better-interface\` (full ranked audit), \`/setup-design-system\` (resync project skill), \`/afk\`, \`/upskill\`.
 

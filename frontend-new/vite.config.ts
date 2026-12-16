@@ -30,7 +30,7 @@ export default defineConfig({
 	// that asked for it, not at the site's root.
 	experimental: galleryStatic ? { renderBuiltUrl: (_file: string, { hostType }: { hostType: string }) => (hostType === 'js' ? { relative: true } : undefined) } : undefined,
 	build: {
-		sourcemap: process.env.E2E_COVERAGE === '1',
+		sourcemap: process.env.E2E_COVERAGE === '1' && !galleryStatic,
 		chunkSizeWarningLimit: galleryStatic ? 6000 : 2500,
 		rolldownOptions: {
 			checks: { pluginTimings: false, eval: false, importIsUndefined: false },

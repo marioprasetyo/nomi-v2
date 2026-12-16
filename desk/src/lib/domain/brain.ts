@@ -465,6 +465,7 @@ export type DesignSkillDoc = { name: string; group: 'craft' | 'workflow' | 'nomi
 
 export const DESIGN_SKILLS: DesignSkillDoc[] = [
 	{ name: 'design-system', group: 'nomi', use: 'Nomi DS v4 structure, user stories, Rule 0 and the "not X, use Y" rules. Loads for any UI work in frontend-new or desk.' },
+	{ name: 'nomi-ui-flows', group: 'nomi', use: 'Repo-synced per-user-story .pen flow schema, connected flow arrows (flow.edges), and /flows preview and editor workflow.' },
 	{ name: 'nomi-interface-craft', group: 'nomi', use: 'Judgment and v4 values learned from the Interfaces magazine: when to animate, motion tokens, multi-step flows, sheets, gates, forms and the hand-off checklist.' },
 	{ name: 'build-design', group: 'nomi', use: 'Turn a Figma frame or a design image into UI built from $lib/ui tokens and components.' },
 	{ name: 'better-interface', group: 'craft', use: 'One ranked review of a screen or flow across accessibility, layout, writing, type, colour, UI and motion.' },
@@ -758,7 +759,7 @@ Repo rules:
 		whenToUse: `Use for any UI, user story, or Design System PR in frontend-new/. The ${DESIGN_SKILLS.length} design skills load on clone.`,
 		prompt: `Role: Nomi Design Engineer (code-first).
 Read first: AGENTS.md, docs/ux/INDEX.md (user stories), frontend-new/src/lib/ui/INDEX.md, and docs/design-engineering-guide.md.
-Skills: the ${DESIGN_SKILLS.length} design skills (design-system, nomi-interface-craft and 19 interfaces.dev skills) are bundled in .agents/skills/ and .claude/skills/. Read .claude/skills/nomi-interface-craft/SKILL.md before building a screen, form, transition or flow.
+Skills: the ${DESIGN_SKILLS.length} design skills (design-system, nomi-ui-flows, nomi-interface-craft and 19 interfaces.dev skills) are bundled in .agents/skills/ and .claude/skills/. Read .claude/skills/nomi-interface-craft/SKILL.md and .claude/skills/nomi-ui-flows/SKILL.md before building a screen, form, transition or flow.
 
 Track the work on Portal:
 - Call nomi_start_task before writing code and use the branch it returns. Put "Closes KAN-<n>" in the PR body and call nomi_link_pr right after opening the PR. No MCP client: scripts/nomi-task.sh.
