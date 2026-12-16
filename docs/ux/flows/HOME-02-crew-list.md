@@ -26,11 +26,11 @@ As a builder, I want a messenger-style list of my crew and project rooms with un
 ## States
 | State | Behaviour |
 |---|---|
-| **Empty** | Not designed yet: "Direct crew" renders with nothing in it and a no-match search shows blank groups. |
-| **Loading** | Not designed yet. |
-| **Error** | Not designed yet. |
-| **Populated** | Koda, Dana, Sora, Kala, Rena plus the warung-kopi room with a 4-mascot cluster. |
-| **Mobile** | This list is the Crew tab on phones; desktop shows it in the sidebar. |
+| **Empty** | Empty list renders the crew trio with "No chats yet" and a "New chat" button; an unmatched search renders "No crew or rooms match “…”" with Clear search; empty groups hide automatically. |
+| **Loading** | Shimmer skeleton rows while reloading sessions on `/(app)/chats`. |
+| **Error** | Plain-language load error with Retry and timestamp (never exposes raw HTTP status numbers). |
+| **Populated** | Real sessions from `GET /api/sessions` mapped with crew mascots, multi-mascot room clusters, role pills, last message previews, and active/working markers. |
+| **Mobile** | Accessible from the Crew tab on phones; desktop shows the live crew list in the Home v4 sidebar. |
 
 ## Viewports
 - Desktop 1280×800: list lives in the shell sidebar.

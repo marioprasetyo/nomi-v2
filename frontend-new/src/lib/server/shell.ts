@@ -16,11 +16,13 @@ import {
 	personName,
 	projectsWorkspace,
 	recents,
+	sidebarThreads,
 	usageCard,
 	usageMeter,
 	workspaceRows,
 	type CrewRowProps,
 	type Recent,
+	type SidebarThread,
 	type WorkspaceRow,
 } from '$lib/adapters/shell';
 import { apiFetch, type ApiEvent } from './api';
@@ -37,6 +39,7 @@ export type Shell = {
 	usage: { card: { plan: string; used: number; caption: string }; meter: { share: string; resets: string }; account: string; canUpgrade: boolean; /** This month's tokens and the allowance, as read ("21.8K", "1M"). */ tokens: { used: string; total: string } } | null;
 	unread: number;
 	recents: Recent[];
+	threads: SidebarThread[];
 	chats: number;
 	crew: { rows: CrewRowProps[]; summary: { kind: 'idle' | 'live'; label: string } };
 	/** Settings › General's Chat group: whether Enter sends, and who new chats start with (null: Nomi). */
@@ -106,6 +109,7 @@ export async function loadShell(event: ApiEvent & { userAgent: string }, now: Da
 		usage: usage ? { card: usageCard(usage), meter: usageMeter(usage, getLocale()), account: accountLine(usage), canUpgrade: usage.can_upgrade, tokens: { used: formatTokens(usage.tokens_used), total: formatTokens(usage.plan.monthly_tokens) } } : null,
 		unread: unread?.unread ?? 0,
 		recents: recents(sessions?.sessions ?? [], now, undefined, undefined, timeZone ?? undefined),
+		threads: sidebarThreads(sessions?.sessions ?? [], members, now, undefined, timeZone ?? undefined),
 		chats: chatsCount(sessions?.sessions ?? []),
 		crew: { rows: crewRows(members), summary: crewSummary(members) },
 		chat: { enterSends: preferences?.enter_sends ?? true, startsWith: (preferences?.default_agent && crewOf(preferences.default_agent)) || null },

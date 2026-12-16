@@ -2,21 +2,35 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SearchHit } from '$lib/search';
 import { MemberStore, type MemberData } from './memberStore.svelte';
 
-vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidate: vi.fn() }));
-vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/') } }));
-vi.mock('$app/forms', () => ({ deserialize: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+	goto: vi.fn(),
+	invalidate: vi.fn(),
+	deserialize: vi.fn(),
+	startChat: vi.fn(),
+}));
 
-const data: MemberData = {
+vi.mock('$app/navigation', () => ({ goto: mocks.goto, invalidate: mocks.invalidate }));
+vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/') } }));
+vi.mock('$app/forms', () => ({ deserialize: mocks.deserialize }));
+vi.mock('$lib/chat/start', () => ({ startChat: mocks.startChat }));
+
+const baseData: MemberData = {
 	person: { name: 'Budi Santoso', firstName: 'Budi' },
 	usage: null,
 	theme: 'light',
-	workspaces: [],
-	projectsWorkspace: null,
-	recents: [],
+	unread: 0,
+	workspaces: [
+		{ id: 'org-1', name: 'Personal', tone: 'plain', meta: 'Owner · only you · 1 project', chosen: true },
+		{ id: 'org-2', name: 'Warung Kopi Team', tone: 'teal', meta: 'Admin · 3 members · 2 projects', chosen: false },
+	],
+	projectsWorkspace: { id: 'org-1', name: 'Personal' },
+	threads: [],
 	projects: [],
 	models: { groups: [], current: null },
+	showcase: { items: [], failed: false },
 	crew: [],
 	chat: { enterSends: true, startsWith: null },
+	streamLoading: false,
 };
 
 const chat = (title: string): SearchHit => ({ kind: 'chat', id: title, title, snippet: null, session_id: title, updated_at: '2026-12-14T09:00:00Z' });
@@ -36,10 +50,11 @@ describe('MemberStore search', () => {
 	afterEach(() => {
 		vi.useRealTimers();
 		vi.unstubAllGlobals();
+		vi.clearAllMocks();
 	});
 
 	it('lets go of an answer for what is no longer typed, and shows the one for what is', async () => {
-		const store = new MemberStore(data);
+		const store = new MemberStore(baseData);
 
 		store.lookUp('Okt');
 		await vi.advanceTimersByTimeAsync(250);
@@ -57,7 +72,7 @@ describe('MemberStore search', () => {
 	});
 
 	it('says the search failed when the answer for what is typed fails', async () => {
-		const store = new MemberStore(data);
+		const store = new MemberStore(baseData);
 
 		store.lookUp('Oktober');
 		await vi.advanceTimersByTimeAsync(250);
@@ -65,5 +80,51 @@ describe('MemberStore search', () => {
 		await vi.advanceTimersByTimeAsync(0);
 		expect(store.searchFailed).toBe(true);
 		expect(store.found).toBeNull();
+	});
+});
+
+describe('MemberStore actions', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.clearAllMocks();
+	});
+
+	it('preserves draft contract by returning false and setting submitError when starting a chat fails', async () => {
+		mocks.startChat.mockResolvedValueOnce({ kind: 'offline' });
+		const store = new MemberStore(baseData);
+		const ok = await store.startNewChat('Rekap penjualan minggu ini');
+		expect(ok).toBe(false);
+		expect(store.streaming).toBe(false);
+		expect(store.submitError?.kind).toBe('offline');
+	});
+
+	it('switches workspace, invalidates both shell and projects, and reports plain error on failure', async () => {
+		const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, { status: 204 }));
+		vi.stubGlobal('fetch', fetchMock);
+		const store = new MemberStore(baseData);
+
+		const switched = await store.switchWorkspace('org-2');
+		expect(switched).toBe(true);
+		expect(store.activeWorkspaceId).toBe('org-2');
+		expect(store.activeWorkspace).toBe('Warung Kopi Team');
+		expect(mocks.invalidate).toHaveBeenCalledWith('app:shell');
+		expect(mocks.invalidate).toHaveBeenCalledWith('app:projects');
+
+		fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
+		const failed = await store.switchWorkspace('org-1');
+		expect(failed).toBe(false);
+		expect(store.workspaceError).toBeTruthy();
+		expect(store.workspaceError).not.toMatch(/\b500\b/);
+	});
+
+	it('remixes a showcase app and redirects to the new workspace', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('{"type":"redirect","location":"/projects/p-new"}')));
+		mocks.deserialize.mockReturnValueOnce({ type: 'redirect', status: 303, location: '/projects/p-new' });
+		const store = new MemberStore(baseData);
+
+		const ok = await store.remixShowcase('show-1');
+		expect(ok).toBe(true);
+		expect(store.remixingId).toBeNull();
+		expect(mocks.goto).toHaveBeenCalledWith('/projects/p-new');
 	});
 });
