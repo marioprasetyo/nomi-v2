@@ -47,7 +47,7 @@ actual fun rememberGoogleSignIn(): (suspend () -> NativeGoogleSignInResult)? {
                         cancelled -> NativeGoogleSignInResult.Cancelled
                         !idToken.isNullOrBlank() -> NativeGoogleSignInResult.IdToken(
                             idToken = idToken,
-                            nonce = challenge.rawNonce,
+                            nonce = null,
                         )
                         else -> NativeGoogleSignInResult.Failed(
                             errorMessage ?: "Google Sign-In failed.",

@@ -19,12 +19,7 @@ private final class NativeGoogleSignInProvider: NSObject, IosGoogleSignInProvide
                 return
             }
 
-            GIDSignIn.sharedInstance.signIn(
-                withPresenting: rootViewController,
-                hint: nil,
-                additionalScopes: nil,
-                nonce: hashedNonce
-            ) { result, error in
+            GIDSignIn.sharedInstance.signIn(withPresenting: rootViewController) { result, error in
                 if let nsError = error as NSError?,
                    nsError.domain == kGIDSignInErrorDomain,
                    nsError.code == GIDSignInError.canceled.rawValue {
