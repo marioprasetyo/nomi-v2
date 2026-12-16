@@ -1,39 +1,45 @@
 <script lang="ts">
 	import Segmented from '../inputs/Segmented.svelte';
-	import { ArrowRight, ArrowUp, Database, GitBranch, Globe, NotebookText, RectangleHorizontal, Timer } from '@lucide/svelte';
+	import { ArrowRight, ArrowUp, ChevronDown, ChevronUp, Database, GitBranch, Globe, NotebookText, RectangleHorizontal, Search, Timer } from '@lucide/svelte';
 	import { m } from '$lib/paraglide/messages';
+	import type { ProjectSeoInput } from '$lib/adapters/api';
 	import Icon from '../foundations/Icon.svelte';
 	import GithubMark from '../foundations/GithubMark.svelte';
 	import Mascot from '../agents/Mascot.svelte';
 	import Button from '../actions/Button.svelte';
 	import PhonePill from '../actions/PhonePill.svelte';
+	import ProjectSeoEditor from './ProjectSeoEditor.svelte';
 
-	// Design System / Projects → Project / Composer (MDdO8) and its typing state (PV1lT): where a
-	// project starts. 784 wide (two grid columns), 98 tall: Koda and the description (15px, 14 / 16
-	// in), then what the project gets (24px chips: a git repo, its *.domain, a database) and Import
-	// from GitHub and Start building, under a line drawn inside. While there is something written
-	// (or focus is in it) the stroke turns accent. When Koda says what the database is for, its chip
-	// lights up (accent stroke and icon) with the reason in place of "optional".
-	// The kind switch (Web app · Presentation · Video) at the end of the field's row picks who makes it and
-	// what it comes with: Koda and a repo, address and database, or Sora and a deck or a video's shape.
-	// Enter starts building, Shift+Enter a new line; the field grows with what's written.
-	// `phone` is Mobile / New Project Sheet's (Flow / Mobile Projects — New project): the box on the
-	// page's ground with 14 corners, 14 in and 12 apart, the text at 16, the chips round and 28 tall
-	// with their labels in text-3, wrapping (the database's in accent once Koda says what it's for),
-	// then Import from GitHub and Start building as an inverse pill, outside the box.
 	type Props = {
 		value?: string;
-		/** The workspace's domain: chips read "*.trian.space". Empty where none is set (no chip). */
 		domain: string;
-		/** What Koda says the database is for ("for orders"); unset, it's optional. */
 		database?: string;
-		onbuild: (description: string) => void;
+		onbuild: (description: string, seo?: ProjectSeoInput, bannerFile?: File | null) => void;
 		onimport?: () => void;
 		phone?: boolean;
-		/** What kind of project it starts (Web app · Presentation · Video): Koda builds a web app, Sora makes a presentation or a video. */
 		kind?: 'web' | 'presentation' | 'video';
 	};
 	let { value = $bindable(''), domain, database, onbuild, onimport, phone = false, kind = $bindable('web') }: Props = $props();
+
+	let seoOpen = $state(false);
+	let seoTitle = $state('');
+	let seoDescription = $state('');
+	let seoOgTitle = $state('');
+	let seoOgDescription = $state('');
+	let seoOgImageUrl = $state('');
+	let seoTwitterCard = $state<'summary_large_image' | 'summary'>('summary_large_image');
+	let seoBannerFile = $state<File | null>(null);
+
+	const hasSeo = $derived(
+		Boolean(
+			seoTitle.trim() ||
+				seoDescription.trim() ||
+				seoOgTitle.trim() ||
+				seoOgDescription.trim() ||
+				seoOgImageUrl.trim() ||
+				seoBannerFile,
+		),
+	);
 
 	const kinds = $derived([
 		{ value: 'web', label: m.project_kind_web() },
@@ -43,7 +49,6 @@
 	const pick = (next: string) => (kind = next === 'presentation' || next === 'video' ? next : 'web');
 	const placeholder = $derived(kind === 'presentation' ? m.projects_composer_deck() : kind === 'video' ? m.projects_composer_video() : m.projects_composer_placeholder());
 	const create = $derived(kind === 'presentation' ? m.projects_make_deck() : kind === 'video' ? m.projects_make_video() : m.projects_start_building());
-	// What a deck or a video comes with, in place of the web app's repo, address and database.
 	const made = $derived(kind === 'presentation' ? [{ icon: RectangleHorizontal, label: '16:9' }, { icon: NotebookText, label: m.projects_provision_notes() }] : kind === 'video' ? [{ icon: RectangleHorizontal, label: '16:9' }, { icon: Timer, label: m.projects_provision_length() }] : []);
 
 	let field: HTMLTextAreaElement | undefined = $state();
@@ -52,7 +57,18 @@
 		event?.preventDefault();
 		const description = value.trim();
 		if (!description) return field?.focus();
-		onbuild(description);
+		const seo: ProjectSeoInput | undefined =
+			kind === 'web' && hasSeo
+				? {
+						title: seoTitle.trim() || undefined,
+						description: seoDescription.trim() || undefined,
+						og_title: seoOgTitle.trim() || undefined,
+						og_description: seoOgDescription.trim() || undefined,
+						og_image_url: seoOgImageUrl.trim() || undefined,
+						twitter_card: seoTwitterCard,
+					}
+				: undefined;
+		onbuild(description, seo, kind === 'web' ? seoBannerFile : null);
 	}
 
 	function onkeydown(event: KeyboardEvent) {
@@ -61,7 +77,6 @@
 		build();
 	}
 
-	/** The field grows with what's written, up to five lines, then scrolls. */
 	function grow(element: HTMLTextAreaElement) {
 		const fit = () => {
 			element.style.height = 'auto';
@@ -119,8 +134,37 @@
 					<span class={['inline-flex', database ? 'text-accent' : 'text-text-3']}><Icon icon={Database} size={13} /></span>
 					<span class={['font-mono text-label', database ? 'text-accent' : 'text-text-3']}>{m.projects_provision_database({ note: database ?? m.projects_provision_optional() })}</span>
 				</li>
+				<li>
+					<button
+						type="button"
+						aria-expanded={seoOpen}
+						onclick={() => (seoOpen = !seoOpen)}
+						class={['inline-flex h-7 cursor-pointer items-center gap-1.25 rounded-full border px-2.25', seoOpen || hasSeo ? 'border-accent bg-accent-bg text-accent' : 'border-border-strong text-text-3']}
+					>
+						<span class="inline-flex"><Icon icon={Search} size={13} /></span>
+						<span class="font-mono text-label">{hasSeo ? m.seo_composer_configured() : m.seo_composer_chip()}</span>
+						<span class="inline-flex"><Icon icon={seoOpen ? ChevronUp : ChevronDown} size={12} /></span>
+					</button>
+				</li>
 				{/if}
 			</ul>
+			{#if kind === 'web' && seoOpen}
+				<div class="border-t border-border pt-3">
+					<ProjectSeoEditor
+						bind:title={seoTitle}
+						bind:description={seoDescription}
+						bind:ogTitle={seoOgTitle}
+						bind:ogDescription={seoOgDescription}
+						bind:ogImageUrl={seoOgImageUrl}
+						bind:twitterCard={seoTwitterCard}
+						fallbackDescription={value}
+						previewHost={domain ? `your-app.${domain}` : 'your-app.nomi.app'}
+						compact
+						onuploadbanner={(file) => (seoBannerFile = file)}
+						onremovebanner={() => (seoBannerFile = null)}
+					/>
+				</div>
+			{/if}
 		</div>
 		<div class="flex items-center gap-2.5">
 			{#if onimport && kind === 'web'}
@@ -156,7 +200,7 @@
 		<Segmented label={m.project_kind_label()} options={kinds} value={kind} onchange={pick} />
 	</div>
 	<div class="flex items-center gap-2 border-t border-border pt-2.25 pr-3 pb-2.5 pl-4">
-		<ul aria-label={m.projects_provisions()} class="flex min-w-0 items-center gap-2">
+		<ul aria-label={m.projects_provisions()} class="flex min-w-0 flex-wrap items-center gap-2">
 			{#each made as chip (chip.label)}
 				<li class="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-sm bg-surface-2 px-2">
 					<span class="inline-flex text-text-3"><Icon icon={chip.icon} size={12} /></span>
@@ -178,6 +222,21 @@
 				<span class={['inline-flex', database ? 'text-accent' : 'text-text-3']}><Icon icon={Database} size={12} /></span>
 				<span class={['font-mono text-label', database ? 'text-text' : 'text-text-2']}>{m.projects_provision_database({ note: database ?? m.projects_provision_optional() })}</span>
 			</li>
+			<li>
+				<button
+					type="button"
+					aria-expanded={seoOpen}
+					onclick={() => (seoOpen = !seoOpen)}
+					class={[
+						'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm bg-surface-2 px-2 hover:text-text',
+						seoOpen || hasSeo ? 'outline -outline-offset-1 outline-accent text-text' : 'text-text-2',
+					]}
+				>
+					<span class={['inline-flex', seoOpen || hasSeo ? 'text-accent' : 'text-text-3']}><Icon icon={Search} size={12} /></span>
+					<span class="font-mono text-label">{hasSeo ? m.seo_composer_configured() : m.seo_composer_chip()}</span>
+					<span class="inline-flex text-text-3"><Icon icon={seoOpen ? ChevronUp : ChevronDown} size={12} /></span>
+				</button>
+			</li>
 			{/if}
 		</ul>
 		<span class="ml-auto flex shrink-0 items-center gap-2">
@@ -194,5 +253,22 @@
 			<Button type="submit" label={create} iconEnd={ArrowRight} />
 		</span>
 	</div>
+	{#if kind === 'web' && seoOpen}
+		<div class="border-t border-border px-4 py-3.5">
+			<ProjectSeoEditor
+				bind:title={seoTitle}
+				bind:description={seoDescription}
+				bind:ogTitle={seoOgTitle}
+				bind:ogDescription={seoOgDescription}
+				bind:ogImageUrl={seoOgImageUrl}
+				bind:twitterCard={seoTwitterCard}
+				fallbackDescription={value}
+				previewHost={domain ? `your-app.${domain}` : 'your-app.nomi.app'}
+				compact
+				onuploadbanner={(file) => (seoBannerFile = file)}
+				onremovebanner={() => (seoBannerFile = null)}
+			/>
+		</div>
+	{/if}
 </form>
 {/if}

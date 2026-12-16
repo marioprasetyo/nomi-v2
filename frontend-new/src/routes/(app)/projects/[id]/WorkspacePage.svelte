@@ -2,7 +2,7 @@
 	import type { PageData } from './$types';
 	type WorkspaceData = Exclude<PageData, { kind: 'presentation' } | { kind: 'video' }>;
 	import { untrack } from 'svelte';
-	import { Activity, ArrowDownUp, SquareKanban, ChevronLeft, ChevronRight, Coins, Cpu, Database, Download, Globe, History, Hourglass, KeyRound, Link, MemoryStick, MonitorX, Palette, Pencil, RefreshCw, Rocket, Settings, Trash2, UserMinus, Users } from '@lucide/svelte';
+	import { Activity, AlertTriangle, ArrowDownUp, SquareKanban, ChevronLeft, ChevronRight, Coins, Cpu, Database, Download, FileText, Globe, History, Hourglass, KeyRound, Link, MemoryStick, MonitorX, Palette, Pencil, RefreshCw, Rocket, Search as SearchIcon, Settings, Trash2, UserMinus, Users } from '@lucide/svelte';
 	import { m } from '$lib/paraglide/messages';
 	import ChatView from '$lib/chat/ChatView.svelte';
 	import Button from '$lib/ds/actions/Button.svelte';
@@ -20,6 +20,7 @@
 	import TrafficBars from '$lib/ds/projects/TrafficBars.svelte';
 	import ResourceRow from '$lib/ds/projects/ResourceRow.svelte';
 	import LogLines from '$lib/ds/projects/LogLines.svelte';
+	import ProjectSeoEditor from '$lib/ds/projects/ProjectSeoEditor.svelte';
 	import DatabaseStudio from './DatabaseStudio.svelte';
 	import SettingRow from '$lib/ds/settings/SettingRow.svelte';
 	import PersonRow from '$lib/ds/settings/PersonRow.svelte';
@@ -212,7 +213,7 @@
 			status={ws.status}
 			space={ws.project.org_name}
 			url={ws.liveUrl ?? undefined}
-			nav={[...(ws.deploy ? [{ id: 'deployments', label: m.workspace_deployments(), icon: History }] : []), { id: 'issues', label: m.workspace_issues(), icon: SquareKanban }, ...(data.address ? [{ id: 'domain', label: m.workspace_domain(), icon: Link }] : []), ...(ws.deploy ? [{ id: 'monitor', label: m.workspace_monitor(), icon: Activity }] : []), { id: 'usage', label: m.workspace_usage(), icon: Coins }, ...(data.database ? [{ id: 'database', label: m.workspace_database(), icon: Database }] : []), { id: 'settings', label: m.project_settings(), icon: Settings }]}
+			nav={[...(ws.deploy ? [{ id: 'deployments', label: m.workspace_deployments(), icon: History }] : []), { id: 'issues', label: m.workspace_issues(), icon: SquareKanban }, ...(data.address ? [{ id: 'domain', label: m.workspace_domain(), icon: Link }] : []), { id: 'seo', label: m.workspace_seo(), icon: SearchIcon }, ...(ws.deploy ? [{ id: 'monitor', label: m.workspace_monitor(), icon: Activity }] : []), { id: 'usage', label: m.workspace_usage(), icon: Coins }, ...(data.database ? [{ id: 'database', label: m.workspace_database(), icon: Database }] : []), { id: 'settings', label: m.project_settings(), icon: Settings }]}
 			navLabel={m.workspace_tools()}
 			active={ws.sheet ?? undefined}
 			onnav={(id) => (ws.sheet = ws.sheet === id ? null : (id as typeof ws.sheet))}
@@ -582,6 +583,29 @@
 				</WorkspaceSheet>
 			</div>
 		{/if}
+		{#if ws.sheet === 'seo'}
+			<div bind:this={sheetBox} class="absolute inset-y-0 right-0 flex w-180 max-w-full">
+				<WorkspaceSheet icon={SearchIcon} title={m.seo_sheet_title()} meta={ws.project.name} onclose={() => (ws.sheet = null)}>
+					<ProjectSeoEditor
+						bind:title={ws.seoTitle}
+						bind:description={ws.seoDescription}
+						bind:ogTitle={ws.seoOgTitle}
+						bind:ogDescription={ws.seoOgDescription}
+						bind:ogImageUrl={ws.seoOgImageUrl}
+						bind:twitterCard={ws.seoTwitterCard}
+						fallbackTitle={ws.project.name}
+						fallbackDescription={ws.project.description ?? ''}
+						previewHost={ws.liveUrl ? ws.liveUrl.replace(/^https?:\/\//, '') : (ws.address?.hostname ?? 'your-app.nomi.app')}
+						canEdit={ws.canEditSeo}
+						saving={ws.seoSaving}
+						uploading={ws.seoUploading}
+						onuploadbanner={ws.uploadSeoBanner}
+						onremovebanner={ws.removeSeoBanner}
+						onsave={ws.saveSeo}
+					/>
+				</WorkspaceSheet>
+			</div>
+		{/if}
 		{#if ws.sheet === 'monitor' && ws.deploy}
 			<div bind:this={sheetBox} class="absolute inset-y-0 right-0 flex w-180 max-w-full">
 				<WorkspaceSheet icon={Activity} title={m.workspace_monitor()} meta={ws.project.name} onclose={() => (ws.sheet = null)}>
@@ -605,16 +629,22 @@
 							</div>
 							<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
 								{#if ws.site}
-									<MonitorStat label={m.monitor_visits()} value={ws.stats?.visitors} note={RANGE_NOTE[ws.range]()} notMeasured={m.monitor_not_measured()} />
-									<MonitorStat label={m.monitor_form_sends()} value={ws.siteNumbers?.formSends} note={ws.siteNumbers?.formShare ? m.monitor_form_share({ share: ws.siteNumbers.formShare }) : undefined} notMeasured={m.monitor_not_measured()} />
-									<MonitorStat label="P95" value={ws.stats?.p95} note={m.monitor_page_load()} notMeasured={m.monitor_not_measured()} />
+									<MonitorStat label={m.monitor_visits()} value={ws.analytics?.uniqueVisitors ?? ws.stats?.visitors} note={RANGE_NOTE[ws.range]()} notMeasured={m.monitor_not_measured()} />
+									<MonitorStat label={m.monitor_pageviews()} value={ws.analytics?.pageviews} note={RANGE_NOTE[ws.range]()} notMeasured={m.monitor_not_measured()} />
+									<MonitorStat label="P95" value={ws.stats?.p95 ?? ws.analytics?.p95Load} note={m.monitor_page_load()} notMeasured={m.monitor_not_measured()} />
 									<MonitorStat label={m.monitor_uptime()} value={ws.siteNumbers?.uptime} note={ws.siteNumbers?.uptimeFor ? m.monitor_uptime_for({ time: ws.siteNumbers.uptimeFor }) : undefined} notMeasured={m.monitor_not_measured()} />
 								{:else}
 									<MonitorStat label={m.monitor_requests()} value={ws.stats?.requests} note={RANGE_NOTE[ws.range]()} notMeasured={m.monitor_not_measured()} />
 									<MonitorStat label={m.monitor_errors()} value={ws.stats?.errors} note={ws.stats?.errorShare ? m.monitor_error_share({ share: ws.stats.errorShare }) : undefined} notMeasured={m.monitor_not_measured()} />
-									<MonitorStat label="P95" value={ws.stats?.p95} note={m.monitor_p95_note()} notMeasured={m.monitor_not_measured()} />
-									<MonitorStat label={m.monitor_visitors()} value={ws.stats?.visitors} note={RANGE_NOTE[ws.range]()} notMeasured={m.monitor_not_measured()} />
+									<MonitorStat label="P95" value={ws.stats?.p95 ?? ws.analytics?.p95Load} note={m.monitor_p95_note()} notMeasured={m.monitor_not_measured()} />
+									<MonitorStat label={m.monitor_visitors()} value={ws.analytics?.uniqueVisitors ?? ws.stats?.visitors} note={RANGE_NOTE[ws.range]()} notMeasured={m.monitor_not_measured()} />
 								{/if}
+							</div>
+							<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+								<MonitorStat label={m.monitor_pageviews()} value={ws.analytics?.pageviews} note={RANGE_NOTE[ws.range]()} notMeasured={m.monitor_not_measured()} />
+								<MonitorStat label={m.monitor_form_sends()} value={ws.siteNumbers?.formSends} note={ws.siteNumbers?.formShare ? m.monitor_form_share({ share: ws.siteNumbers.formShare }) : undefined} notMeasured={m.monitor_not_measured()} />
+								<MonitorStat label={m.monitor_uptime()} value={ws.siteNumbers?.uptime} note={ws.siteNumbers?.uptimeFor ? m.monitor_uptime_for({ time: ws.siteNumbers.uptimeFor }) : undefined} notMeasured={m.monitor_not_measured()} />
+								<MonitorStat label={m.monitor_client_error_count()} value={ws.analytics?.clientErrorCount} note={RANGE_NOTE[ws.range]()} notMeasured={m.monitor_not_measured()} />
 							</div>
 							{#if ws.traffic?.bars.length}
 								<section class="flex flex-col gap-2">
@@ -625,31 +655,47 @@
 									<TrafficBars label={trafficLabel} bars={ws.traffic.bars} axis={[ws.traffic.bars[0].at, ws.traffic.bars[ws.traffic.bars.length - 1].at]} />
 								</section>
 							{/if}
-							{#if ws.site}
-								<!-- The pen's site Monitor puts where visits come from in Resources' place, its rows wearing the resources' icons (pasted): each wears the globe. -->
-								<section class="flex flex-col gap-2">
-									<h3 class="font-mono text-label tracking-label text-text-3 uppercase">{m.monitor_sources()}</h3>
-									{#if ws.sources?.length}
-										<div class="flex flex-col">
-											{#each ws.sources as source (source.name)}<ResourceRow icon={Globe} name={source.name} value={source.value} />{/each}
-										</div>
-									{:else}
-										<p class="text-ui text-text-3">{m.monitor_sources_none()}</p>
-									{/if}
-								</section>
-							{:else}
 							<section class="flex flex-col gap-2">
-								<h3 class="font-mono text-label tracking-label text-text-3 uppercase">{m.monitor_resources()}</h3>
-								{#if ws.resources?.memory}
+								<h3 class="font-mono text-label tracking-label text-text-3 uppercase">{m.monitor_top_pages()}</h3>
+								{#if ws.topPages?.length}
+									<div class="flex flex-col">
+										{#each ws.topPages as row (row.path)}<ResourceRow icon={FileText} name={row.path} value={row.value} />{/each}
+									</div>
+								{:else}
+									<p class="text-ui text-text-3">{m.monitor_top_pages_none()}</p>
+								{/if}
+							</section>
+							<section class="flex flex-col gap-2">
+								<h3 class="font-mono text-label tracking-label text-text-3 uppercase">{m.monitor_sources()}</h3>
+								{#if ws.sources?.length}
+									<div class="flex flex-col">
+										{#each ws.sources as source (source.name)}<ResourceRow icon={Globe} name={source.name} value={source.value} />{/each}
+									</div>
+								{:else}
+									<p class="text-ui text-text-3">{m.monitor_sources_none()}</p>
+								{/if}
+							</section>
+							<section class="flex flex-col gap-2">
+								<h3 class="font-mono text-label tracking-label text-text-3 uppercase">{m.monitor_client_errors()}</h3>
+								{#if ws.clientErrors?.length}
+									<div class="flex flex-col">
+										{#each ws.clientErrors as err (`${err.message}:${err.path ?? ''}`)}
+											<ResourceRow icon={AlertTriangle} name={err.path ? `${err.path} · ${err.message}` : err.message} value={err.count} />
+										{/each}
+									</div>
+								{:else}
+									<p class="text-ui text-text-3">{m.monitor_client_errors_none()}</p>
+								{/if}
+							</section>
+							{#if !ws.site && ws.resources?.memory}
+								<section class="flex flex-col gap-2">
+									<h3 class="font-mono text-label tracking-label text-text-3 uppercase">{m.monitor_resources()}</h3>
 									<div class="flex flex-col">
 										<ResourceRow icon={MemoryStick} name={m.monitor_memory()} value={ws.resources.memory} />
 										<ResourceRow icon={Cpu} name={m.monitor_cpu()} value={ws.resources.cpu ?? ''} />
 										<ResourceRow icon={ArrowDownUp} name={m.monitor_bandwidth()} value={ws.resources.bandwidth ?? ''} />
 									</div>
-								{:else}
-									<p class="text-ui text-text-3">{m.monitor_not_measured()}</p>
-								{/if}
-							</section>
+								</section>
 							{/if}
 							<section class="flex flex-col gap-0.5">
 								<h3 class="font-mono text-label tracking-label text-text-3 uppercase">{m.monitor_log()}</h3>
@@ -979,7 +1025,13 @@
 	<BuildShareDialog
 		bind:open={ws.sharing}
 		url={ws.liveUrl}
-		preview={{ title: ws.project.name, ...(ws.project.description && { description: ws.project.description }) }}
+		preview={ws.sharePreview}
+		oneditpreview={ws.canEditSeo
+			? () => {
+					ws.sharing = false;
+					ws.sheet = 'seo';
+				}
+			: undefined}
 		visibility={ws.showcased ? 'public' : 'unlisted'}
 		onvisibility={data.showcase?.can_edit ? (next) => void ws.setShown(next === 'public') : undefined}
 		oninvite={ws.people && ws.projectAdmin

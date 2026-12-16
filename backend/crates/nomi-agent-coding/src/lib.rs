@@ -9,6 +9,7 @@ pub mod interactor;
 pub mod relay;
 pub mod report;
 pub mod runtime;
+pub mod scaffolds;
 
 use nomi_agent_core::ToolContext;
 use std::borrow::Cow;

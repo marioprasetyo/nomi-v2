@@ -522,6 +522,36 @@ pub(crate) async fn start_publish(
     if !files.iter().any(|(p, _)| p == "package.json" || p == "index.html") {
         return Err((StatusCode::UNPROCESSABLE_ENTITY, "there's nothing to publish yet".to_string()));
     }
+    // Sync project SEO & OpenGraph meta tags into HTML files so shared links render a rich preview.
+    if let Ok(seo) = crate::routes::project_seo::load_seo(state.pool(), project_id).await {
+        let project_meta: Option<(String, Option<String>)> = sqlx::query_as(
+            "SELECT name, description FROM projects WHERE id = $1",
+        )
+        .bind(project_id)
+        .fetch_optional(state.pool())
+        .await
+        .ok()
+        .flatten();
+        let (proj_name, proj_desc) = project_meta.unwrap_or_else(|| (target.name.clone(), None));
+        let live_url: Option<String> = sqlx::query_scalar(
+            "SELECT url FROM project_publishes WHERE project_id = $1 AND environment = 'production' \
+             AND status = 'succeeded' AND url IS NOT NULL ORDER BY created_at DESC LIMIT 1",
+        )
+        .bind(project_id)
+        .fetch_optional(state.pool())
+        .await
+        .ok()
+        .flatten();
+        let app_base = crate::public_url::app_url();
+        crate::routes::project_seo::with_seo_meta(
+            &mut files,
+            &seo,
+            &proj_name,
+            proj_desc.as_deref(),
+            live_url.as_deref(),
+            app_base.as_deref(),
+        );
+    }
     // A live site reports where its visits come from and the forms sent.
     if environment == DEFAULT_ENV {
         if let Some(url) = crate::routes::site_visits::report_url(project_id) {

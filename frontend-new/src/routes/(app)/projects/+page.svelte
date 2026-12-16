@@ -113,10 +113,18 @@
 	let starting = $state(false);
 	// The kind of project the composer starts (Web app · Presentation · Video).
 	let newKind = $state<'web' | 'presentation' | 'video'>('web');
-	async function build(text: string) {
+	async function build(text: string, seo?: import('$lib/adapters/api').ProjectSeoInput, bannerFile?: File | null) {
 		if (starting) return;
 		starting = true;
-		const result = await pageAction(PATH, 'start', { description: text, org: orgId ?? '', kind: newKind });
+		const fields: Record<string, string | Blob> = { description: text, org: orgId ?? '', kind: newKind };
+		if (seo?.title) fields.seo_title = seo.title;
+		if (seo?.description) fields.seo_description = seo.description;
+		if (seo?.og_title) fields.seo_og_title = seo.og_title;
+		if (seo?.og_description) fields.seo_og_description = seo.og_description;
+		if (seo?.og_image_url) fields.seo_og_image_url = seo.og_image_url;
+		if (seo?.twitter_card) fields.seo_twitter_card = seo.twitter_card;
+		if (bannerFile) fields.seo_banner = bannerFile;
+		const result = await pageAction(PATH, 'start', fields);
 		starting = false;
 		if (!result.ok && result.message) toasts.show({ kind: 'error', title: m.projects_start_failed(), detail: result.message });
 	}

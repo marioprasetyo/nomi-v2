@@ -238,8 +238,8 @@ pub async fn task_brief_with_interactor(
     interactor: Option<&dyn AgentCodeInteractor>,
 ) -> Option<String> {
     let project_id = project_for(conn, session_id, user_id, messages).await?;
-    let (name, stack, files_version, checked_version, check_ok, check_output): (String, String, i64, Option<i64>, Option<bool>, Option<String>) =
-        sqlx::query_as("SELECT name, stack, files_version, checked_version, check_ok, check_output FROM projects WHERE id = $1")
+    let (name, stack, template, files_version, checked_version, check_ok, check_output): (String, String, Option<String>, i64, Option<i64>, Option<bool>, Option<String>) =
+        sqlx::query_as("SELECT name, stack, template, files_version, checked_version, check_ok, check_output FROM projects WHERE id = $1")
             .bind(project_id)
             .fetch_optional(&mut **conn)
             .await
@@ -252,6 +252,34 @@ pub async fn task_brief_with_interactor(
         .unwrap_or_default();
 
     let mut brief = format!("# Your brief\n\nProject {project_id} \"{name}\", stack: {stack}. {KODA_BRIEF_INTRO}\n\n");
+    if let Some(tpl) = template.as_deref().filter(|t| !t.trim().is_empty()) {
+        brief.push_str(&format!(
+            "## Starter scaffold\nThis project is already pre-scaffolded from Nomi's `{tpl}` template (including `package.json`, build/adapter config, Tailwind v4, SEO/OpenGraph meta tags, and `src/lib/analytics.ts`). Focus directly on building the UI, pages, and features — do not rewrite boilerplate config files unless adding a dependency.\n\n"
+        ));
+    }
+
+    let seo_row: Option<(Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, String)> =
+        sqlx::query_as(
+            "SELECT seo_title, seo_description, og_title, og_description, og_image_url, twitter_card \
+             FROM projects WHERE id = $1",
+        )
+        .bind(project_id)
+        .fetch_optional(&mut **conn)
+        .await
+        .ok()
+        .flatten();
+    if let Some((seo_title, seo_desc, og_title, og_desc, og_image, twitter_card)) = seo_row {
+        if let Some(section) = format_seo_section(
+            seo_title.as_deref(),
+            seo_desc.as_deref(),
+            og_title.as_deref(),
+            og_desc.as_deref(),
+            og_image.as_deref(),
+            &twitter_card,
+        ) {
+            brief.push_str(&section);
+        }
+    }
 
     if files.is_empty() {
         brief.push_str(&format!("## Files\n{KODA_BRIEF_NO_FILES}\n\n"));
@@ -360,9 +388,68 @@ pub async fn task_brief_with_interactor(
     Some(brief.trim_end().to_string())
 }
 
+fn format_seo_section(
+    seo_title: Option<&str>,
+    seo_description: Option<&str>,
+    og_title: Option<&str>,
+    og_description: Option<&str>,
+    og_image_url: Option<&str>,
+    twitter_card: &str,
+) -> Option<String> {
+    let fields: Vec<(&str, &str)> = [
+        ("Page title (`<title>`)", seo_title),
+        ("Meta description", seo_description),
+        ("OpenGraph title (`og:title`)", og_title),
+        ("OpenGraph description (`og:description`)", og_description),
+        ("OpenGraph banner (`og:image`)", og_image_url),
+    ]
+    .into_iter()
+    .filter_map(|(label, val)| val.map(str::trim).filter(|s| !s.is_empty()).map(|s| (label, s)))
+    .collect();
+    if fields.is_empty() {
+        return None;
+    }
+    let mut out = String::from("## SEO & OpenGraph (configured by the user)\nUse these defaults in `<head>` meta tags so shared links show the right preview:\n");
+    for (label, value) in fields {
+        out.push_str(&format!("- {label}: {value}\n"));
+    }
+    if !twitter_card.trim().is_empty() {
+        out.push_str(&format!("- Twitter card (`twitter:card`): {}\n", twitter_card.trim()));
+    }
+    out.push('\n');
+    Some(out)
+}
+
 #[cfg(test)]
 mod package_tests {
     use super::*;
+
+    #[test]
+    fn seo_section_omitted_when_empty_and_included_when_configured() {
+        assert_eq!(format_seo_section(None, None, None, None, None, "summary_large_image"), None);
+        let section = format_seo_section(
+            Some("Kopi Nusantara"),
+            Some("Fresh Indonesian coffee"),
+            None,
+            Some("Order single-origin beans"),
+            Some("https://example.com/banner.png"),
+            "summary_large_image",
+        )
+        .unwrap();
+        assert!(section.contains("Kopi Nusantara"));
+        assert!(section.contains("Order single-origin beans"));
+        assert!(section.contains("https://example.com/banner.png"));
+    }
+
+    #[test]
+    fn starter_guides_include_seo_and_analytics_defaults() {
+        for topic in ["sveltekit", "react", "vue", "astro"] {
+            let content = guides::GUIDES.iter().find(|g| g.0 == topic).unwrap().2;
+            assert!(content.contains("og:title"), "{topic} guide missing og:title");
+            assert!(content.contains("og:description"), "{topic} guide missing og:description");
+            assert!(content.contains("__nomiAnalytics"), "{topic} guide missing __nomiAnalytics");
+        }
+    }
 
     fn guide() -> String {
         guides::GUIDES.iter().find(|g| g.0 == "relay").unwrap().2.to_string()
