@@ -19,6 +19,7 @@ export const PAGE_LABELS: Record<PageKey, () => string> = {
 	embedding: m.admin_page_embedding,
 	tools: m.admin_page_tools,
 	crew: m.admin_page_crew,
+	souls: m.admin_page_souls,
 	dynamicAgents: m.admin_page_dynamic_agents,
 	projects: m.admin_page_projects,
 	sandboxes: m.admin_page_sandboxes,

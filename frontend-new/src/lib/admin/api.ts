@@ -337,6 +337,61 @@ export type DynamicAgent = {
 	motion: string;
 };
 
+export type SoulGroupId = 'core' | 'sub-agents' | 'agents';
+export type SoulSource = 'seed' | 'disk' | 's3';
+
+export type AdminSoulListItem = {
+	id: string;
+	group: SoulGroupId;
+	slug: string;
+	name: string;
+	agent_type: string | null;
+	description: string;
+	remixable: boolean;
+	variables: string[];
+	customized: boolean;
+	source: SoulSource;
+	current_version: number;
+	updated_at: string;
+};
+
+export type AdminSoulGroupView = {
+	id: SoulGroupId;
+	items: AdminSoulListItem[];
+};
+
+export type AdminSoulsListResponse = {
+	s3_enabled: boolean;
+	disk_dir: string;
+	groups: AdminSoulGroupView[];
+};
+
+export type AdminSoulVersion = {
+	version: number;
+	raw_markdown: string;
+	updated_by: string | null;
+	created_at: string;
+};
+
+export type AdminSoulDetail = {
+	id: string;
+	group: SoulGroupId;
+	slug: string;
+	name: string;
+	agent_type: string | null;
+	description: string;
+	remixable: boolean;
+	variables: string[];
+	customized: boolean;
+	source: SoulSource;
+	raw_markdown: string;
+	body: string;
+	default_markdown: string;
+	current_version: number;
+	updated_at: string;
+	versions: AdminSoulVersion[];
+};
+
 // Support (support.rs) ---------------------------------------------------------------------------
 
 export type Article = { id: string; title: string; body: string; tags: string[]; published: boolean; created_at: string; updated_at: string };
