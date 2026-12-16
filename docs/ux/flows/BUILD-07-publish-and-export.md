@@ -5,6 +5,7 @@
 - **Routes:** `/(app)/projects/[id]`
 - **Backend:** `deploy.rs`, `custom_domains.rs`, `project_versions.rs`, `project_export.rs`, `domain.rs`
 - **Preview:** `/redesign?view=build&tool=deployments`
+- **Pen:** `docs/ux/flows/BUILD-07-publish-and-export.pen`
 - **PR:** none yet
 - **E2E:** none yet
 

@@ -8,6 +8,7 @@ import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 import { devWsProxy } from './vite-plugins/dev-ws-proxy.ts';
 import { docsOnlyRoutes } from './vite-plugins/docs-only-routes.ts';
+import { nomiFlows } from './vite-plugins/nomi-flows.ts';
 import { dsApi } from './src/lib/docs/api/plugin.ts';
 import { appVersion } from './app-version.js';
 import { releaseNotes } from './release-notes.js';
@@ -29,7 +30,7 @@ export default defineConfig({
 	// that asked for it, not at the site's root.
 	experimental: galleryStatic ? { renderBuiltUrl: (_file: string, { hostType }: { hostType: string }) => (hostType === 'js' ? { relative: true } : undefined) } : undefined,
 	build: {
-		sourcemap: process.env.E2E_COVERAGE === '1',
+		sourcemap: process.env.E2E_COVERAGE === '1' && !galleryStatic,
 		chunkSizeWarningLimit: galleryStatic ? 6000 : 2500,
 		rolldownOptions: {
 			checks: { pluginTimings: false, eval: false, importIsUndefined: false },
@@ -73,6 +74,7 @@ export default defineConfig({
 		devWsProxy({ clientVersion: version }),
 		// virtual:ds-api: every component's props and relations, read from source for the docs.
 		dsApi(),
+		nomiFlows(),
 		sveltekit({
 			compilerOptions: {
 				// Runes everywhere except in libraries. Can be removed in Svelte 6.

@@ -5,6 +5,7 @@
 - **Routes:** `/(app)/projects/[id]`
 - **Backend:** `project_build.rs`, `project_runtime.rs`, `project_sandbox.rs`, `project_versions.rs`
 - **Preview:** `/redesign?view=build`
+- **Pen:** `docs/ux/flows/BUILD-01-build-workspace.pen`
 - **PR:** none yet
 - **E2E:** none yet
 

@@ -5,6 +5,7 @@
 - **Routes:** `/(app)/chats`
 - **Backend:** `sessions.rs`, `agents.rs`, `dynamic_agents.rs`
 - **Preview:** `/redesign?view=crew`
+- **Pen:** `docs/ux/flows/HOME-02-crew-list.pen`
 - **PR:** none yet
 - **E2E:** none yet
 
