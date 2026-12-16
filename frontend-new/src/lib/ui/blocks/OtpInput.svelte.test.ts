@@ -89,4 +89,19 @@ describe('OtpInput', () => {
 		expect(right).toBeLessThanOrEqual(host.getBoundingClientRect().right + 0.5);
 		host.remove();
 	});
+
+	it('locks every digit input when disabled and keeps a visible dark-mode border', async () => {
+		const host = document.createElement('div');
+		host.setAttribute('data-nv-root', '');
+		host.setAttribute('data-theme', 'dark');
+		host.style.width = '360px';
+		document.body.append(host);
+		await render(OtpInput, { target: host, props: { ...copy, disabled: true } });
+		for (let n = 1; n <= 6; n++) {
+			await expect.element(digit(n)).toBeDisabled();
+		}
+		const inputBorder = getComputedStyle(host).getPropertyValue('--nv-input-border').trim();
+		expect(inputBorder).not.toBe('');
+		host.remove();
+	});
 });

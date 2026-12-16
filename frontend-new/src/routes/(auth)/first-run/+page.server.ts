@@ -20,20 +20,39 @@ import {
 	type Role,
 	type TeamSize,
 } from '$lib/server/onboarding';
-import { startCheckout } from '$lib/server/plan';
+import { startBillingCheckout, startCheckout } from '$lib/server/plan';
 import { safeRedirect } from '$lib/server/signIn';
 import type { Actions, PageServerLoad } from './$types';
 
 export type Step = OnboardingStep | 'finish';
 export type FieldError = 'required';
 export type StepFailure = { step: Step; fields: Record<string, FieldError>; values: Record<string, string>; failed: 'save' | 'checkout' | null };
+export type CurrentPlan = {
+	name: string;
+	price: string;
+	features: string[];
+};
+
 export type Offer = {
 	id: string;
 	name: string;
 	price: string;
+	priceIdr: number | null;
 	promoLabel: string | null;
 	promoPrice: string | null;
+	promoPriceIdr: number | null;
 	features: string[];
+};
+
+export type AnnualTerm = {
+	months: number;
+	discountPercent: number;
+};
+
+type BillingTermRow = {
+	months: number;
+	discount_percent: number;
+	is_active: boolean;
 };
 
 type Org = { id: string; name: string };
@@ -66,23 +85,56 @@ async function firstOrg(event: RequestEvent): Promise<Org | null> {
 	return orgs?.[0] ?? null;
 }
 
-function pickOffer(plans: PlansForUser | null): Offer | null {
-	if (!plans) return null;
-	const current = plans.plans.find((plan) => plan.id === plans.current_plan_id);
-	const higher = plans.plans
-		.filter((plan) => plan.is_active && !plan.is_default && plan.id !== plans.current_plan_id && plan.sort_order > (current?.sort_order ?? 0))
-		.sort((a, b) => a.sort_order - b.sort_order);
-	const next: PlanOffer | undefined = higher.find((plan) => plan.slug === 'starter') ?? higher[0];
-	if (!next) return null;
-	if (plans.checkout_available !== true || typeof (next.promo_price_idr ?? next.price_idr) !== 'number') return null;
+function toOffer(plan: PlanOffer): Offer {
 	return {
-		id: next.id,
-		name: next.name,
-		price: next.price_label,
-		promoLabel: next.promo_label,
-		promoPrice: next.promo_price_label,
-		features: next.features.slice(0, 3),
+		id: plan.id,
+		name: plan.name,
+		price: plan.price_label,
+		priceIdr: typeof plan.price_idr === 'number' ? plan.price_idr : null,
+		promoLabel: plan.promo_label,
+		promoPrice: plan.promo_price_label,
+		promoPriceIdr: typeof plan.promo_price_idr === 'number' ? plan.promo_price_idr : null,
+		features: plan.features.slice(0, 8),
 	};
+}
+
+function pickAnnualTerm(terms: BillingTermRow[] | null): AnnualTerm | null {
+	const found = terms?.find((term) => term.is_active && term.months === 12 && term.discount_percent > 0);
+	return found ? { months: found.months, discountPercent: found.discount_percent } : null;
+}
+
+function pickCurrentPlan(plans: PlansForUser | null): CurrentPlan | null {
+	if (!plans) return null;
+	const current = plans.plans.find((plan) => plan.id === plans.current_plan_id) ?? plans.plans.find((plan) => plan.is_default);
+	if (!current) return null;
+	return {
+		name: current.name,
+		price: current.price_label,
+		features: current.features.slice(0, 8),
+	};
+}
+
+function pickUpgrades(plans: PlansForUser | null): Offer[] {
+	if (!plans || plans.checkout_available !== true) return [];
+	const current = plans.plans.find((plan) => plan.id === plans.current_plan_id);
+	return plans.plans
+		.filter(
+			(plan) =>
+				plan.is_active &&
+				!plan.is_default &&
+				plan.id !== plans.current_plan_id &&
+				plan.sort_order > (current?.sort_order ?? 0) &&
+				typeof (plan.promo_price_idr ?? plan.price_idr) === 'number',
+		)
+		.sort((a, b) => a.sort_order - b.sort_order)
+		.map(toOffer);
+}
+
+function pickOffer(plans: PlansForUser | null): Offer | null {
+	const upgrades = pickUpgrades(plans);
+	if (!upgrades.length) return null;
+	const starter = plans?.plans.find((plan) => plan.slug === 'starter');
+	return (starter ? upgrades.find((item) => item.id === starter.id) : undefined) ?? upgrades[0];
 }
 
 const ROLE_LABEL: Record<Role, () => string> = {
@@ -151,9 +203,13 @@ export const load: PageServerLoad = async (event) => {
 	else if (askedIndex >= 0 && askedIndex <= reached) step = steps[askedIndex];
 
 	const finishing = step === 'finish';
-	const [plans, usage] = finishing
-		? await Promise.all([get<PlansForUser>(event, '/api/plans'), get<{ plan?: { name?: string }; builds?: { left?: number | null } }>(event, '/api/me/plan')])
-		: [null, null];
+	const [plans, usage, terms] = finishing
+		? await Promise.all([
+				get<PlansForUser>(event, '/api/plans'),
+				get<{ plan?: { name?: string }; builds?: { left?: number | null } }>(event, '/api/me/plan'),
+				get<BillingTermRow[]>(event, '/api/billing/terms'),
+			])
+		: [null, null, null];
 	const left = usage?.builds?.left;
 	const index = finishing ? steps.length : steps.indexOf(step as OnboardingStep);
 	const invite = isInvite(event);
@@ -169,7 +225,10 @@ export const load: PageServerLoad = async (event) => {
 		invite,
 		redirectTo: event.url.searchParams.get('redirect_to'),
 		documents: { terms: legal?.documents.find((d) => d.document === 'terms')?.current ?? null, privacy: legal?.documents.find((d) => d.document === 'privacy')?.current ?? null },
+		currentPlan: finishing && !invite ? pickCurrentPlan(plans) : null,
 		offer: finishing && !invite ? pickOffer(plans) : null,
+		upgrades: finishing && !invite ? pickUpgrades(plans) : [],
+		annualTerm: finishing && !invite ? pickAnnualTerm(terms) : null,
 		planLine: usage?.plan?.name && typeof left === 'number' ? m.onb_finish_plan({ plan: usage.plan.name, left: String(left) }) : null,
 		seo: { title: m.onb_page_title(), robots: 'noindex' as const },
 	};
@@ -267,8 +326,11 @@ export const actions: Actions = {
 	},
 
 	upgrade: async (event) => {
-		const plan = field(await event.request.formData(), 'plan');
-		const started = plan ? await startCheckout(event, plan) : null;
+		const data = await event.request.formData();
+		const plan = field(data, 'plan');
+		const monthsRaw = Number(field(data, 'months'));
+		const months = Number.isInteger(monthsRaw) && monthsRaw > 1 ? monthsRaw : 1;
+		const started = plan ? (months > 1 ? await startBillingCheckout(event, plan, months) : await startCheckout(event, plan)) : null;
 		if (!started || !('url' in started)) return refuse(started?.status ?? 400, 'finish', {}, { plan }, 'checkout');
 		const refused = await finish(event, { plan });
 		if (refused) return refused;

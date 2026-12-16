@@ -18,7 +18,7 @@ As a brand-new user, I want a short setup that asks who I am and what my busines
 - Each step saves to the server; a refresh resumes at the same step, and Back keeps my answers.
 - The workspace name I enter renames my workspace; with an invite the field is hidden.
 - Role, business type and team size are added to an empty crew memory.
-- The finish screen offers the next plan from Admin with its real price and promo, and no offer when none can be bought; "Lewati, mulai buat aplikasi" goes to Home.
+- The finish screen renders a backend-connected Accordion paywall (`GET /api/plans` + `GET /api/billing/terms`): a collapsible Current plan row, a monthly/annual billing switch when a 12-month discounted term is active, and separate selectable accordion cards for each active paid plan with vertical feature lists (`POST /api/billing/checkout` or `POST /api/plans/:id/checkout`); "Lewati, mulai buat aplikasi" goes to Home.
 
 ## Happy path
 1. "Mau dipanggil siapa?": Budi Santoso.
@@ -37,9 +37,9 @@ As a brand-new user, I want a short setup that asks who I am and what my busines
 | **Mobile** | One column, preview hidden; the bottom bar sticks above the keyboard and safe area, with its buttons sharing the width. No tab bar. |
 
 ## Viewports
-- Desktop 1280×800: two inset sheets on the rail ground; the step on the left, the live preview on the aura wash on the right.
+- Desktop 1280×800 and 1440×900: two inset sheets on the rail ground; a 3px continuous emerald progress bar pinned to the top edge of the left sheet with "Langkah X dari 5" top-right, a centered 460px step column and matching 460px bottom action bar (`← Kembali` optically aligned left, primary CTA flush right), and the live preview on the aura wash on the right.
 - Tablet 820×1180: one column, preview hidden.
-- Mobile 390×844 and 320 reflow: one column, sticky bottom bar.
+- Mobile 390×844 and 320 reflow: top bar with circular `<` back button and continuous emerald progress bar, one column, sticky bottom bar with 44px buttons sharing width.
 
 ## Components
 - `src/lib/ui/shells/AuthShell.svelte`

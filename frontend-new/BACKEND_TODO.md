@@ -543,3 +543,14 @@ Found while wiring Presentation Studio's Export (2026-12-06).
 - **Until then:** the auth pages send no attribution and store nothing on the device; the fields are added once the backend takes them.
 
 Found while moving the auth screens to v4 (2026-12-14).
+
+### Plan published-app cap, monthly sandbox-hour cap, and top-up add-on packs
+- **Needed by:** Admin → Plans (`/admin/plans/[id]`) and Onboarding Paywall (`AUTH-06`, `/first-run?step=finish`) for the Free / Starter / Pro / Max pricing matrix (`Published App Aktif: 1 / 2 / 5 / 15`, `Sandbox / Bln: 5 / 15 / 30 / 60 jam`, and `Top-up Add-on: Rp 50.000 / pack`).
+- **Why:** Admins can already configure `price_idr`, `monthly_tokens`, `max_projects`, `max_storage_mb`, `custom_domain`, `sandbox_size`, `all_models`/`model_ids`, and annual billing terms (`billing_terms`, 12 months −20%), but the backend does not yet store or enforce active published-app limits, monthly sandbox-hour quotas, or purchasable top-up packs.
+- **What exists today:** `plans` (`0143_plan_entitlements.sql`, `0144_billing.sql`) stores `max_projects`, `max_orgs`, `max_org_members`, `max_custom_crew`, `max_storage_mb`, `custom_domain`, `sandbox_size`, `monthly_tokens`, `all_models`, `price_idr`, `promo_price_idr`; `billing_terms` handles multi-month discounts (`POST /api/billing/checkout`).
+- **Proposed contract:**
+  - Add `max_published_apps INT CHECK (max_published_apps IS NULL OR max_published_apps >= 0)` and `monthly_sandbox_hours INT CHECK (monthly_sandbox_hours IS NULL OR monthly_sandbox_hours >= 0)` to `plans`, exposed on `GET /api/plans`, `GET /api/admin/plans`, `POST /api/admin/plans`, and `PUT /api/admin/plans/:id`, and enforced in publish / sandbox start.
+  - Add a top-up catalog + checkout (`GET /api/billing/addons`, `POST /api/billing/addons/:id/checkout`) that credits LLM allowance and sandbox hours once paid via webhook.
+- **Until then:** Admin → Plans exposes all existing backend entitlement fields (`max_projects`, `max_storage_mb`, `sandbox_size`, `custom_domain`, `max_orgs`, `max_org_members`, `max_custom_crew`, `all_models`/`model_ids`, `monthly_tokens`, `price_idr`, `promo_*`), and admins list published-app / sandbox-hour notes in the plan's `features` bullets rendered on `/first-run` and `/settings/plan`.
+
+Found while wiring Admin → Plans and the onboarding paywall (2026-12-16).

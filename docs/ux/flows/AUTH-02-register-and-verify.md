@@ -27,14 +27,14 @@ As a new builder, I want to create an account with Google or a 6-digit email cod
 |---|---|
 | **Empty** | Email field with the example "cth. budi@warungkopi.id"; Google button above it. |
 | **Loading** | The submit button shows "Mengirim kode…" and is busy; on verify, the field locks while the code is checked. |
-| **Error** | "Kodenya belum cocok. Sisa {left} kali coba.", "Kode ini sudah tidak berlaku. Mulai lagi untuk dapat kode baru.", the locked message, "Kamu sudah meminta terlalu banyak kode. Coba lagi sekitar 1 jam lagi." and "Koneksi terputus. Periksa internet kamu, lalu coba lagi." in a StateBanner with the next action. |
-| **Populated** | Verify shows the masked email, the resend timer, "Buka Gmail" for Gmail addresses, the spam note and "Ganti email". |
-| **Mobile** | Flush sheet; the six code boxes span the column down to 320px; resend and "Ganti email" sit side by side and stack when narrow. |
+| **Error** | Plain human messages only (never raw HTTP status or internal error codes): "Kodenya belum cocok. Sisa {left} kali coba.", "Kode ini sudah tidak berlaku. Mulai lagi untuk dapat kode baru.", the locked message, "Kamu sudah meminta terlalu banyak kode. Coba lagi sekitar 1 jam lagi." and "Koneksi terputus. Periksa internet kamu, lalu coba lagi." in a StateBanner with the next action. |
+| **Populated** | Verify shows the masked email, full-width `secondary` resend timer button stacked above a full-width `ghost` "Ganti email" button, "Buka Gmail" for Gmail addresses, and the spam note. |
+| **Mobile** | Full-bleed aura stage with a single heading (no duplicate brand headline); the six code boxes span the column down to 320px; full-width 44px buttons stack cleanly. |
 
 ## Viewports
-- Desktop 1280×800: two sheets on the rail ground. The leading sheet sits on the aura with Nomi, the value line, the two checks and the crew; the main sheet holds the step in a 380px start-aligned column.
-- Tablet 820×1180: the main sheet alone; the value line and checks sit above the step.
-- Mobile 390×844 and 320 reflow: the sheet goes flush to the screen edges, the checks hide, buttons are 44px tall on touch and fields use 16px text.
+- Desktop 1280×800: full-bleed editorial aura stage (`AuthShell` `layout="editorial"` on register, `layout="centered"` on verify) with a centered 380px borderless form column and quiet crew pill strip above the legal footer.
+- Tablet 820×1180: same single-heading centered column on the aura stage.
+- Mobile 390×844 and 320 reflow: single heading, crew strip hidden, 44px touch buttons and 16px input text.
 
 ## Components
 - `src/lib/ui/shells/AuthShell.svelte`

@@ -68,7 +68,7 @@
 			{#each Object.entries(google.fields) as [field, fieldValue] (field)}
 				<input type="hidden" name={field} value={fieldValue} />
 			{/each}
-			<Button type="submit" variant="secondary" width="full" loading={googlePending}>
+			<Button type="submit" variant="secondary" size="lg" width="full" loading={googlePending}>
 				{#if !googlePending}
 					<svg class="ac-g" viewBox="0 0 48 48" width="16" height="16" aria-hidden="true">
 						<path
@@ -108,7 +108,7 @@
 		{#if method === 'password'}
 			<Input label={copy.password} name="password" type="password" autocomplete="current-password" enterkeyhint="go" required error={errors.password} />
 		{/if}
-		<Button type="submit" variant="primary" width="full" loading={pending}>
+		<Button type="submit" variant="primary" size="lg" width="full" loading={pending}>
 			<span>{pending ? copy.submitting : copy.submit}</span>
 		</Button>
 		{#if lastUsed?.method === 'email'}<p class="ac-last">{lastUsed.label}</p>{/if}

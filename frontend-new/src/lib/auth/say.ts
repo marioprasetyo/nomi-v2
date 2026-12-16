@@ -34,11 +34,6 @@ export function sayAlert(alert: Alert): string {
 	return ALERTS[alert.kind]();
 }
 
-/** The API's own reason, as the error callout quotes it: `502 · email_failed`. */
-export function alertCode(alert: Alert): string | undefined {
-	return [alert.status, alert.code].filter(Boolean).join(' · ') || undefined;
-}
-
 const GOOGLE: Record<GoogleError, () => string> = {
 	cancelled: m.google_err_cancelled,
 	unavailable: m.google_err_unavailable,

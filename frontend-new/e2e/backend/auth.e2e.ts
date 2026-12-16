@@ -240,7 +240,7 @@ test.describe('sign in', () => {
 		await page.getByLabel('Password').fill(account.password);
 		await page.getByRole('button', { name: 'Sign in' }).click();
 		await expect(page.getByRole('alert')).toContainText('You’ve asked for too many codes. Try again in about an hour.');
-		await expect(page.getByRole('alert')).toContainText('429 · too_many_codes');
+		await expect(page.getByRole('alert')).not.toContainText(/429|too_many_codes/);
 	});
 
 	test('change goes back to the form', async ({ page }) => {

@@ -34,7 +34,6 @@
 		or: 'atau',
 	};
 	const google = { label: 'Lanjutkan dengan Google', action: '#', fields: {} };
-	const points = ['Mulai gratis', 'Tanpa setup ribet'];
 	const crew: AuthShellMember[] = [
 		{ agent: 'koda', name: 'Koda', role: 'Builder' },
 		{ agent: 'dana', name: 'Dana', role: 'Keuangan' },
@@ -51,7 +50,7 @@
 		{/each}
 	</div>
 
-	<AuthShell layout={step === 'code' || step === 'expired' ? 'centered' : 'split'} homeHref="#" homeLabel="Nomi" valueLine="Buat aplikasi apa saja untuk usahamu, cukup lewat chat dengan kru Nomi." crewTitle="Kenalan sama kru" {points} {crew}>
+	<AuthShell layout={step === 'code' || step === 'expired' ? 'centered' : 'editorial'} homeHref="#" homeLabel="Nomi" {crew}>
 		{#snippet footer()}
 			<span>Ketentuan · Kebijakan Privasi</span>
 		{/snippet}
@@ -72,16 +71,18 @@
 				/>
 				<div class="af-help">
 					<p class="af-quiet">Belum masuk? Cek folder spam.</p>
-					<div class="af-row">
-						<span class="af-quiet af-cell" role="timer">Kirim ulang dalam 45 detik</span>
-						<Button variant="secondary" width="full" onclick={() => (step = 'empty')}>Ganti email</Button>
+					<div class="af-actions">
+						<Button variant="secondary" size="lg" width="full" disabled>
+							<span class="af-timer" role="timer">Kirim ulang dalam 45 detik</span>
+						</Button>
+						<Button variant="ghost" size="lg" width="full" onclick={() => (step = 'empty')}>Ganti email</Button>
 					</div>
 				</div>
 			</AuthStep>
 		{:else if step === 'expired'}
 			<AuthStep
 				title="Cek email kamu"
-				alert={{ title: 'Kode ini sudah tidak berlaku. Mulai lagi untuk dapat kode baru.', code: '410 · expired', actionLabel: 'Mulai lagi', onAction: () => (step = 'empty') }}
+				alert={{ title: 'Kode ini sudah tidak berlaku. Mulai lagi untuk dapat kode baru.', actionLabel: 'Mulai lagi', onAction: () => (step = 'empty') }}
 			/>
 		{:else}
 			<AuthCard
@@ -91,7 +92,7 @@
 				{google}
 				pending={step === 'loading'}
 				errors={step === 'password' ? { password: 'Kata sandinya belum cocok. Coba lagi, atau masuk dengan kode lewat email.' } : {}}
-				alert={step === 'error' ? { title: 'Kamu sudah meminta terlalu banyak kode. Coba lagi sekitar 1 jam lagi.', code: '429 · too_many_codes' } : undefined}
+				alert={step === 'error' ? { title: 'Kamu sudah meminta terlalu banyak kode. Coba lagi sekitar 1 jam lagi.' } : undefined}
 				lastUsed={{ method: 'google', label: 'Terakhir kamu masuk dengan Google' }}
 				links={step === 'password' ? [{ label: 'Masuk dengan kode lewat email', href: '#' }, { label: 'Lupa kata sandi?', href: '#forgot' }] : []}
 			/>
@@ -110,9 +111,13 @@
 
 	.af-steps {
 		display: flex;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
+		align-items: center;
+		overflow-x: auto;
 		gap: 4px;
 		padding: 8px 12px;
+		border-bottom: 1px solid var(--nv-border);
+		background: var(--nv-rail);
 	}
 
 	.af-help {
@@ -121,10 +126,14 @@
 		gap: 8px;
 	}
 
-	.af-row {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+	.af-actions {
+		display: flex;
+		flex-direction: column;
 		gap: 8px;
+	}
+
+	.af-timer {
+		font-variant-numeric: tabular-nums;
 	}
 
 	.af-quiet {
@@ -132,12 +141,5 @@
 		color: var(--nv-text-3);
 		font-size: 13px;
 		font-variant-numeric: tabular-nums;
-	}
-
-	.af-cell {
-		display: flex;
-		min-height: 34px;
-		align-items: center;
-		justify-content: center;
 	}
 </style>

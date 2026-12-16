@@ -85,7 +85,6 @@
 	alert={ended
 		? {
 				title: problem === 'locked' ? m.verify_locked() : m.verify_expired(),
-				code: problem === 'locked' ? '410 · too_many_attempts' : '410 · expired',
 				actionLabel: m.verify_start_over(),
 				onAction: () => cancelForm?.requestSubmit(),
 			}
@@ -98,19 +97,21 @@
 				label={m.code_label()}
 				digitLabel={(n) => m.code_digit({ n: String(n) })}
 				bind:value={code}
+				disabled={checking}
 				autofocus
 				{error}
 				oncomplete={() => verifyForm?.requestSubmit()}
 			/>
 		</form>
 
-		{#if status}<p class="vf-status" role="status">{status}</p>{/if}
+		<p class="vf-status" role="status">{status ?? ''}</p>
 
 		{#if data.mailApp}
 			<Button
 				href={data.mailApp === 'gmail' ? 'https://mail.google.com/mail/u/0/#inbox' : 'https://outlook.live.com/mail/0/'}
 				target="_blank"
 				variant="secondary"
+				size="lg"
 				width="full"
 			>
 				{data.mailApp === 'gmail' ? m.mail_open_gmail() : m.mail_open_outlook()}
@@ -119,18 +120,20 @@
 
 		<div class="vf-help">
 			<p class="vf-quiet">{m.verify_spam()}</p>
-			<div class="vf-row">
+			<div class="vf-actions">
 				{#if sendsLeft <= 0}
-					<span class="vf-quiet vf-cell">{m.verify_no_more()}</span>
+					<Button type="button" variant="secondary" size="lg" width="full" disabled>{m.verify_no_more()}</Button>
 				{:else if resendIn > 0}
-					<span class="vf-quiet vf-cell" role="timer">{m.verify_resend_wait({ seconds: String(resendIn) })}</span>
+					<Button type="button" variant="secondary" size="lg" width="full" disabled>
+						<span class="vf-timer" role="timer">{m.verify_resend_wait({ seconds: String(resendIn) })}</span>
+					</Button>
 				{:else}
 					<form method="POST" action="?/resend" {@attach resendAttach}>
-						<Button type="submit" variant="secondary" width="full">{m.verify_resend()}</Button>
+						<Button type="submit" variant="secondary" size="lg" width="full">{m.verify_resend()}</Button>
 					</form>
 				{/if}
 				<form method="POST" action="?/cancel" bind:this={cancelForm}>
-					<Button type="submit" variant="secondary" width="full">{m.verify_change_email()}</Button>
+					<Button type="submit" variant="ghost" size="lg" width="full">{m.verify_change_email()}</Button>
 				</form>
 			</div>
 		</div>
@@ -150,16 +153,30 @@
 		font-size: 14px;
 	}
 
+	.vf-status:empty {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
 	.vf-help {
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
 	}
 
-	.vf-row {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+	.vf-actions {
+		display: flex;
+		flex-direction: column;
 		gap: 8px;
+	}
+
+	.vf-timer {
+		font-variant-numeric: tabular-nums;
 	}
 
 	.vf-quiet {
@@ -167,12 +184,5 @@
 		color: var(--nv-text-3);
 		font-size: 13px;
 		font-variant-numeric: tabular-nums;
-	}
-
-	.vf-cell {
-		display: flex;
-		min-height: 34px;
-		align-items: center;
-		justify-content: center;
 	}
 </style>

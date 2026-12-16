@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { Attachment } from 'svelte/attachments';
-	import { alertCode, sayAlert, sayField } from '$lib/auth/say';
+	import { sayAlert, sayField } from '$lib/auth/say';
 	import { m } from '$lib/paraglide/messages';
 	import AuthStep from '$lib/ui/blocks/AuthStep.svelte';
 	import Button from '$lib/ui/primitives/Button.svelte';
@@ -38,6 +38,7 @@
 				href={sent.mailApp === 'gmail' ? 'https://mail.google.com/mail/u/0/#inbox' : 'https://outlook.live.com/mail/0/'}
 				target="_blank"
 				variant="secondary"
+				size="lg"
 				width="full"
 			>
 				{sent.mailApp === 'gmail' ? m.mail_open_gmail() : m.mail_open_outlook()}
@@ -49,7 +50,7 @@
 	<AuthStep
 		title={m.forgot_title()}
 		subtitle={m.forgot_sub()}
-		alert={form?.alert ? { title: sayAlert(form.alert), code: alertCode(form.alert) } : undefined}
+		alert={form?.alert ? { title: sayAlert(form.alert) } : undefined}
 		links={[{ label: m.auth_back_to_sign_in(), href: '/sign-in' }]}
 	>
 		<form class="fp-form" method="POST" novalidate {@attach attach}>
@@ -66,7 +67,7 @@
 				bind:value={email}
 				error={sayField(form?.fields?.email)}
 			/>
-			<Button type="submit" variant="primary" width="full" loading={busy}>{m.forgot_submit()}</Button>
+			<Button type="submit" variant="primary" size="lg" width="full" loading={busy}>{m.forgot_submit()}</Button>
 		</form>
 	</AuthStep>
 {/if}

@@ -94,7 +94,7 @@
 	.nv-input {
 		width: 100%;
 		border-radius: var(--nv-r-sm);
-		border: 1px solid var(--nv-border-strong);
+		border: 1px solid var(--nv-input-border);
 		background: var(--nv-bg);
 		color: var(--nv-text);
 		transition: border-color var(--nv-dur-fast) ease, box-shadow var(--nv-dur-fast) ease;

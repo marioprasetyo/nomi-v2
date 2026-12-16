@@ -11,8 +11,7 @@
 	const locale = getLocale();
 	const otherLocale = locale === 'en' ? 'id' : 'en';
 	const lang = legalLang(locale);
-	const layout = $derived(page.data.layout === 'split' ? 'split' : 'centered');
-	const points = [m.auth_point_free(), m.auth_point_setup()];
+	const layout = $derived(page.data.layout === 'split' ? 'editorial' : 'centered');
 	const crew: AuthShellMember[] = [
 		{ agent: 'koda', name: 'Koda', role: m.waitlist_crew_koda_role() },
 		{ agent: 'dana', name: 'Dana', role: m.waitlist_crew_dana_role() },
@@ -26,7 +25,7 @@
 	{@render children()}
 {:else}
 <div class="al-root" data-nv-root data-theme={data.theme}>
-	<AuthShell {layout} homeHref={data.home} homeLabel={m.app_name()} valueLine={m.auth_value_line()} crewTitle={m.waitlist_crew_title()} {points} {crew}>
+	<AuthShell {layout} homeHref={data.home} homeLabel={m.app_name()} {crew}>
 		{#snippet top()}
 			<button type="button" class="al-lang" aria-label={m.public_language()} onclick={() => setLocale(otherLocale)}>
 				{otherLocale.toUpperCase()}

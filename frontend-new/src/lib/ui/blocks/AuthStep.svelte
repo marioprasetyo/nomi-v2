@@ -3,7 +3,7 @@
 	import Mascot from '$lib/ds/agents/Mascot.svelte';
 	import StateBanner from './StateBanner.svelte';
 
-	export type AuthStepAlert = { title: string; code?: string; actionLabel?: string; onAction?: () => void };
+	export type AuthStepAlert = { title: string; detail?: string; actionLabel?: string; onAction?: () => void };
 	export type AuthStepLink = { label: string; href: string };
 
 	type Props = {
@@ -23,16 +23,14 @@
 <div class="st-root" data-size={size}>
 	<div class="st-head">
 		<Mascot agent="nomi" size={32} live {mood} />
-		<h1 class="st-title">{title}</h1>
+		<h1 class="st-title" tabindex="-1">{title}</h1>
 		{#if subtitle}<p class="st-sub">{subtitle}</p>{/if}
 	</div>
 
-	{#if notice}
-		<p class="st-notice" role="status">{notice}</p>
-	{/if}
+	<p class="st-notice" role="status">{notice ?? ''}</p>
 
 	{#if alert}
-		<StateBanner kind="error" title={alert.title} detail={alert.code} actionLabel={alert.actionLabel} onAction={alert.onAction} />
+		<StateBanner kind="error" title={alert.title} detail={alert.detail} actionLabel={alert.actionLabel} onAction={alert.onAction} />
 	{/if}
 
 	{@render children?.()}
@@ -99,6 +97,10 @@
 		font-size: 15px;
 	}
 
+	.st-title:focus {
+		outline: none;
+	}
+
 	.st-notice {
 		margin: 0;
 		padding: 9px 11px;
@@ -108,6 +110,16 @@
 		font-size: 12.5px;
 		line-height: 1.45;
 		overflow-wrap: anywhere;
+	}
+
+	.st-notice:empty {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
 	.st-links {
@@ -120,15 +132,21 @@
 		display: inline-flex;
 		min-height: 32px;
 		align-items: center;
-		color: var(--nv-text-2);
-		font-size: 12.5px;
-		text-decoration: none;
-		transition: color var(--nv-dur-fast) ease;
+		color: var(--nv-text);
+		font-size: 13px;
+		font-weight: 500;
+		text-decoration: underline;
+		text-decoration-color: var(--nv-input-border);
+		text-underline-offset: 3px;
+		transition:
+			color var(--nv-dur-fast) ease,
+			text-decoration-color var(--nv-dur-fast) ease;
 	}
 
 	@media (hover: hover) {
 		.st-link:hover {
-			color: var(--nv-text);
+			color: var(--nv-accent-text);
+			text-decoration-color: var(--nv-accent);
 		}
 	}
 

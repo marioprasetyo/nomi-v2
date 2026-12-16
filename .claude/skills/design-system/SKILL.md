@@ -42,6 +42,7 @@ description: How Nomi's Design System (v4 $lib/ui and legacy v3 $lib/ds) is stru
 - **Not `type="number"` for OTP/codes or paste blocking:** Use `OtpInput` (`type="text" inputmode="numeric"`).
 - **Not disabled submit buttons waiting on form validity:** Validate on submit with `aria-invalid` and `aria-describedby`.
 - **Not conditional live regions (`{#if msg}<div role="status">`):** Mount `Toast` once so the `role="status"` container exists before updates arrive.
+- **Not raw HTTP status or backend error codes in user-facing UI (`429 · too_many_codes`, `410 · expired`, `500`, `google · …`):** Show plain human cause + next action in `StateBanner` or field error; keep internal error codes in server logs only.
 - **Not `transition: all` or `h-screen`:** List exact transitioned properties and use `100dvh`.
 - **Not comments in component code:** Keep code self-explanatory via names, types, and structure.
 - **Exceptions:** `tokens.css` (OKLCH definitions), `src/lib/ds/agents/shapes.ts` (mascot SVG paths).
