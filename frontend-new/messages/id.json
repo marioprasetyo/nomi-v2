@@ -1315,6 +1315,8 @@
 	"admin_cfg_relay_sdk_version": "Versi SDK",
 	"admin_cfg_relay_cli_package": "Paket CLI",
 	"admin_cfg_relay_cli_version": "Versi CLI",
+	"admin_cfg_relay_shared_dev_url": "Alamat Relay dev bersama",
+	"admin_cfg_relay_shared_dev_control_key": "Control key Relay dev bersama",
 	"admin_cfg_relay_dev_title": "Relay pengembangan bersama",
 	"admin_cfg_relay_dev_desc": "Satu stack Shipyard bersama (Postgres, PostgREST, Relay dan functions) untuk semua proyek pada mode dev di /p/<slug>. Publikasi produksi tetap membuat stack khusus per proyek.",
 	"admin_cfg_relay_dev_status_ready": "Siap",

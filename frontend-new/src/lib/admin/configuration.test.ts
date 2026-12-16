@@ -102,6 +102,8 @@ describe('hosting and build runner configuration helpers', () => {
 		expect(sectionLabel('build_runner').title).toBe('App build runner');
 		expect(BUILD_RUNNER_KINDS).toEqual(['boat', 'nirvana', 'shipyard']);
 		expect(buildRunnerLabel('shipyard')).toBe('Shipyard');
+		expect(fieldLabel('relay', 'shared_dev_url')).toBe('Shared dev Relay address');
+		expect(fieldLabel('relay', 'shared_dev_control_key')).toBe('Shared dev Relay control key');
 	});
 
 	it('orders primary build runner followed by enabled fallbacks', () => {
