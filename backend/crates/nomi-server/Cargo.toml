@@ -39,10 +39,13 @@ nomi-payment = { path = "../nomi-payment" }
 nomi-storage = { path = "../nomi-storage" }
 nomi-legal = { path = "../nomi-legal" }
 nomi-shipyard = { path = "../nomi-shipyard" }
+nomi-cloudflare = { path = "../nomi-cloudflare" }
 nomi-relay-client = { path = "../nomi-relay-client" }
 nomi-sandbox = { path = "../nomi-sandbox" }
 nomi-attachments = { path = "../nomi-attachments" }
 base64 = "0.22"
+flate2 = "1"
+tar = "0.4"
 futures-util = "0.3.33"
 nomi-usage = { path = "../nomi-usage" }
 async-trait = "0.1"

@@ -242,16 +242,31 @@ pub async fn preview_access(
     user_id: Uuid,
 ) -> Result<PreviewAccess, ApiError> {
     let role = project_role(pool, project_id, user_id).await?;
-    let backend: String = sqlx::query_scalar("SELECT backend FROM projects WHERE id = $1")
+    let backend: (String, String) = sqlx::query_as("SELECT backend, name FROM projects WHERE id = $1")
         .bind(project_id)
         .fetch_one(pool)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("couldn't read the project: {e}")))?;
-    if backend != "relay" {
+    if backend.0 != "relay" {
         return Err((StatusCode::NOT_FOUND, "this project isn't on Relay".to_string()));
     }
     let config = config.ok_or((StatusCode::SERVICE_UNAVAILABLE, "this project is on Relay, and Relay isn't set up on this Nomi".to_string()))?;
-    let found = Relay::new(http_client, config).backend(project_id).await.map_err(relay_error)?;
+    let relay = Relay::new(http_client, config);
+    let found = match relay.backend(project_id).await {
+        Ok(found) => found,
+        Err(RelayError::NotFound(_)) => {
+            // Auto-provision this project's isolated schema and roles on the Shared Dev Relay
+            // when a user opens dev preview before Koda's first backend call.
+            let provisioned = relay.ensure_backend(project_id, &backend.1).await.map_err(relay_error)?;
+            let _ = sqlx::query("UPDATE projects SET relay_project_id = $1, updated_at = now() WHERE id = $2")
+                .bind(provisioned.id)
+                .bind(project_id)
+                .execute(pool)
+                .await;
+            provisioned
+        }
+        Err(other) => return Err(relay_error(other)),
+    };
     let dev = found.environment(DEV).ok_or((StatusCode::NOT_FOUND, "the project's backend has no dev environment".to_string()))?;
     Ok(PreviewAccess { url: dev.url.clone(), anon_key: dev.anon_key.clone(), service_key: (role == "admin").then(|| dev.service_key.clone()) })
 }
@@ -408,6 +423,9 @@ impl RelayOps for ServerRelayOps {
     }
 
     async fn is_available(&self) -> bool {
+        if crate::shared_dev_relay::configured_override(&self.pool, self.settings_key().as_ref()).await.is_some() {
+            return true;
+        }
         if let Ok(Some(stack)) = crate::shared_dev_relay::stack(&self.pool).await {
             if stack.state == crate::shared_dev_relay::READY {
                 return true;
