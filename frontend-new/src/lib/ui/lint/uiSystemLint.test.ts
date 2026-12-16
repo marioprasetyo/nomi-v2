@@ -97,6 +97,19 @@ describe('nomi v4 ui design system lint', () => {
 			}
 		}
 
+		const guardedFiles = [
+			'../../routes/(app)/+page.svelte',
+			'../../routes/(app)/HomeShell.svelte',
+			'../../routes/(app)/HomeMain.svelte',
+			'../../routes/(app)/chats/+page.svelte',
+		];
+		for (const rel of guardedFiles) {
+			const source = readFileSync(join(uiDir, rel), 'utf8');
+			if (/\b[45]\d{2}\s*·\s*[a-z_]+|\balertCode\b|\bstatus:\s*data\.status\b/.test(source)) {
+				problems.push(`${rel}: no-exposed-error-codes — never render raw HTTP status or backend error codes in user-facing UI`);
+			}
+		}
+
 		expect(problems).toEqual([]);
 	});
 });

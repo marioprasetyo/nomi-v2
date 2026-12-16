@@ -604,6 +604,8 @@ export type ProjectSecrets = { secrets: { name: string; updated_at: string; upda
 export type ExportSummary = { name: string; files: number; bytes: number; database: 'postgres' | 'sqlite' | 'none' | string; env: string[] };
 /** `GET /api/projects/:id/showcase`: whether the live app is on show in the community. */
 export type ProjectShowcase = { showcase: boolean; blurb: string | null; url: string | null; can_edit: boolean };
+/** One public app in `GET /api/showcase`. */
+export type ShowcaseApp = { id: string; name: string; blurb: string | null; url: string; stack: string; team: string | null; showcased_at: string };
 
 // ── Issues (`GET /api/projects/:id/board`, the old app's IssueBoard) ─────────────────────────────
 export type IssueKind = 'task' | 'enhancement' | 'bug';

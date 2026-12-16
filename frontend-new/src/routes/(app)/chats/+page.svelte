@@ -60,7 +60,7 @@
 			] as const
 		).map(([value, label]) => ({ value, label, ...(data.sessions && !retrying && { count: list.counts[value] }) })),
 	);
-	const reason = $derived(data.failedAt ? m.chats_load_error_reason({ status: data.status, time: timeOf(data.failedAt, time.timeZone) }) : '');
+	const reason = $derived(data.failedAt ? m.chats_load_error_reason({ time: timeOf(data.failedAt, time.timeZone) }) : '');
 
 	$effect(() => {
 		if (!anyWorking) return;
