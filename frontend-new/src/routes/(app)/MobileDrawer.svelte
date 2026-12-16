@@ -1,9 +1,7 @@
 <script lang="ts">
 	import {
-		Brain,
 		Check,
 		ChevronDown,
-		ChevronRight,
 		House,
 		Inbox,
 		Layers,
@@ -12,12 +10,9 @@
 		Pencil,
 		Pin,
 		PinOff,
-		Plug,
 		Plus,
 		Search,
 		Settings,
-		Sparkles,
-		SquarePen,
 		Sun,
 		Trash2,
 	} from '@lucide/svelte';
@@ -261,20 +256,14 @@
 						}}
 					>
 						<span class="mdr-brand">
-							<Mascot agent="nomi" size={32} live mood={streaming ? 'thinking' : 'idle'} />
-							<span class="mdr-brand-dot" aria-hidden="true"></span>
+							<Mascot agent="nomi" size={20} live mood={streaming ? 'thinking' : 'idle'} />
 						</span>
-						<span class="mdr-ws-copy">
-							<span class="mdr-ws-row">
-								<span class="mdr-ws-name">{activeWorkspace || 'Personal'}</span>
-								{#if workspaces.length > 1}
-									<Icon icon={ChevronDown} size={13} />
-								{/if}
+						<span class="mdr-ws-name">{activeWorkspace || 'Personal'}</span>
+						{#if workspaces.length > 1}
+							<span class="mdr-ws-chev" aria-hidden="true">
+								<Icon icon={ChevronDown} size={13} />
 							</span>
-							<span class="mdr-ws-sub">
-								{workspaces.length > 1 ? `${workspaces.length} workspaces` : 'Personal workspace'}
-							</span>
-						</span>
+						{/if}
 					</button>
 
 					{#if wsOpen && workspaces.length > 1}
@@ -303,22 +292,22 @@
 				<div class="mdr-head-actions">
 					<button
 						type="button"
-						class="mdr-circle"
+						class="mdr-icon-btn"
+						aria-label="Search"
+						onclick={() => {
+							dismiss();
+							onOpenSearch();
+						}}
+					>
+						<Icon icon={Search} size={16} />
+					</button>
+					<button
+						type="button"
+						class="mdr-icon-btn"
 						aria-label={resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
 						onclick={onToggleTheme}
 					>
 						<Icon icon={resolvedTheme === 'dark' ? Sun : Moon} size={16} />
-					</button>
-					<button
-						type="button"
-						class="mdr-circle"
-						aria-label="New crew"
-						onclick={() => {
-							dismiss();
-							onNewCrew();
-						}}
-					>
-						<Icon icon={Plus} size={18} />
 					</button>
 				</div>
 			</header>
@@ -327,7 +316,7 @@
 				<nav class="mdr-nav" aria-label="Primary sections">
 					<a
 						href="/"
-						class="mdr-nav-row"
+						class="mdr-row"
 						data-active={path === '/'}
 						aria-current={path === '/' ? 'page' : undefined}
 						onclick={(e) => {
@@ -335,12 +324,12 @@
 							navigate('/');
 						}}
 					>
-						<span class="mdr-nav-ic"><Icon icon={House} size={18} /></span>
-						<span class="mdr-nav-label">{m.nav_home()}</span>
+						<span class="mdr-row-ic"><Icon icon={House} size={16} /></span>
+						<span class="mdr-row-label">{m.nav_home()}</span>
 					</a>
 					<a
 						href="/chats"
-						class="mdr-nav-row"
+						class="mdr-row"
 						data-active={path.startsWith('/chat')}
 						aria-current={path === '/chats' ? 'page' : undefined}
 						onclick={(e) => {
@@ -348,12 +337,12 @@
 							navigate('/chats');
 						}}
 					>
-						<span class="mdr-nav-ic"><Icon icon={MessageSquare} size={18} /></span>
-						<span class="mdr-nav-label">Crew</span>
+						<span class="mdr-row-ic"><Icon icon={MessageSquare} size={16} /></span>
+						<span class="mdr-row-label">Crew</span>
 					</a>
 					<a
 						href="/projects"
-						class="mdr-nav-row"
+						class="mdr-row"
 						data-active={path.startsWith('/projects')}
 						aria-current={path.startsWith('/projects') ? 'page' : undefined}
 						onclick={(e) => {
@@ -361,12 +350,12 @@
 							navigate('/projects');
 						}}
 					>
-						<span class="mdr-nav-ic"><Icon icon={Layers} size={18} /></span>
-						<span class="mdr-nav-label">Apps</span>
+						<span class="mdr-row-ic"><Icon icon={Layers} size={16} /></span>
+						<span class="mdr-row-label">Apps</span>
 					</a>
 					<a
 						href="/inbox"
-						class="mdr-nav-row"
+						class="mdr-row"
 						data-active={path.startsWith('/inbox')}
 						aria-current={path.startsWith('/inbox') ? 'page' : undefined}
 						onclick={(e) => {
@@ -374,10 +363,10 @@
 							navigate('/inbox');
 						}}
 					>
-						<span class="mdr-nav-ic"><Icon icon={Inbox} size={18} /></span>
-						<span class="mdr-nav-label">{m.nav_inbox()}</span>
+						<span class="mdr-row-ic"><Icon icon={Inbox} size={16} /></span>
+						<span class="mdr-row-label">{m.nav_inbox()}</span>
 						{#if unread > 0}
-							<span class="mdr-nav-badge">{unread > 99 ? '99+' : unread}</span>
+							<span class="mdr-badge">{unread > 99 ? '99+' : unread}</span>
 						{/if}
 					</a>
 				</nav>
@@ -387,21 +376,21 @@
 						<span class="mdr-sec-label">Crew</span>
 						<button
 							type="button"
-							class="mdr-sec-action"
+							class="mdr-sec-plus"
+							aria-label="New crew"
 							onclick={() => {
 								dismiss();
 								onNewCrew();
 							}}
 						>
-							<Icon icon={Plus} size={12} />
-							<span>New</span>
+							<Icon icon={Plus} size={14} />
 						</button>
 					</div>
-					<div class="mdr-crew-grid">
+					<div class="mdr-list">
 						{#each directCrew as entry (entry.dmKey)}
 							<a
 								href={entry.href}
-								class="mdr-crew-tile"
+								class="mdr-row"
 								data-active={entry.active ? 'true' : undefined}
 								use:longPress={() => (crewSheet = entry)}
 								onclick={(e) => {
@@ -409,20 +398,22 @@
 									navigate(entry.href);
 								}}
 							>
-								<span class="mdr-tile-mascot">
+								<span class="mdr-row-mascot" aria-hidden="true">
 									<Mascot
 										agent={entry.id}
 										shape={entry.member.shape}
 										tone={entry.member.tone}
-										size={32}
+										size={20}
 										live
 										mood={entry.isWorking ? 'thinking' : 'idle'}
 									/>
-									{#if entry.isWorking}
-										<span class="mdr-tile-dot" aria-label="Working"></span>
-									{/if}
 								</span>
-								<span class="mdr-tile-name">{entry.member.name}</span>
+								<span class="mdr-row-label">{entry.member.name}</span>
+								{#if entry.isWorking}
+									<span class="mdr-dot" aria-label="Working"></span>
+								{:else if entry.isPinned}
+									<span class="mdr-pin" aria-hidden="true"><Icon icon={Pin} size={12} /></span>
+								{/if}
 							</a>
 						{/each}
 					</div>
@@ -435,7 +426,7 @@
 							{#each groups as group (group.id)}
 								<a
 									href={group.href}
-									class="mdr-item"
+									class="mdr-row"
 									data-active={path === group.href ? 'true' : undefined}
 									use:longPress={() => (groupSheet = group)}
 									onclick={(e) => {
@@ -457,17 +448,11 @@
 											</span>
 										{/each}
 									</span>
-									<span class="mdr-item-copy">
-										<span class="mdr-item-title">
-											<span>{group.name}</span>
-											{#if group.isPinned}
-												<span class="mdr-pin"><Icon icon={Pin} size={12} /></span>
-											{/if}
-										</span>
-										<span class="mdr-item-sub">{group.preview}</span>
-									</span>
+									<span class="mdr-row-label">{group.name}</span>
 									{#if group.isWorking}
-										<span class="mdr-live-dot" aria-label="Working"></span>
+										<span class="mdr-dot" aria-label="Working"></span>
+									{:else if group.isPinned}
+										<span class="mdr-pin" aria-hidden="true"><Icon icon={Pin} size={12} /></span>
 									{/if}
 								</a>
 							{/each}
@@ -477,66 +462,30 @@
 
 				{#if projects.length > 0}
 					<section class="mdr-section" aria-label="Project rooms">
-						<span class="mdr-sec-label">Project rooms</span>
+						<span class="mdr-sec-label">Projects</span>
 						<div class="mdr-list">
 							{#each projects.slice(0, 4) as item (item.href)}
 								<a
 									href={item.href}
-									class="mdr-item"
+									class="mdr-row"
 									data-active={path === item.href ? 'true' : undefined}
 									onclick={(e) => {
 										e.preventDefault();
 										navigate(item.href);
 									}}
 								>
-									<span class="mdr-cluster" aria-hidden="true">
-										<Mascot agent="nomi" size={16} live={false} />
-										<Mascot agent="koda" size={16} live={false} />
-										<Mascot agent="sora" size={16} live={false} />
-										<Mascot agent="dana" size={16} live={false} />
+									<span class="mdr-row-ic" aria-hidden="true">
+										<Icon icon={Layers} size={15} />
 									</span>
-									<span class="mdr-item-copy">
-										<span class="mdr-item-title"><span>{item.title}</span></span>
-										<span class="mdr-item-sub">App building room</span>
-									</span>
+									<span class="mdr-row-label">{item.title}</span>
 								</a>
 							{/each}
 						</div>
 					</section>
 				{/if}
-
-				<section class="mdr-section" aria-label="More">
-					<span class="mdr-sec-label">More</span>
-					<div class="mdr-list">
-						<a
-							href="/settings/memory"
-							class="mdr-nav-row mdr-nav-compact"
-							data-active={path.startsWith('/settings/memory')}
-							onclick={(e) => {
-								e.preventDefault();
-								navigate('/settings/memory');
-							}}
-						>
-							<span class="mdr-nav-ic"><Icon icon={Brain} size={16} /></span>
-							<span class="mdr-nav-label">Memory</span>
-						</a>
-						<a
-							href="/settings/connections"
-							class="mdr-nav-row mdr-nav-compact"
-							data-active={path.startsWith('/settings/connections')}
-							onclick={(e) => {
-								e.preventDefault();
-								navigate('/settings/connections');
-							}}
-						>
-							<span class="mdr-nav-ic"><Icon icon={Plug} size={16} /></span>
-							<span class="mdr-nav-label">Connections</span>
-						</a>
-					</div>
-				</section>
 			</div>
 
-			<footer class="mdr-foot">
+			<footer class="mdr-foot" data-no-usage={!usage ? 'true' : undefined}>
 				{#if usage}
 					<a
 						href="/settings/plan"
@@ -550,63 +499,36 @@
 							<span class="mdr-plan-fill" style:transform={`scaleX(${usagePct / 100})`}></span>
 						</span>
 						<span class="mdr-plan-meta">
-							<span class="mdr-plan-left">
-								<span class="mdr-plan-ic" aria-hidden="true"><Icon icon={Sparkles} size={12} /></span>
-								<span class="mdr-plan-text">{usage.card.plan} · {usage.meter.share}</span>
+							<span class="mdr-plan-left">{usage.card.plan}</span>
+							<span class="mdr-plan-right">
+								{usage.meter.resets ? `${usagePct}% · ${usage.meter.resets}` : `${usagePct}%`}
 							</span>
-							{#if usage.meter.resets}
-								<span class="mdr-plan-right">{usage.meter.resets}</span>
-							{/if}
 						</span>
 					</a>
 				{/if}
 
-				<a
-					href="/settings/profile"
-					class="mdr-profile"
-					onclick={(e) => {
-						e.preventDefault();
-						navigate('/settings/profile');
-					}}
-				>
-					<span class="mdr-avatar">{initials}</span>
-					<span class="mdr-profile-name">{personName || 'Account'}</span>
-					<span class="mdr-profile-chev"><Icon icon={ChevronRight} size={15} /></span>
-				</a>
-
-				<div class="mdr-thumb-bar">
+				<div class="mdr-account-row">
+					<a
+						href="/settings/profile"
+						class="mdr-profile"
+						onclick={(e) => {
+							e.preventDefault();
+							navigate('/settings/profile');
+						}}
+					>
+						<span class="mdr-avatar">{initials}</span>
+						<span class="mdr-profile-name">{personName || 'Account'}</span>
+					</a>
 					<a
 						href="/settings"
-						class="mdr-thumb-circle"
+						class="mdr-icon-btn"
 						aria-label={m.nav_settings()}
 						onclick={(e) => {
 							e.preventDefault();
 							navigate('/settings');
 						}}
 					>
-						<Icon icon={Settings} size={18} />
-					</a>
-					<button
-						type="button"
-						class="mdr-thumb-search"
-						onclick={() => {
-							dismiss();
-							onOpenSearch();
-						}}
-					>
-						<Icon icon={Search} size={15} />
-						<span>Search</span>
-					</button>
-					<a
-						href="/chat/new"
-						class="mdr-thumb-circle"
-						aria-label={m.nav_new_chat()}
-						onclick={(e) => {
-							e.preventDefault();
-							navigate('/chat/new');
-						}}
-					>
-						<Icon icon={SquarePen} size={18} />
+						<Icon icon={Settings} size={16} />
 					</a>
 				</div>
 			</footer>
@@ -743,7 +665,7 @@
 	.mdr-scrim {
 		position: absolute;
 		inset: 0;
-		background: oklch(0 0 0 / 0.46);
+		background: oklch(0 0 0 / 0.42);
 		backdrop-filter: blur(4px);
 		transition: opacity var(--nv-dur-menu) var(--nv-ease-out);
 	}
@@ -757,11 +679,11 @@
 		z-index: 1;
 		display: flex;
 		flex-direction: column;
-		width: min(84vw, 326px);
+		width: min(82vw, 300px);
 		height: 100dvh;
 		background: var(--nv-rail);
 		color: var(--nv-text);
-		border-inline-end: 1px solid var(--nv-border);
+		border-inline-end: 1px solid color-mix(in oklch, var(--nv-border) 70%, transparent);
 		box-shadow: var(--nv-shadow-float);
 		outline: none;
 		transition: transform 240ms var(--nv-ease-drawer);
@@ -788,8 +710,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
-		padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 10px;
+		gap: 4px;
+		padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 8px 18px;
 		flex-shrink: 0;
 	}
 
@@ -800,20 +722,21 @@
 	}
 
 	.mdr-ws-btn {
-		display: flex;
+		display: inline-flex;
 		align-items: center;
-		gap: 10px;
-		width: 100%;
-		min-width: 0;
-		padding: 4px 6px 4px 2px;
+		gap: 9px;
+		max-width: 100%;
+		min-height: 36px;
+		padding: 4px 8px 4px 0;
 		border: 0;
-		border-radius: var(--nv-r-md);
+		border-radius: var(--nv-r-sm);
 		background: transparent;
 		color: var(--nv-text);
 		text-align: left;
 		cursor: pointer;
 		user-select: none;
 		-webkit-user-select: none;
+		transition: background var(--nv-dur-fast) ease;
 	}
 
 	.mdr-ws-btn:active {
@@ -821,57 +744,28 @@
 	}
 
 	.mdr-brand {
-		position: relative;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 34px;
-		height: 34px;
+		width: 22px;
+		height: 22px;
 		flex-shrink: 0;
 	}
 
-	.mdr-brand-dot {
-		position: absolute;
-		right: -1px;
-		bottom: -1px;
-		width: 10px;
-		height: 10px;
-		border-radius: var(--nv-r-pill);
-		background: var(--nv-accent);
-		border: 2px solid var(--nv-rail);
-	}
-
-	.mdr-ws-copy {
-		display: flex;
-		min-width: 0;
-		flex: 1;
-		flex-direction: column;
-		gap: 1px;
-	}
-
-	.mdr-ws-row {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		min-width: 0;
-	}
-
 	.mdr-ws-name {
-		font-size: 16px;
+		font-size: 15px;
 		font-weight: 600;
-		letter-spacing: -0.02em;
+		letter-spacing: -0.015em;
 		color: var(--nv-text);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
-	.mdr-ws-sub {
-		font-size: 11.5px;
+	.mdr-ws-chev {
+		display: inline-flex;
 		color: var(--nv-text-3);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		flex-shrink: 0;
 	}
 
 	.mdr-ws-menu {
@@ -883,8 +777,8 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		padding: 6px;
-		border-radius: var(--nv-r-lg);
+		padding: 4px;
+		border-radius: var(--nv-r-md);
 		border: 1px solid var(--nv-border-strong);
 		background: var(--nv-elevated);
 		box-shadow: var(--nv-shadow-float);
@@ -895,7 +789,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
-		min-height: 40px;
+		min-height: 38px;
 		padding: 6px 10px;
 		border: 0;
 		border-radius: var(--nv-r-sm);
@@ -923,28 +817,31 @@
 	.mdr-head-actions {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: 2px;
 		flex-shrink: 0;
 	}
 
-	.mdr-circle {
+	.mdr-icon-btn {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 38px;
-		height: 38px;
-		border-radius: var(--nv-r-pill);
-		border: 1px solid var(--nv-border);
-		background: var(--nv-surface);
-		color: var(--nv-text-2);
+		width: 36px;
+		height: 36px;
+		flex-shrink: 0;
+		border: 0;
+		border-radius: var(--nv-r-sm);
+		background: transparent;
+		color: var(--nv-text-3);
+		text-decoration: none;
 		cursor: pointer;
 		user-select: none;
 		-webkit-user-select: none;
-		transition: background var(--nv-dur-fast) ease, transform var(--nv-dur-fast) ease;
+		transition: background var(--nv-dur-fast) ease, color var(--nv-dur-fast) ease, transform var(--nv-dur-fast) ease;
 	}
 
-	.mdr-circle:active {
+	.mdr-icon-btn:active {
 		background: var(--nv-surface-2);
+		color: var(--nv-text);
 		transform: scale(0.94);
 	}
 
@@ -956,58 +853,67 @@
 		touch-action: pan-y;
 		display: flex;
 		flex-direction: column;
-		gap: 18px;
-		padding: 6px 12px 16px;
+		gap: 20px;
+		padding: 6px 10px 24px;
 	}
 
-	.mdr-nav {
+	.mdr-nav,
+	.mdr-list {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: 1px;
 	}
 
-	.mdr-nav-row {
+	.mdr-row {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		min-height: 44px;
-		padding: 0 12px;
-		border-radius: 12px;
+		gap: 10px;
+		min-height: 38px;
+		padding: 0 8px;
+		border-radius: 9px;
 		color: var(--nv-text-2);
-		font-size: 15px;
-		font-weight: 500;
+		font-size: 14px;
+		font-weight: 450;
 		text-decoration: none;
 		user-select: none;
 		-webkit-user-select: none;
+		-webkit-touch-callout: none;
 		transition: background var(--nv-dur-fast) ease, color var(--nv-dur-fast) ease;
 	}
 
-	.mdr-nav-compact {
-		min-height: 40px;
-		font-size: 14px;
-	}
-
-	.mdr-nav-row:active {
+	.mdr-row:active {
 		background: var(--nv-surface-2);
 	}
 
-	.mdr-nav-row[data-active='true'] {
-		background: var(--nv-surface);
+	.mdr-row[data-active='true'] {
+		background: var(--nv-surface-2);
 		color: var(--nv-text);
-		font-weight: 600;
-		box-shadow: var(--nv-specular);
+		font-weight: 550;
 	}
 
-	.mdr-nav-ic {
+	.mdr-row-ic {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 22px;
+		width: 20px;
 		flex-shrink: 0;
-		color: inherit;
+		color: var(--nv-text-3);
 	}
 
-	.mdr-nav-label {
+	.mdr-row[data-active='true'] .mdr-row-ic {
+		color: var(--nv-text);
+	}
+
+	.mdr-row-mascot {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+		flex-shrink: 0;
+	}
+
+	.mdr-row-label {
 		flex: 1;
 		min-width: 0;
 		overflow: hidden;
@@ -1015,17 +921,17 @@
 		white-space: nowrap;
 	}
 
-	.mdr-nav-badge {
+	.mdr-badge {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-width: 20px;
-		height: 20px;
-		padding: 0 6px;
+		min-width: 18px;
+		height: 18px;
+		padding: 0 5px;
 		border-radius: var(--nv-r-pill);
 		background: var(--nv-accent);
 		color: var(--nv-accent-ink);
-		font-size: 11px;
+		font-size: 10.5px;
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
 	}
@@ -1033,20 +939,20 @@
 	.mdr-section {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: 4px;
 	}
 
 	.mdr-sec-head {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding-inline: 6px;
+		padding: 0 2px 0 8px;
 	}
 
 	.mdr-sec-label {
-		padding-inline: 6px;
-		font-size: 11.5px;
-		font-weight: 600;
+		padding-inline: 8px;
+		font-size: 11px;
+		font-weight: 500;
 		letter-spacing: 0.04em;
 		text-transform: uppercase;
 		color: var(--nv-text-3);
@@ -1056,116 +962,23 @@
 		padding-inline: 0;
 	}
 
-	.mdr-sec-action {
+	.mdr-sec-plus {
 		display: inline-flex;
 		align-items: center;
-		gap: 4px;
-		height: 26px;
-		padding: 0 9px;
-		border-radius: var(--nv-r-pill);
-		border: 1px solid var(--nv-border);
-		background: var(--nv-surface);
-		color: var(--nv-text-2);
-		font-size: 11.5px;
-		font-weight: 600;
+		justify-content: center;
+		width: 36px;
+		height: 32px;
+		border: 0;
+		border-radius: var(--nv-r-sm);
+		background: transparent;
+		color: var(--nv-text-3);
 		cursor: pointer;
+		transition: background var(--nv-dur-fast) ease, color var(--nv-dur-fast) ease;
 	}
 
-	.mdr-sec-action:active {
+	.mdr-sec-plus:active {
 		background: var(--nv-surface-2);
-	}
-
-	.mdr-crew-grid {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 8px;
-	}
-
-	.mdr-crew-tile {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 6px;
-		padding: 10px 6px 9px;
-		border-radius: 14px;
-		border: 1px solid var(--nv-border);
-		background: var(--nv-surface);
 		color: var(--nv-text);
-		text-decoration: none;
-		user-select: none;
-		-webkit-user-select: none;
-		-webkit-touch-callout: none;
-		transition: background var(--nv-dur-fast) ease, transform var(--nv-dur-fast) ease;
-	}
-
-	.mdr-crew-tile:active {
-		transform: scale(0.96);
-		background: var(--nv-surface-2);
-	}
-
-	.mdr-crew-tile[data-active='true'] {
-		border-color: var(--nv-accent);
-		background: var(--nv-accent-soft);
-	}
-
-	.mdr-tile-mascot {
-		position: relative;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 34px;
-		height: 34px;
-	}
-
-	.mdr-tile-dot {
-		position: absolute;
-		right: -2px;
-		bottom: -2px;
-		width: 9px;
-		height: 9px;
-		border-radius: var(--nv-r-pill);
-		background: var(--nv-accent);
-		border: 2px solid var(--nv-surface);
-	}
-
-	.mdr-tile-name {
-		width: 100%;
-		text-align: center;
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--nv-text);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.mdr-list {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-
-	.mdr-item {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		min-height: 46px;
-		padding: 6px 10px;
-		border-radius: 12px;
-		color: var(--nv-text);
-		text-decoration: none;
-		user-select: none;
-		-webkit-user-select: none;
-		-webkit-touch-callout: none;
-	}
-
-	.mdr-item:active {
-		background: var(--nv-surface-2);
-	}
-
-	.mdr-item[data-active='true'] {
-		background: var(--nv-surface);
 	}
 
 	.mdr-stack {
@@ -1182,55 +995,15 @@
 		margin-left: -6px;
 	}
 
-	.mdr-cluster {
-		display: grid;
-		grid-template-columns: repeat(2, 16px);
-		gap: 1px;
-		flex-shrink: 0;
-	}
-
-	.mdr-item-copy {
-		display: flex;
-		min-width: 0;
-		flex: 1;
-		flex-direction: column;
-		gap: 1px;
-	}
-
-	.mdr-item-title {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		min-width: 0;
-		font-size: 14px;
-		font-weight: 600;
-		color: var(--nv-text);
-	}
-
-	.mdr-item-title > span:first-child {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
 	.mdr-pin {
 		display: inline-flex;
 		color: var(--nv-text-3);
 		flex-shrink: 0;
 	}
 
-	.mdr-item-sub {
-		font-size: 12px;
-		color: var(--nv-text-3);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.mdr-live-dot {
-		width: 8px;
-		height: 8px;
+	.mdr-dot {
+		width: 6px;
+		height: 6px;
 		border-radius: var(--nv-r-pill);
 		background: var(--nv-accent);
 		flex-shrink: 0;
@@ -1240,17 +1013,20 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-		padding: 10px 12px max(12px, env(safe-area-inset-bottom, 0px));
-		border-top: 1px solid var(--nv-border);
+		padding: 10px 12px max(12px, env(safe-area-inset-bottom, 0px)) 18px;
 		background: var(--nv-rail);
 		flex-shrink: 0;
+	}
+
+	.mdr-foot[data-no-usage='true'] {
+		border-top: 1px solid color-mix(in oklch, var(--nv-border) 55%, transparent);
 	}
 
 	.mdr-plan {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
-		padding: 2px 4px;
+		gap: 7px;
+		padding: 0 6px 0 0;
 		text-decoration: none;
 		color: var(--nv-text);
 	}
@@ -1258,7 +1034,7 @@
 	.mdr-plan-track {
 		display: block;
 		width: 100%;
-		height: 4px;
+		height: 2px;
 		border-radius: var(--nv-r-pill);
 		background: var(--nv-surface-2);
 		overflow: hidden;
@@ -1279,26 +1055,13 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
-		font-size: 11.5px;
+		font-size: 11px;
 		font-variant-numeric: tabular-nums;
 	}
 
 	.mdr-plan-left {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
 		color: var(--nv-text-2);
 		font-weight: 500;
-		min-width: 0;
-		flex: 1;
-	}
-
-	.mdr-plan-ic {
-		display: inline-flex;
-		flex-shrink: 0;
-	}
-
-	.mdr-plan-text {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -1310,15 +1073,24 @@
 		flex-shrink: 0;
 	}
 
+	.mdr-account-row {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+	}
+
 	.mdr-profile {
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		min-height: 40px;
-		padding: 4px 6px;
-		border-radius: 12px;
+		gap: 9px;
+		flex: 1;
+		min-width: 0;
+		min-height: 36px;
+		padding: 2px 6px 2px 0;
+		border-radius: 9px;
 		color: var(--nv-text);
 		text-decoration: none;
+		transition: background var(--nv-dur-fast) ease;
 	}
 
 	.mdr-profile:active {
@@ -1329,84 +1101,25 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 30px;
-		height: 30px;
+		width: 26px;
+		height: 26px;
 		border-radius: var(--nv-r-pill);
 		background: var(--nv-surface-2);
-		border: 1px solid var(--nv-border-strong);
-		font-size: 11px;
-		font-weight: 700;
-		color: var(--nv-text);
+		font-size: 10.5px;
+		font-weight: 600;
+		color: var(--nv-text-2);
 		flex-shrink: 0;
 	}
 
 	.mdr-profile-name {
 		flex: 1;
 		min-width: 0;
-		font-size: 14px;
-		font-weight: 600;
+		font-size: 13.5px;
+		font-weight: 500;
+		color: var(--nv-text);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-
-	.mdr-profile-chev {
-		display: inline-flex;
-		color: var(--nv-text-3);
-	}
-
-	.mdr-thumb-bar {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-
-	.mdr-thumb-circle {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 44px;
-		height: 44px;
-		flex-shrink: 0;
-		border-radius: var(--nv-r-pill);
-		border: 1px solid var(--nv-border);
-		background: var(--nv-surface);
-		color: var(--nv-text);
-		text-decoration: none;
-		user-select: none;
-		-webkit-user-select: none;
-		transition: background var(--nv-dur-fast) ease, transform var(--nv-dur-fast) ease;
-	}
-
-	.mdr-thumb-circle:active {
-		background: var(--nv-surface-2);
-		transform: scale(0.94);
-	}
-
-	.mdr-thumb-search {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		flex: 1;
-		min-width: 0;
-		height: 44px;
-		padding: 0 16px;
-		border-radius: var(--nv-r-pill);
-		border: 1px solid var(--nv-border);
-		background: var(--nv-surface);
-		color: var(--nv-text-3);
-		font-size: 14.5px;
-		font-weight: 500;
-		text-align: left;
-		cursor: pointer;
-		user-select: none;
-		-webkit-user-select: none;
-		transition: background var(--nv-dur-fast) ease, transform var(--nv-dur-fast) ease;
-	}
-
-	.mdr-thumb-search:active {
-		background: var(--nv-surface-2);
-		transform: scale(0.98);
 	}
 
 	.mdr-sheet-list {
