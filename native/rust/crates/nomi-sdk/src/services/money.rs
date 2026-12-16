@@ -230,7 +230,9 @@ pub fn parse_amount_cents(amount_text: String) -> Option<i64> {
         padded.push('0');
     }
     let frac_cents: i64 = padded[..2].parse().ok()?;
-    let cents = whole.checked_mul(CENTS_PER_UNIT_INT)?.checked_add(frac_cents)?;
+    let cents = whole
+        .checked_mul(CENTS_PER_UNIT_INT)?
+        .checked_add(frac_cents)?;
     Some(if negative { -cents } else { cents })
 }
 
@@ -265,8 +267,14 @@ mod money_math_tests {
 
     #[test]
     fn shifts_year_month_across_year_boundaries() {
-        assert_eq!(shift_year_month("2026-01".into(), -1).as_deref(), Some("2025-12"));
-        assert_eq!(shift_year_month("2026-12".into(), 1).as_deref(), Some("2027-01"));
+        assert_eq!(
+            shift_year_month("2026-01".into(), -1).as_deref(),
+            Some("2025-12")
+        );
+        assert_eq!(
+            shift_year_month("2026-12".into(), 1).as_deref(),
+            Some("2027-01")
+        );
         assert_eq!(shift_year_month("".into(), 1), None);
     }
 }

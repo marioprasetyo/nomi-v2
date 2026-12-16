@@ -26,12 +26,14 @@ const CALLBACK_PATH: &str = "/callback";
 const FLOW_TIMEOUT: Duration = Duration::from_secs(180);
 const MAX_REQUEST_BYTES: usize = 16 * 1024;
 
-const SUCCESS_HTML: &str = "<!doctype html><html><head><meta charset=\"utf-8\"><title>Nomi</title></head>\
+const SUCCESS_HTML: &str =
+    "<!doctype html><html><head><meta charset=\"utf-8\"><title>Nomi</title></head>\
 <body style=\"font-family:system-ui,sans-serif;text-align:center;padding:48px 24px;\">\
 <h2>Signed in to Nomi</h2><p>You can close this tab and return to Nomi.</p>\
 </body></html>";
 
-const ERROR_HTML: &str = "<!doctype html><html><head><meta charset=\"utf-8\"><title>Nomi</title></head>\
+const ERROR_HTML: &str =
+    "<!doctype html><html><head><meta charset=\"utf-8\"><title>Nomi</title></head>\
 <body style=\"font-family:system-ui,sans-serif;text-align:center;padding:48px 24px;\">\
 <h2>Google sign-in didn't finish</h2><p>You can close this tab and try again in Nomi.</p>\
 </body></html>";
@@ -166,12 +168,7 @@ impl DesktopGoogleAuthFlow {
 
     /// Cancels waiting for the loopback redirect.
     pub fn cancel(&self) {
-        if let Some(tx) = self
-            .cancel_tx
-            .lock()
-            .expect("cancel_tx poisoned")
-            .take()
-        {
+        if let Some(tx) = self.cancel_tx.lock().expect("cancel_tx poisoned").take() {
             let _ = tx.send(());
         }
     }
@@ -306,11 +303,12 @@ async fn run_flow(auth: Arc<Auth>, mut pending: PendingFlow) -> Result<SignedInU
         .await
         .map_err(http::transport_error)?;
     let tokens: GoogleTokenResponse = http::json(response).await?;
-    let id_token = tokens.id_token.filter(|t| !t.trim().is_empty()).ok_or_else(|| {
-        NomiError::InvalidResponse {
+    let id_token = tokens
+        .id_token
+        .filter(|t| !t.trim().is_empty())
+        .ok_or_else(|| NomiError::InvalidResponse {
             reason: "Google token exchange returned no id_token".into(),
-        }
-    })?;
+        })?;
 
     auth.sign_in_with_google_id_token(&id_token, Some(&pending.raw_nonce))
         .await
@@ -435,7 +433,10 @@ mod tests {
 
         let user = wait.await.unwrap().unwrap();
         assert_eq!(user.user_id, "user-desktop-1");
-        assert_eq!(auth.user().map(|u| u.user_id).as_deref(), Some("user-desktop-1"));
+        assert_eq!(
+            auth.user().map(|u| u.user_id).as_deref(),
+            Some("user-desktop-1")
+        );
     }
 
     #[tokio::test]

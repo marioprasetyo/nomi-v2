@@ -1,7 +1,8 @@
-import GoogleSignIn
 import Shared
 import SwiftUI
 import UIKit
+#if canImport(GoogleSignIn)
+import GoogleSignIn
 
 private final class NativeGoogleSignInProvider: NSObject, IosGoogleSignInProvider {
     func signIn(
@@ -43,19 +44,24 @@ private final class NativeGoogleSignInProvider: NSObject, IosGoogleSignInProvide
         }
     }
 }
+#endif
 
 @main
 struct iOSApp: App {
     init() {
+        #if canImport(GoogleSignIn)
         IosGoogleSignInBridge.shared.provider = NativeGoogleSignInProvider()
+        #endif
     }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
+                #if canImport(GoogleSignIn)
                 .onOpenURL { url in
                     GIDSignIn.sharedInstance.handle(url)
                 }
+                #endif
         }
     }
 }

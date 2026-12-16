@@ -136,7 +136,10 @@ pub fn web_url_for_api(api_url: String) -> String {
     if scheme.is_empty() || !rest.starts_with(API_HOST_PREFIX) {
         return trimmed.to_string();
     }
-    format!("{scheme}{SCHEME_SEPARATOR}{}", &rest[API_HOST_PREFIX.len()..])
+    format!(
+        "{scheme}{SCHEME_SEPARATOR}{}",
+        &rest[API_HOST_PREFIX.len()..]
+    )
 }
 
 /// Builds a public share URL for a shared reply token.

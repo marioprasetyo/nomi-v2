@@ -249,13 +249,28 @@ mod tests {
 
     #[test]
     fn classifies_http_errors_and_cleans_body() {
-        assert_eq!(classify_http_error(401, "".into()).kind, ErrorKind::Unauthorized);
-        assert_eq!(classify_http_error(403, "".into()).kind, ErrorKind::Forbidden);
-        assert_eq!(classify_http_error(429, "".into()).kind, ErrorKind::RateLimited);
-        assert_eq!(classify_http_error(503, "down".into()).kind, ErrorKind::ServerError);
+        assert_eq!(
+            classify_http_error(401, "".into()).kind,
+            ErrorKind::Unauthorized
+        );
+        assert_eq!(
+            classify_http_error(403, "".into()).kind,
+            ErrorKind::Forbidden
+        );
+        assert_eq!(
+            classify_http_error(429, "".into()).kind,
+            ErrorKind::RateLimited
+        );
+        assert_eq!(
+            classify_http_error(503, "down".into()).kind,
+            ErrorKind::ServerError
+        );
         let client = classify_http_error(400, "Username already taken".into());
         assert_eq!(client.kind, ErrorKind::ClientError);
-        assert_eq!(client.server_message.as_deref(), Some("Username already taken"));
+        assert_eq!(
+            client.server_message.as_deref(),
+            Some("Username already taken")
+        );
         let json_body = classify_http_error(400, "{\"error\":\"raw\"}".into());
         assert_eq!(json_body.server_message, None);
     }
