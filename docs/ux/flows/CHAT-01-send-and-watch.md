@@ -5,6 +5,7 @@
 - **Routes:** `/(app)/chat/[id]`, `/(app)/chat/new`
 - **Backend:** `sessions.rs`, `message_steps.rs`, `realtime.rs`, `model_options.rs`
 - **Preview:** `/redesign?view=chat`
+- **Pen:** `docs/ux/flows/CHAT-01-send-and-watch.pen`
 - **PR:** none yet
 - **E2E:** none yet
 

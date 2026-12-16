@@ -6,10 +6,10 @@
 - **No AI attribution:** Write Conventional Commits as a human author. Never credit an AI tool or model in commits, PRs, comments, tags, or release notes.
 - **Test-first:** Write or update a failing test first, implement the minimal fix, and never report a check as passing without running it.
 
-## Design Engineering (Code-First)
+## Design Engineering (Code + Repo-Synced `.pen` Flows)
 
-- **Code is the source of truth:** Build UI directly with `$lib/ui/` (`frontend-new/src/lib/ui/INDEX.md`) and verify visually in `/ds` and the live app. Static design files (Figma / `.pen`) are exploration only — code wins.
-- **User stories first:** Before changing a page, read its story in `docs/ux/INDEX.md` → `docs/ux/flows/<ID>-<slug>.md`, and update it in the same PR. A new page needs a new story: `node scripts/new-user-story.mjs <DOMAIN> <slug> "<title>" --route <route>`. Status follows production: `proposed` → `designed` (in `/redesign`) → `building` → `shipped` (live on `$lib/ui` with an e2e); `uxFlowLint.test.ts` enforces it.
+- **Code + `.pen` flow sync:** Build production UI with `$lib/ui/` (`frontend-new/src/lib/ui/INDEX.md`) and keep the story's paired `.pen` flow file (`docs/ux/flows/<ID>-<slug>.pen`) synced in the same PR. Verify visually in `/flows`, `/ds`, and the live app.
+- **User stories & `.pen` files first:** Before changing a page, read its story in `docs/ux/INDEX.md` → `docs/ux/flows/<ID>-<slug>.md` and its paired `docs/ux/flows/<ID>-<slug>.pen`, and update both in the same PR (including screens/states and connected flow arrows in `flow.edges`). A new page needs a new story + `.pen`: `node scripts/new-user-story.mjs <DOMAIN> <slug> "<title>" --route <route>`. Status follows production: `proposed` → `designed` (in `/flows` + `/ds`) → `building` → `shipped` (live on `$lib/ui` with an e2e); `uxFlowLint.test.ts` validates both stories and `.pen` files.
 - **Reuse first, Rule of Two:** Read `frontend-new/src/lib/ui/INDEX.md` before writing UI, then look for a twin in `$lib/ds/` and port it instead of writing a new one. Single-use components live beside their route; promote to `$lib/ui/` only when a second story needs them, and name those stories in the PR.
 - **One-way layers & closed props:** `tokens.css` → `primitives/` → `blocks/` → `shells/` → `routes`. Keep `$lib/ui/` presentational (no `$app/*`, `$lib/server/*`, or `fetch()`). Use closed TypeScript unions only (no boolean look flags); `class` is for external placement only.
 - **5 mandatory states & 3 viewports:** Every user-facing screen ships **Empty, Loading, Error, Populated, Mobile** and is checked at **Desktop (`1280×800`)**, **Tablet (`820×1180`)**, and **Mobile (`390×844` / `320px` reflow)** in **Dark & Light** modes.

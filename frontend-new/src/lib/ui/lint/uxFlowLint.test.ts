@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { validateNomiPen } from '../../flows/document';
 
 const repoRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const uxDir = join(repoRoot, 'docs/ux');
@@ -15,7 +16,7 @@ const scaffolder = join(repoRoot, 'scripts/new-user-story.mjs');
 const STATUSES = ['proposed', 'designed', 'building', 'shipped', 'deprecated'] as const;
 type Status = (typeof STATUSES)[number];
 const RANK: Record<Status, number> = { proposed: 0, designed: 1, building: 2, shipped: 3, deprecated: -1 };
-const UNCOVERED_PREFIXES = ['/admin', '/design-system', '/ds', '/redesign'];
+const UNCOVERED_PREFIXES = ['/admin', '/design-system', '/ds', '/flows', '/redesign'];
 const SHARED_DS_IMPORTS = ['$lib/ds/agents/Mascot.svelte', '$lib/ds/agents/crew', '$lib/ds/foundations/Icon.svelte'];
 const STATE_ROWS = ['Empty', 'Loading', 'Error', 'Populated', 'Mobile'];
 const NOT_DESIGNED = /not designed/i;
@@ -45,7 +46,7 @@ function parseStory(file: string): Story {
 		sections[name.trim()] = body.join('\n').trim();
 	}
 	const fields: Record<string, string> = {};
-	for (const name of ['Status', 'Domain', 'Routes', 'Backend', 'Preview', 'PR', 'E2E', 'Superseded by']) fields[name] = field(text, name);
+	for (const name of ['Status', 'Domain', 'Routes', 'Backend', 'Preview', 'Pen', 'PR', 'E2E', 'Superseded by']) fields[name] = field(text, name);
 	const status = fields.Status.replace(/`/g, '') as Status;
 	const routes = [...fields.Routes.matchAll(/`(\/[^`]*)`/g)].map((m) => m[1]);
 	return { file, id: head?.[1] ?? '', title: head?.[2]?.trim() ?? '', status, fields, sections, routes };
@@ -183,6 +184,35 @@ describe('ux flow library (docs/ux)', () => {
 			.map((r) => `${r}: no user story covers this page — run node scripts/new-user-story.mjs <DOMAIN> <slug> "<title>" --route ${r}`);
 		expect(missing).toEqual([]);
 	});
+
+	it('validates every .pen flow file and keeps story Pen links in sync', () => {
+		const storyBases = new Set(stories.map((s) => s.file.replace(/\.md$/, '')));
+		const penFiles = readdirSync(flowsDir)
+			.filter((f) => f.endsWith('.pen'))
+			.sort();
+		const problems: string[] = [];
+
+		for (const penFile of penFiles) {
+			const base = penFile.replace(/\.pen$/, '');
+			if (!storyBases.has(base)) {
+				problems.push(`${penFile}: orphan .pen file without matching docs/ux/flows/${base}.md`);
+				continue;
+			}
+			const raw = readFileSync(join(flowsDir, penFile), 'utf8');
+			for (const err of validateNomiPen(raw)) {
+				problems.push(`${penFile}: ${err}`);
+			}
+		}
+
+		for (const s of stories) {
+			const penRef = s.fields.Pen.replace(/`/g, '');
+			if (penRef && penRef !== 'none yet' && !existsSync(join(repoRoot, penRef))) {
+				problems.push(`${s.id}: Pen path ${penRef} does not exist — generate it via /flows or node scripts/seed-story-pens.mjs`);
+			}
+		}
+
+		expect(problems).toEqual([]);
+	});
 });
 
 describe('scripts/new-user-story.mjs', () => {
@@ -197,7 +227,7 @@ describe('scripts/new-user-story.mjs', () => {
 	it('adds the next free id in a domain, writes the file and its INDEX row', () => {
 		const dir = sandbox();
 		try {
-			const before = readdirSync(join(dir, 'ux/flows')).filter((f) => f.startsWith('CHAT-')).length;
+			const before = readdirSync(join(dir, 'ux/flows')).filter((f) => f.startsWith('CHAT-') && f.endsWith('.md')).length;
 			const out = run(dir, ['CHAT', 'voice-notes', 'Record and send a voice note', '--route', '/(app)/chat/[id]']);
 			const next = `CHAT-${String(before + 1).padStart(2, '0')}`;
 			expect(out).toContain(`${next}-voice-notes.md`);
@@ -205,6 +235,9 @@ describe('scripts/new-user-story.mjs', () => {
 			expect(file).toMatch(new RegExp(`^# ${next} — Record and send a voice note$`, 'm'));
 			expect(file).toContain('- **Status:** `proposed`');
 			expect(file).toContain('`/(app)/chat/[id]`');
+			expect(file).toContain(`- **Pen:** \`docs/ux/flows/${next}-voice-notes.pen\``);
+			const penRaw = readFileSync(join(dir, `ux/flows/${next}-voice-notes.pen`), 'utf8');
+			expect(validateNomiPen(penRaw)).toEqual([]);
 			const index = readFileSync(join(dir, 'ux/INDEX.md'), 'utf8');
 			expect(index).toContain(`| [${next}](flows/${next}-voice-notes.md) | Record and send a voice note | \`/(app)/chat/[id]\` | \`proposed\` |`);
 			expect(index.indexOf(`[${next}]`)).toBeGreaterThan(index.indexOf('[CHAT-01]'));

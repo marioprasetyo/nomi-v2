@@ -5,6 +5,7 @@
 - **Routes:** `/(app)`
 - **Backend:** `home.rs`, `sessions.rs`, `showcase.rs`, `model_options.rs`
 - **Preview:** `/redesign`
+- **Pen:** `docs/ux/flows/HOME-01-home-composer.pen`
 - **PR:** none yet
 - **E2E:** none yet
 

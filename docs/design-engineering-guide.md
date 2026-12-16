@@ -1,6 +1,6 @@
 # Nomi Design Engineering Playbook (Zero-to-PR)
 
-Code is Nomi's single source of truth for UI. Static design files (Figma, `.pen`, sketches) are for exploration; the live component library (`frontend-new/src/lib/ui/`), interactive Design System Portal (`/ds`), and live app routes are what ship.
+Code and repo-synced `.pen` flows move together: build production UI with the live component library (`frontend-new/src/lib/ui/`), keep every user story's paired `.pen` file (`docs/ux/flows/<ID>-<slug>.pen`) updated with final screens and flow arrows, and verify visually across **Nomi Flows (`/flows`)**, the **Design System Portal (`/ds`)**, and the live app routes.
 
 This guide takes any **Designer** or **Design Engineer** from a fresh laptop to merging a green PR on either a **Page Flow** or the **Nomi Design System v4**, with zero manual agent setup.
 
@@ -32,8 +32,8 @@ cd nomi-v2
 cd frontend-new
 npm run dev
 ```
-- **Design System Portal:** `http://localhost:5175/ds` — inspect all 14 primitives, 21 UI blocks, and 4 shells interactively with a live `Desktop | Tablet | Mobile` viewport frame switcher, `Dark / Light / System` toggle, `Search ⌘K`, and `Show code` / `Copy code`.
-- **Redesigned App Preview:** `http://localhost:5175/redesign` — live Desktop, Tablet, and Mobile preview of Home, Crew Messenger, Direct Chat, Build Workspace, Apps, Inbox, Settings, Auth, and Onboarding.
+- **UI Flow Book & `.pen` Editor:** `http://localhost:5175/flows` — inspect every user story's repo-synced `.pen` screens, connected flow arrows, staging/production deploy history, and edit/save `.pen` flows directly back to `docs/ux/flows/`.
+- **Design System Portal:** `http://localhost:5175/ds` — inspect all primitives, UI blocks, and shells interactively with a live `Desktop | Tablet | Mobile` viewport frame switcher, `Dark / Light / System` toggle, `Search ⌘K`, and `Show code` / `Copy code`.
 
 ### 4. Zero-setup for any new AI agent
 Opening `nomi-v2` in **Antigravity, Claude Code, Cursor, or Codex** works out of the box with zero extra downloads:
@@ -57,6 +57,7 @@ Every skill is already in `.agents/skills/` and `.claude/skills/`. Read `nomi-in
 | Stage | Skill | Mode | When to use it |
 |---|---|---|---|
 | **Foundation** | `design-system` | Auto | Always-on Nomi DS v4 & v3 rules, OKLCH tokens, responsive contracts, and lint gates |
+| **Foundation** | `nomi-ui-flows` | Auto | Per-user-story `.pen` schema, connected flow arrows (`flow.edges`), `/flows` editing, and repo sync |
 | **Foundation** | `nomi-interface-craft` | Auto | Judgment and v4 values learned from the Interfaces magazine: when to animate, motion tokens, multi-step flows, sheets, gates, forms, and the hand-off checklist |
 | **Explore** | `/explain-interface` | Manual | Reverse-engineer how a live website, visual effect, or interaction works from a URL or screenshot |
 | **Explore** | `/variant` | Manual | Generate 3 distinct UI explorations of a Nomi component or section side-by-side to pick a direction |

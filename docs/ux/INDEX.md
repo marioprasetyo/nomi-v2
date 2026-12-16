@@ -6,7 +6,8 @@ Every user-facing flow in Nomi, one story per file in [`flows/`](flows/). Read t
 
 ## How this works
 
-- **Add a story:** `node scripts/new-user-story.mjs <DOMAIN> <slug> "<title>" --route <route>` picks the next free id, writes the file from [`flows/_TEMPLATE.md`](flows/_TEMPLATE.md) and adds its row here. Ids are never reused or renumbered; a new area gets a new domain.
+- **Add a story (+ `.pen` flow):** `node scripts/new-user-story.mjs <DOMAIN> <slug> "<title>" --route <route>` picks the next free id, writes both `flows/<ID>-<slug>.md` and `flows/<ID>-<slug>.pen` (starter screens + flow arrows), and adds its row here. Ids are never reused or renumbered; a new area gets a new domain.
+- **Preview & edit flows visually:** Open `/flows` locally (`http://localhost:5175/flows`) or on the live staging/production `nomi-gallery` Cloudflare link to browse every story's synced `.pen` canvas, edit frames/arrows, and save directly back to the repo.
 - **Statuses:**
   - `proposed`: the story and acceptance are agreed.
   - `designed`: it works in `/redesign` and `/ds`, with happy path, states, viewports and `$lib/ui` components written down. States still marked "Not designed yet" are allowed here.

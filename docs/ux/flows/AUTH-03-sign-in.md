@@ -5,6 +5,7 @@
 - **Routes:** `/(auth)/sign-in`
 - **Backend:** `auth.rs`, `google_auth.rs`, `email_code.rs`
 - **Preview:** `/redesign?view=auth`
+- **Pen:** `docs/ux/flows/AUTH-03-sign-in.pen`
 - **PR:** none yet
 - **E2E:** `frontend-new/e2e/backend/auth.e2e.ts`
 
