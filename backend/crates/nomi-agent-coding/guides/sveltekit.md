@@ -33,6 +33,7 @@ SvelteKit 3 is NOT SvelteKit 2. Things you may remember that are now wrong:
 		"db:generate": "drizzle-kit generate"
 	},
 	"devDependencies": {
+		"@sveltejs/adapter-cloudflare": "^8.0.4",
 		"@sveltejs/adapter-node": "^6.0.0",
 		"@sveltejs/kit": "^3.0.1",
 		"@sveltejs/vite-plugin-svelte": "^7.3.0",
@@ -43,6 +44,7 @@ SvelteKit 3 is NOT SvelteKit 2. Things you may remember that are now wrong:
 		"tailwindcss": "^4.3.0",
 		"typescript": "^6.0.3",
 		"vite": "^8.3.0",
+		"wrangler": "^4.118.0",
 		"@rolldown/binding-wasm32-wasi": "~1.2.14"
 	},
 	"overrides": {
@@ -59,9 +61,12 @@ Add the database packages from the database guide when the app needs one. Don't 
 `vite.config.ts`:
 ```ts
 import tailwindcss from '@tailwindcss/vite';
-import adapter from '@sveltejs/adapter-node';
+import cloudflareAdapter from '@sveltejs/adapter-cloudflare';
+import nodeAdapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
+
+const isCloudflare = process.env.DEPLOY_TARGET === 'cloudflare';
 
 export default defineConfig({
 	// The server-side preview is served from a *.on.boat.dev address; Vite refuses other hosts unless they are listed.
@@ -72,7 +77,7 @@ export default defineConfig({
 			compilerOptions: {
 				runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true)
 			},
-			adapter: adapter()
+			adapter: isCloudflare ? cloudflareAdapter() : nodeAdapter()
 		})
 	]
 });

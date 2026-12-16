@@ -225,6 +225,100 @@ pub async fn provision_shared_dev_relay(
     Ok((StatusCode::ACCEPTED, Json(view)))
 }
 
+/// `POST /api/admin/configuration/hosting/test`: verifies Cloudflare Workers for Platforms
+/// credentials and Dispatch Namespace access using provided or saved values.
+pub async fn test_hosting(
+    State(state): State<AppState>,
+    AuthClaims(claims): AuthClaims,
+    Json(req): Json<TestStorageRequest>,
+) -> Result<Json<TestStorageResponse>, ApiError> {
+    require_admin_owned(&claims, AREA, VIEW)?;
+
+    let saved = config::load(&state.pool, Some(&state.settings_key), &config::HOSTING)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("couldn't read hosting configuration: {e}")))?
+        .with_env(env);
+
+    let mut merged = BTreeMap::new();
+    for field in config::HOSTING.fields {
+        let val = req
+            .values
+            .get(field.name)
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .or_else(|| saved.get(field.name));
+        if let Some(val) = val {
+            merged.insert(field.name, val);
+        }
+    }
+    let section = config::Section::from_pairs(merged);
+    let Some(cf_cfg) = crate::configuration::cloudflare_from_section(&section, false) else {
+        return Ok(Json(TestStorageResponse {
+            success: false,
+            message: "Cloudflare Account ID and API Token are required.".to_string(),
+        }));
+    };
+
+    let client = nomi_cloudflare::CloudflareClient::new(&state.http_client, &cf_cfg);
+    match client.verify_namespace().await {
+        Ok(_) => Ok(Json(TestStorageResponse {
+            success: true,
+            message: format!(
+                "Connected to Cloudflare Workers for Platforms dispatch namespace '{}'.",
+                cf_cfg.dispatch_namespace
+            ),
+        })),
+        Err(err) => Ok(Json(TestStorageResponse {
+            success: false,
+            message: err.to_string(),
+        })),
+    }
+}
+
+/// `GET /api/admin/configuration/build_runner/shipyard`: status of the Shipyard sandbox build
+/// runner container (`nomi-platform / nomi-build-runner`).
+pub async fn get_shipyard_builder(
+    State(state): State<AppState>,
+    AuthClaims(claims): AuthClaims,
+) -> Result<Json<crate::shipyard_builder::ShipyardBuilderStatus>, ApiError> {
+    require_admin_owned(&claims, AREA, VIEW)?;
+    let status = crate::shipyard_builder::status_view(
+        &state.pool,
+        &state.settings_key,
+        state.shipyard.is_some(),
+    )
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    Ok(Json(status))
+}
+
+/// `POST /api/admin/configuration/build_runner/shipyard/provision`: provisions or updates the
+/// Shipyard sandbox build runner container (`nomi-platform / nomi-build-runner`) and saves its URL
+/// and secret key in `BUILD_RUNNER`.
+pub async fn provision_shipyard_builder(
+    State(state): State<AppState>,
+    AuthClaims(claims): AuthClaims,
+) -> Result<Json<crate::shipyard_builder::ShipyardBuilderStatus>, ApiError> {
+    require_admin_owned(&claims, AREA, MANAGE)?;
+    let shipyard = state
+        .shipyard
+        .clone()
+        .ok_or((StatusCode::UNPROCESSABLE_ENTITY, "Shipyard isn't configured on this Nomi.".to_string()))?;
+    crate::shipyard_builder::provision_now(
+        &state.pool,
+        &state.http_client,
+        &shipyard,
+        &state.settings_key,
+        Some(claims.sub),
+    )
+    .await
+    .map_err(|e| (StatusCode::BAD_GATEWAY, e))?;
+    let status = crate::shipyard_builder::status_view(&state.pool, &state.settings_key, true)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    Ok(Json(status))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

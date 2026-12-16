@@ -613,13 +613,34 @@ pub(crate) async fn wait_for_relay(http: &reqwest::Client, config: &RelayConfig)
 /// sign-in code sender and file storage from Nomi's Configuration, when those are set.
 pub(crate) async fn relay_settings(deps: &Deps<'_>, url: &str, env: &str) -> Result<Value, String> {
     let host = reqwest::Url::parse(url).ok().and_then(|u| u.host_str().map(str::to_string)).ok_or_else(|| format!("{url} isn't an address"))?;
+    let env_var = |name: &str| std::env::var(name).ok();
+    let hosting = config::load(deps.pool, Some(deps.settings_key), &config::HOSTING)
+        .await
+        .map_err(|e| e.to_string())?
+        .with_env(env_var);
+    let domains = config::load(deps.pool, Some(deps.settings_key), &config::DOMAINS)
+        .await
+        .map_err(|e| e.to_string())?
+        .with_env(env_var);
+    let mut origins: Vec<String> = if env == DEV {
+        DEFAULT_PREVIEW_ORIGINS.iter().map(|s| (*s).to_string()).collect()
+    } else {
+        Vec::new()
+    };
+    if config::hosting_provider(&hosting) == config::HostingProvider::Cloudflare {
+        if let Some(base) = domains.get("apps_base_domain").filter(|b| !b.is_empty()) {
+            let dot_base = format!(".{base}");
+            if !origins.contains(&dot_base) {
+                origins.push(dot_base);
+            }
+        }
+    }
     let mut settings = json!({
         "public_domain": host,
         "postgrest_dev_url": "",
         "postgrest_production_url": "",
-        "preview_origins": if env == DEV { json!(DEFAULT_PREVIEW_ORIGINS) } else { json!([]) },
+        "preview_origins": origins,
     });
-    let env_var = |name: &str| std::env::var(name).ok();
     let smtp = config::load(deps.pool, Some(deps.settings_key), &config::SMTP).await.map_err(|e| e.to_string())?.with_env(env_var);
     if let (Some(host), Some(from)) = (smtp.get("host"), smtp.get("from")) {
         settings["shared_smtp"] = json!({
@@ -644,6 +665,59 @@ pub(crate) async fn relay_settings(deps: &Deps<'_>, url: &str, env: &str) -> Res
         });
     }
     Ok(settings)
+}
+
+/// Refreshes a project's dedicated production Relay `preview_origins` so browser traffic from
+/// `https://<slug>.<apps_base_domain>` and any verified custom domains (`project_domains`) can call
+/// `<app>-backend` across origins when the web app runs on Cloudflare.
+pub async fn refresh_production_origins(
+    pool: &PgPool,
+    http: &reqwest::Client,
+    shipyard: &ShipyardConfig,
+    settings_key: &[u8; 32],
+    project_id: Uuid,
+) {
+    let Ok(Some(stack)) = project_relays::stack(pool, project_id, PRODUCTION).await else {
+        return;
+    };
+    let Some(url) = stack.url.filter(|u| !u.is_empty()) else {
+        return;
+    };
+    let Ok(Some(control_key)) = project_relays::control_key(pool, settings_key, project_id, PRODUCTION).await else {
+        return;
+    };
+    let Some(relay_cfg) = RelayConfig::from_values(Some(&url), Some(&control_key)) else {
+        return;
+    };
+    let deps = Deps {
+        pool,
+        http,
+        shipyard,
+        settings_key,
+    };
+    let Ok(mut settings) = relay_settings(&deps, &url, PRODUCTION).await else {
+        return;
+    };
+    if let Ok(verified_domains) = sqlx::query_scalar::<_, String>(
+        "SELECT hostname FROM project_domains WHERE project_id = $1 AND verified_at IS NOT NULL ORDER BY hostname",
+    )
+    .bind(project_id)
+    .fetch_all(pool)
+    .await
+    {
+        if let Some(arr) = settings.get_mut("preview_origins").and_then(Value::as_array_mut) {
+            for host in verified_domains {
+                let origin = format!("https://{host}");
+                if !arr.iter().any(|v| v.as_str() == Some(origin.as_str()) || v.as_str() == Some(host.as_str())) {
+                    arr.push(Value::String(origin));
+                }
+            }
+        }
+    }
+    let relay = Relay::new(http, &relay_cfg);
+    if let Err(e) = save_settings_with_retry(&relay, settings).await {
+        tracing::warn!(%project_id, error = ?e, "failed to refresh production Relay CORS origins");
+    }
 }
 
 /// Starts the job for the project's `env` Relay in the background: records it as being made first,
