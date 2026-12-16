@@ -21,7 +21,7 @@
 	import SheetOption from '$lib/ds/overlays/SheetOption.svelte';
 	import PhoneToastRegion from '$lib/ds/overlays/PhoneToastRegion.svelte';
 	import DeleteProjectSheet from '$lib/ds/projects/DeleteProjectSheet.svelte';
-	import ProjectSeoEditor from '$lib/ds/projects/ProjectSeoEditor.svelte';
+	import ProjectSeoEditor from '$lib/projects/ProjectSeoEditor.svelte';
 	import PhoneWorkspaceNav, { type PhonePill } from '$lib/ds/projects/PhoneWorkspaceNav.svelte';
 	import PhoneAskBar from '$lib/ds/projects/PhoneAskBar.svelte';
 	import PhonePreviewBar, { type Device } from '$lib/ds/projects/PhonePreviewBar.svelte';

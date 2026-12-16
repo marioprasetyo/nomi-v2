@@ -2,9 +2,9 @@
 	import { Image, Trash2, Upload } from '@lucide/svelte';
 	import { m } from '$lib/paraglide/messages';
 	import type { ProjectSeoInput } from '$lib/adapters/api';
-	import Icon from '../foundations/Icon.svelte';
-	import Button from '../actions/Button.svelte';
-	import Segmented from '../inputs/Segmented.svelte';
+	import Icon from '$lib/ds/foundations/Icon.svelte';
+	import Button from '$lib/ds/actions/Button.svelte';
+	import Segmented from '$lib/ds/inputs/Segmented.svelte';
 
 	type Props = {
 		title: string;

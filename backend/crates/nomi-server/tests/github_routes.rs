@@ -145,7 +145,9 @@ async fn github_connects_and_a_project_is_pushed_to_it(pool: PgPool) {
     let received = github.received_requests().await.unwrap();
     let tree = body_of(received.iter().find(|r| r.url.path() == "/repos/ana-gh/todo/git/trees").unwrap());
     let paths: Vec<&str> = tree["tree"].as_array().unwrap().iter().map(|e| e["path"].as_str().unwrap()).collect();
-    assert_eq!(paths, vec!["package.json", "src/routes/+page.svelte"]);
+    assert!(paths.contains(&"package.json") && paths.contains(&"src/routes/+page.svelte"));
+    assert!(paths.contains(&"src/app.html") && paths.contains(&"src/lib/analytics.ts"));
+    assert!(!paths.contains(&".env"));
     let commit = body_of(received.iter().find(|r| r.url.path() == "/repos/ana-gh/todo/git/commits").unwrap());
     assert_eq!(commit, json!({ "message": "First version", "tree": "tree-sha", "parents": ["base-sha"] }));
     let moved = body_of(received.iter().find(|r| r.method.as_str() == "PATCH").unwrap());

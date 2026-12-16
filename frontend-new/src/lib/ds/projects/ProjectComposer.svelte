@@ -8,7 +8,7 @@
 	import Mascot from '../agents/Mascot.svelte';
 	import Button from '../actions/Button.svelte';
 	import PhonePill from '../actions/PhonePill.svelte';
-	import ProjectSeoEditor from './ProjectSeoEditor.svelte';
+	import ProjectSeoEditor from '$lib/projects/ProjectSeoEditor.svelte';
 
 	type Props = {
 		value?: string;
@@ -57,18 +57,19 @@
 		event?.preventDefault();
 		const description = value.trim();
 		if (!description) return field?.focus();
-		const seo: ProjectSeoInput | undefined =
-			kind === 'web' && hasSeo
-				? {
-						title: seoTitle.trim() || undefined,
-						description: seoDescription.trim() || undefined,
-						og_title: seoOgTitle.trim() || undefined,
-						og_description: seoOgDescription.trim() || undefined,
-						og_image_url: seoOgImageUrl.trim() || undefined,
-						twitter_card: seoTwitterCard,
-					}
-				: undefined;
-		onbuild(description, seo, kind === 'web' ? seoBannerFile : null);
+		if (kind === 'web' && hasSeo) {
+			const seo: ProjectSeoInput = {
+				title: seoTitle.trim() || undefined,
+				description: seoDescription.trim() || undefined,
+				og_title: seoOgTitle.trim() || undefined,
+				og_description: seoOgDescription.trim() || undefined,
+				og_image_url: seoOgImageUrl.trim() || undefined,
+				twitter_card: seoTwitterCard,
+			};
+			onbuild(description, seo, seoBannerFile);
+			return;
+		}
+		onbuild(description);
 	}
 
 	function onkeydown(event: KeyboardEvent) {

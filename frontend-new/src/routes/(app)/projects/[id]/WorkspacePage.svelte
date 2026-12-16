@@ -20,7 +20,7 @@
 	import TrafficBars from '$lib/ds/projects/TrafficBars.svelte';
 	import ResourceRow from '$lib/ds/projects/ResourceRow.svelte';
 	import LogLines from '$lib/ds/projects/LogLines.svelte';
-	import ProjectSeoEditor from '$lib/ds/projects/ProjectSeoEditor.svelte';
+	import ProjectSeoEditor from '$lib/projects/ProjectSeoEditor.svelte';
 	import DatabaseStudio from './DatabaseStudio.svelte';
 	import SettingRow from '$lib/ds/settings/SettingRow.svelte';
 	import PersonRow from '$lib/ds/settings/PersonRow.svelte';
