@@ -209,6 +209,7 @@ pub const CLASSIFICATION: &[Classified] = &[
     keep("relay_connection", "updated_by", ADMIN),
     keep("shared_dev_relay", "updated_by", ADMIN),
     keep("app_config", "updated_by", ADMIN),
+    keep("app_scaffolds", "updated_by", ADMIN),
     keep("system_soul_versions", "updated_by", ADMIN),
     keep("coupons", "created_by", ADMIN),
     keep("platform_access", "changed_by", ADMIN),

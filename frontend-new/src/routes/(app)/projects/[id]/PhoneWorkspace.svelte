@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
 	import { untrack, tick } from 'svelte';
-	import { Activity, Code, Database, Eye, FileCode, FileText, Folder, Globe, History, KeyRound, Link, Palette, Plus, Rocket, Settings, SquareTerminal, Trash2, Undo2, Users, Download, GitBranch } from '@lucide/svelte';
+	import { Activity, AlertTriangle, Code, Database, Eye, FileCode, FileText, Folder, Globe, History, KeyRound, Link, Palette, Plus, Rocket, Search, Settings, SquareTerminal, Trash2, Undo2, Users, Download, GitBranch } from '@lucide/svelte';
 	import { m } from '$lib/paraglide/messages';
 	import { goto } from '$app/navigation';
 	import ChatView from '$lib/chat/ChatView.svelte';
@@ -21,6 +21,7 @@
 	import SheetOption from '$lib/ds/overlays/SheetOption.svelte';
 	import PhoneToastRegion from '$lib/ds/overlays/PhoneToastRegion.svelte';
 	import DeleteProjectSheet from '$lib/ds/projects/DeleteProjectSheet.svelte';
+	import ProjectSeoEditor from '$lib/projects/ProjectSeoEditor.svelte';
 	import PhoneWorkspaceNav, { type PhonePill } from '$lib/ds/projects/PhoneWorkspaceNav.svelte';
 	import PhoneAskBar from '$lib/ds/projects/PhoneAskBar.svelte';
 	import PhonePreviewBar, { type Device } from '$lib/ds/projects/PhonePreviewBar.svelte';
@@ -435,6 +436,7 @@
 	<div class="flex flex-col gap-0.5 px-4">
 		{#if ws.deploy}<SheetRow icon={History} label={m.workspace_deployments()} meta={ws.rows.length ? String(ws.rows.length) : undefined} more onclick={() => open('deployments')} />{/if}
 		{#if data.address}<SheetRow icon={Link} label={m.workspace_domain()} meta={ownDomain?.hostname ?? m.pb_free_address()} more onclick={() => open('domain')} />{/if}
+		<SheetRow icon={Search} label={m.workspace_seo()} more onclick={() => open('seo')} />
 		{#if ws.deploy}<SheetRow icon={Activity} label={m.workspace_monitor()} more onclick={() => open('monitor')} />{/if}
 		{#if data.database}<SheetRow icon={Database} label={m.workspace_database()} more onclick={() => open('database')} />{/if}
 		<SheetRow icon={Settings} label={m.project_settings()} more onclick={() => open('settings')} />
@@ -587,6 +589,29 @@
 	onclose={() => (ws.removingDomain = null)}
 />
 
+<BottomSheet open={sheet === 'seo'} title={m.seo_sheet_title()} subtitle={ws.project.name} onclose={closed('seo')}>
+	<div class="px-4 pb-3">
+		<ProjectSeoEditor
+			bind:title={ws.seoTitle}
+			bind:description={ws.seoDescription}
+			bind:ogTitle={ws.seoOgTitle}
+			bind:ogDescription={ws.seoOgDescription}
+			bind:ogImageUrl={ws.seoOgImageUrl}
+			bind:twitterCard={ws.seoTwitterCard}
+			fallbackTitle={ws.project.name}
+			fallbackDescription={ws.project.description ?? ''}
+			previewHost={ws.liveUrl ? ws.liveUrl.replace(/^https?:\/\//, '') : (ws.address?.hostname ?? 'your-app.nomi.app')}
+			canEdit={ws.canEditSeo}
+			saving={ws.seoSaving}
+			uploading={ws.seoUploading}
+			compact
+			onuploadbanner={ws.uploadSeoBanner}
+			onremovebanner={ws.removeSeoBanner}
+			onsave={ws.saveSeo}
+		/>
+	</div>
+</BottomSheet>
+
 <!-- Monitor (M4GVXb, a site's vhsAL): today, looked at again every 30 seconds while it's open. -->
 <BottomSheet open={sheet === 'monitor'} title={m.workspace_monitor()} subtitle={m.monitor_today()} onclose={closed('monitor')}>
 	<div class="flex flex-col gap-2.5 px-4 pb-2">
@@ -600,8 +625,12 @@
 			<div class="flex flex-col gap-2">
 				{#if ws.site}
 					<div class="flex gap-2">
-						<PhoneTile label={m.monitor_visits()} value={ws.stats?.visitors} note={m.monitor_today()} notMeasured={m.monitor_not_measured()} />
+						<PhoneTile label={m.monitor_visits()} value={ws.analytics?.uniqueVisitors ?? ws.stats?.visitors} note={m.monitor_today()} notMeasured={m.monitor_not_measured()} />
+						<PhoneTile label={m.monitor_pageviews()} value={ws.analytics?.pageviews} note={m.monitor_today()} notMeasured={m.monitor_not_measured()} />
+					</div>
+					<div class="flex gap-2">
 						<PhoneTile label={m.monitor_form_sends()} value={ws.siteNumbers?.formSends} note={ws.siteNumbers?.formShare ? m.monitor_form_share({ share: ws.siteNumbers.formShare }) : undefined} notMeasured={m.monitor_not_measured()} />
+						<PhoneTile label={m.monitor_uptime()} value={ws.siteNumbers?.uptime} note={ws.siteNumbers?.uptimeFor ? m.monitor_uptime_for({ time: ws.siteNumbers.uptimeFor }) : undefined} notMeasured={m.monitor_not_measured()} />
 					</div>
 				{:else}
 					<div class="flex gap-2">
@@ -609,20 +638,38 @@
 						<PhoneTile label={m.monitor_errors()} value={ws.stats?.errors} note={ws.stats?.errorShare ? m.monitor_error_share({ share: ws.stats.errorShare }) : undefined} notMeasured={m.monitor_not_measured()} />
 					</div>
 					<div class="flex gap-2">
-						<PhoneTile label="P95" value={ws.stats?.p95} note={m.monitor_p95_note()} notMeasured={m.monitor_not_measured()} />
-						<PhoneTile label={m.monitor_visitors()} value={ws.stats?.visitors} note={m.monitor_today()} notMeasured={m.monitor_not_measured()} />
+						<PhoneTile label="P95" value={ws.stats?.p95 ?? ws.analytics?.p95Load} note={m.monitor_p95_note()} notMeasured={m.monitor_not_measured()} />
+						<PhoneTile label={m.monitor_visitors()} value={ws.analytics?.uniqueVisitors ?? ws.stats?.visitors} note={m.monitor_today()} notMeasured={m.monitor_not_measured()} />
+					</div>
+					<div class="flex gap-2">
+						<PhoneTile label={m.monitor_pageviews()} value={ws.analytics?.pageviews} note={m.monitor_today()} notMeasured={m.monitor_not_measured()} />
+						<PhoneTile label={m.monitor_client_error_count()} value={ws.analytics?.clientErrorCount} note={m.monitor_today()} notMeasured={m.monitor_not_measured()} />
 					</div>
 				{/if}
 			</div>
-			{#if ws.site}
-				<p class="font-mono text-label tracking-label text-text-3 uppercase">{m.monitor_sources()}</p>
-				{#if ws.sources?.length}
-					<PhoneList label={m.monitor_sources()}>
-						{#each ws.sources as source (source.name)}<PhoneListRow icon={Globe} title={source.name} meta={source.value} />{/each}
-					</PhoneList>
-				{:else}
-					<p class="text-ui text-text-3">{m.monitor_sources_none()}</p>
-				{/if}
+			<p class="font-mono text-label tracking-label text-text-3 uppercase">{m.monitor_top_pages()}</p>
+			{#if ws.topPages?.length}
+				<PhoneList label={m.monitor_top_pages()}>
+					{#each ws.topPages as row (row.path)}<PhoneListRow icon={FileText} title={row.path} meta={row.value} />{/each}
+				</PhoneList>
+			{:else}
+				<p class="text-ui text-text-3">{m.monitor_top_pages_none()}</p>
+			{/if}
+			<p class="font-mono text-label tracking-label text-text-3 uppercase">{m.monitor_sources()}</p>
+			{#if ws.sources?.length}
+				<PhoneList label={m.monitor_sources()}>
+					{#each ws.sources as source (source.name)}<PhoneListRow icon={Globe} title={source.name} meta={source.value} />{/each}
+				</PhoneList>
+			{:else}
+				<p class="text-ui text-text-3">{m.monitor_sources_none()}</p>
+			{/if}
+			<p class="font-mono text-label tracking-label text-text-3 uppercase">{m.monitor_client_errors()}</p>
+			{#if ws.clientErrors?.length}
+				<PhoneList label={m.monitor_client_errors()}>
+					{#each ws.clientErrors as err (`${err.message}:${err.path ?? ''}`)}<PhoneListRow icon={AlertTriangle} title={err.path ? `${err.path} · ${err.message}` : err.message} meta={err.count} />{/each}
+				</PhoneList>
+			{:else}
+				<p class="text-ui text-text-3">{m.monitor_client_errors_none()}</p>
 			{/if}
 			<p class="font-mono text-label tracking-label text-text-3 uppercase">{m.monitor_log()}</p>
 			{#if ws.monitoring.logs?.length}
@@ -883,7 +930,7 @@
 		open={sheet === 'share'}
 		project={ws.project.name}
 		url={ws.liveUrl}
-		card={ws.site ? { title: ws.project.name, ...(ws.project.description && { description: ws.project.description }) } : undefined}
+		card={ws.sharePreview}
 		visibility={ws.site && data.showcase ? (ws.showcased ? 'public' : 'unlisted') : undefined}
 		onvisibility={data.showcase?.can_edit ? (next) => void ws.setShown(next === 'public') : undefined}
 		oninvite={ws.people && ws.projectAdmin ? () => open('invite') : undefined}

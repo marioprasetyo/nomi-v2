@@ -9,7 +9,7 @@ import { toasts } from '$lib/ds/overlays/toasts.svelte';
 import type { PaneView } from '$lib/ds/projects/PaneTabs.svelte';
 import type { SubdomainCheck } from '$lib/ds/projects/SubdomainField.svelte';
 import type { DatabaseView, Monitoring, RelayView, TransferTarget } from '$lib/server/workspace';
-import { monitorStats, resourceRows, siteStats, sourceRows, trafficBars } from '$lib/projects/monitor';
+import { analyticsSummary, clientErrorRows, monitorStats, resourceRows, siteStats, sourceRows, topPageRows, trafficBars } from '$lib/projects/monitor';
 import { usageView } from '$lib/projects/usage';
 import { getLocale } from '$lib/paraglide/runtime';
 import type { CodeLine } from '$lib/ds/chat/code';
@@ -30,7 +30,7 @@ import type { PageData as RoutePageData } from './$types';
 type PageData = Exclude<RoutePageData, { kind: 'presentation' } | { kind: 'video' }>;
 
 /** The desktop's tool sheets (the phone opens the same ones as bottom sheets). */
-export type ToolSheet = 'deployments' | 'issues' | 'domain' | 'monitor' | 'usage' | 'database' | 'settings' | 'people' | 'environment';
+export type ToolSheet = 'deployments' | 'issues' | 'domain' | 'seo' | 'monitor' | 'usage' | 'database' | 'settings' | 'people' | 'environment';
 export type DatabaseSection = 'tables' | 'query' | 'files' | 'functions' | 'auth';
 /** How often an open Issues sheet reads the board again. */
 const BOARD_POLL_MS = 15_000;
@@ -62,6 +62,9 @@ export class Workspace {
 		});
 		$effect(() => {
 			this.showcased = this.#data().showcase?.showcase ?? false;
+		});
+		$effect(() => {
+			this.syncSeoFromProject();
 		});
 		// The sandbox runs while the workspace is open.
 		$effect(() => {
@@ -405,6 +408,94 @@ export class Workspace {
 	readonly resources = $derived(this.monitoring?.usage ? resourceRows(this.monitoring.usage) : null);
 	readonly siteNumbers = $derived(this.monitoring?.metrics ? siteStats(this.monitoring.metrics, this.now) : null);
 	readonly sources = $derived(sourceRows(this.monitoring?.metrics?.sources));
+	readonly analytics = $derived(this.monitoring?.metrics ? analyticsSummary(this.monitoring.metrics) : null);
+	readonly topPages = $derived(topPageRows(this.monitoring?.metrics?.top_pages));
+	readonly clientErrors = $derived(clientErrorRows(this.monitoring?.metrics?.client_errors));
+
+	// ── SEO & share preview ───────────────────────────────────────────────────────────────────
+	seoTitle = $state('');
+	seoDescription = $state('');
+	seoOgTitle = $state('');
+	seoOgDescription = $state('');
+	seoOgImageUrl = $state('');
+	seoTwitterCard = $state<'summary_large_image' | 'summary'>('summary_large_image');
+	seoSaving = $state(false);
+	seoUploading = $state(false);
+	#seoSyncedFor = '';
+	syncSeoFromProject() {
+		const seo = this.project.seo;
+		const key = `${this.project.id}:${seo?.title ?? ''}:${seo?.description ?? ''}:${seo?.og_title ?? ''}:${seo?.og_description ?? ''}:${seo?.og_image_url ?? ''}:${seo?.twitter_card ?? ''}`;
+		if (key === this.#seoSyncedFor) return;
+		this.#seoSyncedFor = key;
+		this.seoTitle = seo?.title ?? '';
+		this.seoDescription = seo?.description ?? '';
+		this.seoOgTitle = seo?.og_title ?? '';
+		this.seoOgDescription = seo?.og_description ?? '';
+		this.seoOgImageUrl = seo?.og_image_url ?? '';
+		this.seoTwitterCard = seo?.twitter_card === 'summary' ? 'summary' : 'summary_large_image';
+	}
+	readonly canEditSeo = $derived((this.deploy?.role ?? null) !== 'viewer');
+	readonly sharePreview = $derived({
+		title: this.seoOgTitle.trim() || this.seoTitle.trim() || this.project.name,
+		...(this.seoOgDescription.trim() || this.seoDescription.trim() || this.project.description
+			? { description: this.seoOgDescription.trim() || this.seoDescription.trim() || this.project.description || undefined }
+			: {}),
+		...(this.seoOgImageUrl.trim() ? { image: this.seoOgImageUrl.trim() } : {}),
+	});
+	saveSeo = async (seo: import('$lib/adapters/api').ProjectSeoInput) => {
+		if (this.seoSaving) return;
+		this.seoSaving = true;
+		const result = await pageAction(`/projects/${this.project.id}`, 'seo', {
+			title: seo.title ?? '',
+			description: seo.description ?? '',
+			og_title: seo.og_title ?? '',
+			og_description: seo.og_description ?? '',
+			og_image_url: seo.og_image_url ?? '',
+			twitter_card: seo.twitter_card ?? 'summary_large_image',
+		});
+		this.seoSaving = false;
+		if (!result.ok) {
+			if (result.message) toasts.show({ kind: 'error', title: m.seo_save_failed(), detail: result.message });
+			return;
+		}
+		toasts.show({ kind: 'success', title: m.seo_saved() });
+		await invalidate('app:workspace-project');
+	};
+	uploadSeoBanner = async (file: File) => {
+		if (this.seoUploading) return;
+		this.seoUploading = true;
+		const send = () =>
+			fetch(`/projects/${this.project.id}/seo/banner`, {
+				method: 'POST',
+				headers: { 'content-type': file.type || 'application/octet-stream' },
+				body: file,
+			}).catch(() => null);
+		let response = await send();
+		if (response?.status === 401) {
+			await invalidate('app:workspace-project');
+			response = await send();
+		}
+		this.seoUploading = false;
+		if (!response?.ok) {
+			const detail = response ? (await response.text().catch(() => '')).trim().slice(0, 200) : '';
+			toasts.show({ kind: 'error', title: m.seo_banner_failed(), ...(detail ? { detail } : {}) });
+			return;
+		}
+		const body = (await response.json().catch(() => null)) as { og_image_url?: string } | null;
+		if (body?.og_image_url) this.seoOgImageUrl = body.og_image_url;
+		toasts.show({ kind: 'success', title: m.seo_banner_saved() });
+		await invalidate('app:workspace-project');
+	};
+	removeSeoBanner = async () => {
+		const response = await fetch(`/projects/${this.project.id}/seo/banner`, { method: 'DELETE' }).catch(() => null);
+		if (!response?.ok) {
+			toasts.show({ kind: 'error', title: m.seo_banner_failed() });
+			return;
+		}
+		this.seoOgImageUrl = '';
+		toasts.show({ kind: 'success', title: m.seo_banner_removed() });
+		await invalidate('app:workspace-project');
+	};
 
 	// ── Tokens & cost ─────────────────────────────────────────────────────────────────────────
 	usageMonth = $state<string | null>(null);
