@@ -201,7 +201,7 @@
 		<Segmented label={m.project_kind_label()} options={kinds} value={kind} onchange={pick} />
 	</div>
 	<div class="flex items-center gap-2 border-t border-border pt-2.25 pr-3 pb-2.5 pl-4">
-		<ul aria-label={m.projects_provisions()} class="flex min-w-0 flex-wrap items-center gap-2">
+		<ul aria-label={m.projects_provisions()} class="flex min-w-0 items-center gap-1.5">
 			{#each made as chip (chip.label)}
 				<li class="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-sm bg-surface-2 px-2">
 					<span class="inline-flex text-text-3"><Icon icon={chip.icon} size={12} /></span>
