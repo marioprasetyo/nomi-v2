@@ -18,7 +18,6 @@ use sqlx::Postgres;
 use uuid::Uuid;
 
 use nomi_agent_core::crew::DESIGN_AGENT_TYPE;
-use nomi_agent_core::prompts::{DESIGN_CHANGE_RULES, DESIGN_HANDOFF_RULES, DESIGN_MEDIA_RULES, DESIGN_PREVIEW_RULES, DESIGN_SYSTEM_PROMPT};
 use nomi_agent_core::design_approval::{self, Approval};
 use nomi_agent_core::design_artifact::{self, Manifest};
 use nomi_agent_core::design_brief::{self, DesignBrief};
@@ -77,16 +76,17 @@ pub fn approval_context(approval: &Approval, newest: i32) -> String {
 /// The rules for the steps this chat has reached, in order, added after Sora's core prompt:
 /// building a preview once she has proposed directions (or already built one), changing it once a
 /// preview exists, and the handoff and review once the person approved a version.
-pub fn stage_rules(has_directions: bool, has_preview: bool, approved: bool, media: bool) -> Vec<&'static str> {
-    let mut rules = vec![DESIGN_MEDIA_RULES];
+pub fn stage_rules(has_directions: bool, has_preview: bool, approved: bool, media: bool) -> Vec<String> {
+    use nomi_agent_core::nomi_soul::{self, ids};
+    let mut rules = vec![nomi_soul::body(ids::DESIGN_MEDIA_RULES)];
     if !media && (has_directions || has_preview) {
-        rules.push(DESIGN_PREVIEW_RULES);
+        rules.push(nomi_soul::body(ids::DESIGN_PREVIEW_RULES));
     }
     if has_preview {
-        rules.push(DESIGN_CHANGE_RULES);
+        rules.push(nomi_soul::body(ids::DESIGN_CHANGE_RULES));
     }
     if approved && !media {
-        rules.push(DESIGN_HANDOFF_RULES);
+        rules.push(nomi_soul::body(ids::DESIGN_HANDOFF_RULES));
     }
     rules
 }
@@ -143,7 +143,7 @@ impl SubAgent for DesignAgent {
     }
 
     fn system_prompt(&self) -> Cow<'static, str> {
-        Cow::Borrowed(DESIGN_SYSTEM_PROMPT)
+        Cow::Owned(nomi_agent_core::nomi_soul::body(nomi_agent_core::nomi_soul::ids::DESIGN))
     }
 
     /// Proposing directions, building previews and the person's connected tools; the rest of what she uses (read_plan, ask_user, the web)

@@ -23,6 +23,7 @@ use nomi_agent_core::code_interactor::{CodeInteractorSandboxOps, SharedCodeInter
 use nomi_agent_core::project_ops::{publish_from_tool, publish_tool_definition, NoProjectOps, SharedProjectOps, PUBLISH_TOOL_NAME};
 use nomi_agent_core::relay_ops::{NoRelayOps, SharedRelayOps, RELAY_TOOL_NAMES};
 use nomi_agent_core::sandbox_ops::{NoSandboxOps, SharedSandboxOps};
+#[cfg(test)]
 use nomi_agent_core::prompts::CODING_SYSTEM_PROMPT;
 use nomi_agent_core::{SubAgent, Tool, ToolOutcome};
 use nomi_llm::ToolDefinition;
@@ -216,7 +217,7 @@ impl SubAgent for CodingAgent {
     }
 
     fn system_prompt(&self) -> Cow<'static, str> {
-        Cow::Borrowed(CODING_SYSTEM_PROMPT)
+        Cow::Owned(nomi_agent_core::nomi_soul::body(nomi_agent_core::nomi_soul::ids::CODING))
     }
 
     fn tools(&self) -> Vec<ToolDefinition> {

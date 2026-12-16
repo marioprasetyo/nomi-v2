@@ -62,6 +62,7 @@ export type PageKey =
 	| 'embedding'
 	| 'tools'
 	| 'crew'
+	| 'souls'
 	| 'dynamicAgents'
 	| 'projects'
 	| 'sandboxes'
@@ -115,6 +116,7 @@ const GROUPS: { key: NavGroupKey; pages: AdminPage[] }[] = [
 			{ key: 'embedding', href: '/admin/models/embedding', area: 'models' },
 			{ key: 'tools', href: '/admin/tools', area: 'tools' },
 			{ key: 'crew', href: '/admin/crew', area: 'agents' },
+			{ key: 'souls', href: '/admin/souls', area: 'agents' },
 			{ key: 'dynamicAgents', href: '/admin/dynamic-agents', area: 'agents' },
 		],
 	},

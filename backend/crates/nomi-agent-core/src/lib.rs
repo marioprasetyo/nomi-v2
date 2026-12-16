@@ -76,6 +76,7 @@ pub use engine::{
 };
 pub use error::TurnError;
 pub use locale::{user_locale, Locale};
+pub use nomi_soul;
 pub use notification::{LogOnlyDelivery, NotificationDelivery};
 pub use registry::AgentRegistry;
 pub use subagent::SubAgent;
