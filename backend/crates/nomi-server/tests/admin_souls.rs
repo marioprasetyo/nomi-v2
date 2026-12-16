@@ -14,6 +14,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 const JWT_SECRET: &str = "test-secret-do-not-use-in-prod";
+static TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn test_state(pool: PgPool) -> AppState {
     let project_storage = nomi_test_support::test_project_storage();
@@ -111,11 +112,12 @@ async fn register_and_login(
     let res = router.oneshot(login).await.unwrap();
     let bytes = res.into_body().collect().await.unwrap().to_bytes();
     let parsed: Value = serde_json::from_slice(&bytes).unwrap();
-    (parsed["token"].as_str().unwrap().to_string(), user_id)
+    (parsed["access_token"].as_str().unwrap().to_string(), user_id)
 }
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn admin_souls_crud_versioning_and_access_control(pool: PgPool) {
+    let _guard = TEST_LOCK.lock().await;
     let dir = tempfile::tempdir().expect("tempdir");
     std::env::set_var("SOUL_DIR", dir.path());
     let _ = nomi_soul::init(None).await;
@@ -232,6 +234,7 @@ async fn admin_souls_crud_versioning_and_access_control(pool: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn user_can_remix_existing_agent_with_layered_system_and_individual_soul(pool: PgPool) {
+    let _guard = TEST_LOCK.lock().await;
     let state = test_state(pool.clone());
     let catalog = state.tool_catalog.clone();
     let router = build_router(state);
