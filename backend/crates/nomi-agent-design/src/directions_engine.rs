@@ -644,4 +644,134 @@ mod tests {
         assert_eq!(ScreenType::parse(Some("webapp")).dimensions(), (1280, 900, 80));
         assert_eq!(ScreenType::parse(Some("mobile")).dimensions(), (390, 844, 72));
     }
+
+    #[test]
+    fn extract_json_object_handles_raw_fenced_and_invalid_inputs() {
+        let plain = extract_json_object(r#"{"version":"1.0","children":[]}"#).unwrap();
+        assert_eq!(plain["version"], "1.0");
+        let fenced = extract_json_object("Here is the draft:\n```json\n{\"type\":\"frame\",\"id\":\"a\"}\n```").unwrap();
+        assert_eq!(fenced["id"], "a");
+        assert!(extract_json_object("[1, 2, 3]").is_none());
+        assert!(extract_json_object("no json here").is_none());
+    }
+
+    struct HealingFakeWorker {
+        calls: std::sync::atomic::AtomicUsize,
+    }
+
+    #[async_trait]
+    impl DirectionWorker for HealingFakeWorker {
+        async fn generate_artboard(
+            &self,
+            _session_id: Uuid,
+            _user_id: Uuid,
+            _system_prompt: String,
+            user_prompt: String,
+        ) -> Result<String, String> {
+            let n = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if user_prompt.contains("Your previous `.pen` draft triggered") {
+                return Ok(json!({
+                    "version": "1.0",
+                    "variables": {
+                        "bg": {"type": "color", "value": "#FFFFFF"},
+                        "ink": {"type": "color", "value": "#111827"}
+                    },
+                    "children": [{
+                        "id": "root-fixed",
+                        "type": "frame",
+                        "layout": "vertical",
+                        "width": 1280,
+                        "height": 900,
+                        "fill": "$bg",
+                        "children": [{
+                            "id": "title",
+                            "type": "text",
+                            "content": "Kopi Pagi",
+                            "fontFamily": "Inter",
+                            "fontSize": 32,
+                            "fill": "$ink"
+                        }]
+                    }]
+                })
+                .to_string());
+            }
+            if n == 0 {
+                return Ok(format!(
+                    "```json\n{}\n```",
+                    json!({
+                        "version": "1.0",
+                        "variables": {
+                            "bg": {"type": "color", "value": "#FFFFFF"},
+                            "ink": {"type": "color", "value": "#F5F5F4"}
+                        },
+                        "children": [{
+                            "id": "root-bad",
+                            "type": "frame",
+                            "layout": "vertical",
+                            "width": 1280,
+                            "height": 900,
+                            "fill": "$bg",
+                            "children": [{
+                                "id": "title",
+                                "type": "text",
+                                "content": "Kopi Pagi",
+                                "fontFamily": "Inter",
+                                "fontSize": 16,
+                                "fill": "$ink"
+                            }]
+                        }]
+                    })
+                ));
+            }
+            Err("worker timeout".into())
+        }
+    }
+
+    #[tokio::test]
+    async fn parallel_engine_runs_worker_self_heal_inline_and_hero_fallback() {
+        let dirs = sample_directions();
+        let copy = json!({"brand": "Kopi Pagi", "headline": "Single-origin morning brew", "primary_cta": "Order Now"});
+        let inline_doc = json!({
+            "type": "frame",
+            "id": "inline-root",
+            "layout": "vertical",
+            "width": 1280,
+            "height": 900,
+            "fill": "#0F1115",
+            "children": [{
+                "id": "inline-title",
+                "type": "text",
+                "content": "Kopi Pagi",
+                "fontFamily": "Inter",
+                "fontSize": 32,
+                "fill": "#F4F4F5"
+            }]
+        });
+        let worker = HealingFakeWorker { calls: std::sync::atomic::AtomicUsize::new(0) };
+        let merged = generate_parallel_directions_canvas(
+            &worker,
+            Uuid::nil(),
+            Uuid::nil(),
+            &dirs,
+            ScreenType::Mobile,
+            &copy,
+            Some("_images/kopi-hero.jpg"),
+            &[None, None, Some(inline_doc)],
+            &[Some("linear".into()), None, None],
+            Some("Maintain strong ink contrast on light surfaces."),
+        )
+        .await;
+
+        assert_eq!(merged.outcomes.len(), 3);
+        assert!(!merged.outcomes[0].used_fallback);
+        assert!(merged.outcomes[1].used_fallback);
+        assert!(!merged.outcomes[2].used_fallback);
+
+        let parsed: Value = serde_json::from_str(&merged.canvas_pen).unwrap();
+        assert_eq!(parsed["variables"]["d1-ink"]["value"], "#111827");
+        let frames = parsed["children"].as_array().unwrap();
+        assert_eq!(frames[0]["fill"], "$d1-bg");
+        assert!(frames[1]["children"].as_array().unwrap().iter().any(|c| c["id"] == "design-2-media"));
+        assert_eq!(frames[2]["id"], "design-3");
+    }
 }

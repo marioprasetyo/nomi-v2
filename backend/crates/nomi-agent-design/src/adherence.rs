@@ -307,5 +307,23 @@ mod tests {
         assert!(report.violations.iter().any(|v| v.kind == ViolationKind::MissingFont));
         assert!(report.violations.iter().any(|v| v.kind == ViolationKind::TransitionAll));
         assert!(report.violations.iter().any(|v| v.kind == ViolationKind::MissingCssTokens));
+        let md = report.to_markdown();
+        assert!(md.contains("Design System Adherence Scan"));
+        assert!(md.contains("src/routes/+page.svelte"));
+    }
+
+    #[test]
+    fn normalizes_shorthand_hex_and_formats_passing_markdown() {
+        assert_eq!(normalize_hex("#09f").as_deref(), Some("#0099FF"));
+        assert_eq!(normalize_hex("bad"), None);
+        let report = AdherenceReport {
+            score: 100,
+            files_scanned: 2,
+            approved_colors: vec!["#FAF7F2".into()],
+            approved_fonts: vec!["Fraunces".into()],
+            violations: Vec::new(),
+        };
+        assert!(report.passed());
+        assert!(report.to_markdown().contains("All scanned files adhere"));
     }
 }

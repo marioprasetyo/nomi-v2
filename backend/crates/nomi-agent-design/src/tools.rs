@@ -2331,4 +2331,28 @@ pub(crate) mod tests {
         // HTML decks/videos are completely unaffected.
         assert!(check_pen_rewrite_guard(Some(1), &html, &[], &html, false).is_ok());
     }
+
+    #[test]
+    fn own_tools_expose_group_keywords_and_sora_v5_schemas() {
+        let mcp: SharedMcpOps = std::sync::Arc::new(FakeMcp::default());
+        let publisher: SharedStaticPublisher = std::sync::Arc::new(nomi_agent_core::static_publish::NoStaticPublisher);
+        let source: SharedProjectSource = std::sync::Arc::new(nomi_agent_core::design_review::NoProjectSource);
+        let worker: crate::directions_engine::SharedDirectionWorker = std::sync::Arc::new(crate::directions_engine::NoDirectionWorker);
+        let tools = own_tools(&mcp, &publisher, &source, &None, &worker);
+        assert_eq!(tools.len(), 14);
+        for tool in &tools {
+            assert_eq!(tool.group(), GROUP);
+            assert!(!tool.keywords().is_empty());
+            assert!(!tool.definition().name.is_empty());
+        }
+        let browse_def = BrowseReference.definition();
+        assert_eq!(browse_def.name, BROWSE_REFERENCE);
+        assert_eq!(browse_def.input_schema["required"], json!(["url"]));
+        let dir_def = GenerateVisualDirections { worker }.definition();
+        assert_eq!(dir_def.name, GENERATE_VISUAL_DIRECTIONS);
+        assert_eq!(dir_def.input_schema["required"], json!(["screen_type", "shared_copy", "directions"]));
+        assert_eq!(target_slug(None), "all");
+        assert_eq!(target_slug(Some(" ")), "all");
+        assert_eq!(target_slug(Some("Hero Card/v2")), "hero-card-v2");
+    }
 }

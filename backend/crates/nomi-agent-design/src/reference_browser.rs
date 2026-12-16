@@ -336,5 +336,17 @@ mod tests {
         assert!(digest.css_variables.iter().any(|v| v.contains("--accent: #b45309")));
         assert!(digest.landmarks.contains(&"header".to_string()) && digest.landmarks.contains(&"footer".to_string()));
         assert_eq!(digest.headings, vec!["Fresh Roasts Daily", "Origin Stories"]);
+        let md = digest.to_markdown();
+        assert!(md.contains("Studio Reference"));
+        assert!(md.contains("Fraunces"));
+        assert!(md.contains("#FAF7F2"));
+        assert!(md.contains("Fresh Roasts Daily"));
+    }
+
+    #[tokio::test]
+    async fn rejects_malformed_and_private_urls_in_browser_entrypoint() {
+        assert!(validate_public_url("not a url").await.is_err());
+        assert!(validate_public_url("http://").await.is_err());
+        assert!(browse_public_reference("http://127.0.0.1:8080/internal").await.is_err());
     }
 }

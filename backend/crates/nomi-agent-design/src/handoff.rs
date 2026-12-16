@@ -593,4 +593,107 @@ mod tests {
         assert_eq!(spec.decisions[0].decision, "Build with direction warm-editorial");
         assert!(spec.assets.iter().any(|a| a.source == "_images/hero-kopi.jpg"));
     }
+
+    #[test]
+    fn extracts_flat_themed_and_direction_fallback_tokens_and_serializes_json() {
+        use nomi_agent_core::design_directions::{Colour, Typography};
+
+        let themed_pen = serde_json::json!({
+            "version": "1.0",
+            "variables": {
+                "color-bg": "#faf7f2",
+                "color-ink": {"type": "color", "value": [{"theme": "light", "value": "#1c1917"}]},
+                "color-border": {"type": "color", "value": "#e7e5e4"},
+                "color-danger": {"type": "color", "value": "#dc2626"},
+                "color-misc": {"type": "color", "value": "#0ea5e9"}
+            },
+            "children": [{
+                "id": "design-2",
+                "name": "Design 2",
+                "type": "frame",
+                "width": 1280,
+                "height": 900,
+                "fill": "#faf7f2",
+                "children": []
+            }]
+        })
+        .to_string();
+        let artifact = DesignArtifact::parse(&serde_json::json!({
+            "direction_id": "swiss",
+            "title": "Warung Budi",
+            "files": [{"path": "canvas.pen", "content": themed_pen}]
+        }))
+        .unwrap();
+        let paged_pen = serde_json::json!({
+            "version": "1.0",
+            "variables": {
+                "color-bg": "#faf7f2",
+                "color-ink": {"type": "color", "value": [{"theme": "light", "value": "#1c1917"}]},
+                "color-border": {"type": "color", "value": "#e7e5e4"},
+                "color-danger": {"type": "color", "value": "#dc2626"},
+                "color-misc": {"type": "color", "value": "#0ea5e9"}
+            },
+            "pages": [{
+                "children": [{
+                    "id": "design-2",
+                    "name": "Design 2",
+                    "type": "frame",
+                    "width": 1280,
+                    "height": 900,
+                    "fill": "#faf7f2",
+                    "children": []
+                }]
+            }]
+        })
+        .to_string();
+        let paged_files = vec![ArtifactFile { path: "canvas.pen".into(), content: paged_pen }];
+        let contract = extract_design_system(&artifact.manifest, &paged_files, None, Some("design-2"));
+        assert!(contract.colors.iter().any(|c| c.name == "color-bg" && c.value == "#FAF7F2"));
+        assert!(contract.colors.iter().any(|c| c.name == "color-ink" && c.value == "#1C1917"));
+        let serialized = design_system_json(&contract);
+        assert_eq!(serialized["direction_id"], "swiss");
+
+        let bare_pen = serde_json::json!({
+            "version": "1.0",
+            "children": [{
+                "id": "main-screen",
+                "name": "Main",
+                "type": "frame",
+                "width": 1280,
+                "height": 900,
+                "children": []
+            }]
+        })
+        .to_string();
+        let bare_artifact = DesignArtifact::parse(&serde_json::json!({
+            "direction_id": "editorial",
+            "title": "Warung Budi",
+            "files": [{"path": "canvas.pen", "content": bare_pen}]
+        }))
+        .unwrap();
+        let dir = Direction {
+            id: "editorial".into(),
+            name: "Editorial".into(),
+            summary: "Calm surface".into(),
+            rationale: "Clear hierarchy".into(),
+            trade_offs: vec!["Softer contrast".into()],
+            palette: vec![Colour { name: "Paper".into(), hex: "#FAF7F2".into() }],
+            typography: Typography { heading: "Fraunces".into(), body: "Inter".into() },
+            layout: "Editorial".into(),
+            imagery: None,
+            recommended: true,
+        };
+        let fallback_contract = extract_design_system(&bare_artifact.manifest, &bare_artifact.files, Some(&dir), None);
+        assert_eq!(fallback_contract.colors[0].name, "Paper");
+        assert!(fallback_contract.google_fonts.contains(&"Fraunces".to_string()));
+
+        let mut empty_manifest = bare_artifact.manifest.clone();
+        empty_manifest.elements.clear();
+        let empty_err = build_deterministic_spec(&empty_manifest, &bare_artifact.files, None, None, None).unwrap_err();
+        assert!(empty_err.contains("root"), "{empty_err}");
+
+        let bare_spec = build_deterministic_spec(&bare_artifact.manifest, &bare_artifact.files, Some(&dir), Some("main-screen"), None).unwrap();
+        assert_eq!(bare_spec.components.len(), 1);
+        assert_eq!(bare_spec.components[0].id, "main-screen");
+    }
 }

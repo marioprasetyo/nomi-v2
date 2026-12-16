@@ -150,6 +150,7 @@ pub const CLASSIFICATION: &[Classified] = &[
     erase("design_approvals", "user_id", PERSONAL),
     erase("design_handoffs", "user_id", PERSONAL),
     erase("design_reviews", "user_id", PERSONAL),
+    erase("design_memory_lessons", "user_id", PERSONAL),
     keep("sessions", "model_set_by", WHO_DID_IT),
     keep("session_personality", "set_by", WHO_DID_IT),
     // Connected apps.
@@ -344,6 +345,7 @@ pub const ERASE_STEPS: &[Step] = &[
     step("design_approvals", "DELETE FROM design_approvals t WHERE t.user_id = $1 AND NOT EXISTS (SELECT 1 FROM kept_sessions k WHERE k.id = t.session_id)"),
     step("design_handoffs", "DELETE FROM design_handoffs t WHERE t.user_id = $1 AND NOT EXISTS (SELECT 1 FROM kept_sessions k WHERE k.id = t.session_id)"),
     step("design_reviews", "DELETE FROM design_reviews t WHERE t.user_id = $1 AND NOT EXISTS (SELECT 1 FROM kept_sessions k WHERE k.id = t.session_id)"),
+    step("design_memory_lessons", "DELETE FROM design_memory_lessons WHERE user_id = $1"),
     step("chat_shares", "DELETE FROM chat_shares WHERE created_by = $1"),
     step("message_feedback", "DELETE FROM message_feedback WHERE user_id = $1"),
     step("attachment_uploads", "DELETE FROM attachment_uploads WHERE user_id = $1"),
