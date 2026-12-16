@@ -12,10 +12,12 @@ fn config_at(base: &str) -> GoogleSignInConfig {
     GoogleSignInConfig {
         client_id: "client-id".into(),
         client_secret: "client-secret".into(),
+        allowed_client_ids: vec!["client-id".into()],
         redirect_uri: "http://app.test/auth/google/callback".into(),
         auth_url: format!("{base}/o/oauth2/v2/auth"),
         token_url: format!("{base}/token"),
         userinfo_url: format!("{base}/v1/userinfo"),
+        jwks_url: format!("{base}/oauth2/v3/certs"),
     }
 }
 

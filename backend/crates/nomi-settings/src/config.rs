@@ -91,6 +91,9 @@ pub const GOOGLE: SectionDef = SectionDef {
         field("client_secret", "GOOGLE_CLIENT_SECRET", Kind::Secret),
         field("redirect_uri", "GOOGLE_REDIRECT_URI", Kind::Text),
         field("signin_redirect_uri", "GOOGLE_SIGNIN_REDIRECT_URI", Kind::Text),
+        field("ios_client_id", "GOOGLE_IOS_CLIENT_ID", Kind::Text),
+        field("android_client_id", "GOOGLE_ANDROID_CLIENT_ID", Kind::Text),
+        field("desktop_client_id", "GOOGLE_DESKTOP_CLIENT_ID", Kind::Text),
     ],
 };
 

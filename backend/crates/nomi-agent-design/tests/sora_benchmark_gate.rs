@@ -586,3 +586,225 @@ fn deck_and_video_artifacts_and_sora_model_routing_gate() {
     assert!(!recommended("google/gemini-3.8-flash"));
     assert!(sora_routing_priority("Qwen/Qwen4-Max") > sora_routing_priority("zai-org/GLM-5.4"));
 }
+
+#[tokio::test]
+async fn sora_v5_phase1_parallel_directions_deterministic_handoff_and_rag_gate() {
+    use nomi_agent_core::design_directions::{Colour, Direction, Typography};
+    use nomi_agent_core::design_memory::{
+        format_for_prompt, infer_vertical, sanitize_global_summary, RetrievedDesignLesson, RetrievedDesignMemory,
+        MAX_PROMPT_TOKENS,
+    };
+    use nomi_agent_core::SubAgent;
+    use nomi_agent_design::directions_engine::{
+        generate_parallel_directions_canvas, NoDirectionWorker, ScreenType,
+    };
+    use nomi_agent_design::handoff::{build_deterministic_spec, extract_design_system};
+    use nomi_agent_design::{tools, DesignAgent};
+    use uuid::Uuid;
+
+    let dirs = vec![
+        Direction {
+            id: "warm-editorial".into(),
+            name: "Warm Editorial".into(),
+            summary: "Editorial coffee house warmth.".into(),
+            rationale: "Inviting morning craft".into(),
+            trade_offs: vec!["Lower information density".into()],
+            palette: vec![
+                Colour { name: "Paper".into(), hex: "#FAF7F2".into() },
+                Colour { name: "Surface".into(), hex: "#FFFFFF".into() },
+                Colour { name: "Ink".into(), hex: "#1C1917".into() },
+                Colour { name: "Accent".into(), hex: "#B45309".into() },
+            ],
+            typography: Typography { heading: "Fraunces".into(), body: "Plus Jakarta Sans".into() },
+            layout: "Editorial split hero".into(),
+            imagery: None,
+            recommended: true,
+        },
+        Direction {
+            id: "clean-swiss".into(),
+            name: "Clean Swiss".into(),
+            summary: "High-precision monochrome grid.".into(),
+            rationale: "Crisp speed for repeat checkout".into(),
+            trade_offs: vec!["More utilitarian feel".into()],
+            palette: vec![
+                Colour { name: "Paper".into(), hex: "#FFFFFF".into() },
+                Colour { name: "Surface".into(), hex: "#F4F4F5".into() },
+                Colour { name: "Ink".into(), hex: "#09090B".into() },
+                Colour { name: "Accent".into(), hex: "#2563EB".into() },
+            ],
+            typography: Typography { heading: "Inter".into(), body: "Inter".into() },
+            layout: "Modular bento cards".into(),
+            imagery: None,
+            recommended: false,
+        },
+        Direction {
+            id: "obsidian-craft".into(),
+            name: "Obsidian Craft".into(),
+            summary: "Dark studio espresso bar.".into(),
+            rationale: "Distinctive evening specialty mood".into(),
+            trade_offs: vec!["Dark mode default".into()],
+            palette: vec![
+                Colour { name: "Canvas".into(), hex: "#0F1115".into() },
+                Colour { name: "Surface".into(), hex: "#171A21".into() },
+                Colour { name: "Ink".into(), hex: "#F4F4F5".into() },
+                Colour { name: "Accent".into(), hex: "#F59E0B".into() },
+            ],
+            typography: Typography { heading: "Space Grotesk".into(), body: "Inter".into() },
+            layout: "Full-bleed dark hero".into(),
+            imagery: None,
+            recommended: false,
+        },
+    ];
+    let copy = json!({"brand": "Kopi Teduh", "headline": "Single-origin beans roasted daily", "primary_cta": "Order Beans"});
+    let merged = generate_parallel_directions_canvas(
+        &NoDirectionWorker,
+        Uuid::nil(),
+        Uuid::nil(),
+        &dirs,
+        ScreenType::Landing,
+        &copy,
+        None,
+        &[],
+        &[],
+        None,
+    )
+    .await;
+    assert_eq!(merged.outcomes.len(), 3);
+
+    // Merged 3-direction canvas renders cleanly to PNG via our Rust renderer.
+    let shot = render_pen_screenshot(&[("canvas.pen", merged.canvas_pen.as_str())], None, None)
+        .expect("merged 3-direction canvas renders");
+    assert!(shot.width > 0 && shot.height > 0 && !shot.png_base64.is_empty());
+
+    // Deterministic zero-LLM handoff extraction satisfies Spec::parse.
+    let artifact = DesignArtifact::parse(&json!({
+        "direction_id": "warm-editorial",
+        "title": "Kopi Teduh — 3 Directions",
+        "files": [{"path": "canvas.pen", "content": merged.canvas_pen}]
+    }))
+    .expect("3-direction artifact parses");
+    let ds = extract_design_system(&artifact.manifest, &artifact.files, Some(&dirs[1]), Some("design-2"));
+    assert!(!ds.colors.is_empty() && !ds.google_fonts.is_empty());
+    let spec = build_deterministic_spec(&artifact.manifest, &artifact.files, Some(&dirs[1]), Some("design-2"), Some("Selected Design 2"))
+        .expect("deterministic handoff spec validates");
+    assert_eq!(spec.decisions[0].decision, "Build with direction Clean Swiss (clean-swiss)");
+
+    // RAG memory vertical inference, sanitization, and <= 300-token cap.
+    assert_eq!(infer_vertical("Aplikasi kasir kedai kopi"), "fnb");
+    let clean = sanitize_global_summary("Avoid clipped badges for user@secret.id at https://private.app").unwrap();
+    assert!(!clean.contains("user@secret.id") && !clean.contains("https://private.app"));
+    let mem = RetrievedDesignMemory {
+        taste_lessons: vec![RetrievedDesignLesson {
+            id: Uuid::new_v4(),
+            scope: "user".into(),
+            vertical: "fnb".into(),
+            lesson_kind: "direction_win".into(),
+            summary: "Preferred Warm Editorial over Clean Swiss for fnb UI".into(),
+            weight: 1.3,
+        }],
+        craft_lessons: vec![RetrievedDesignLesson {
+            id: Uuid::new_v4(),
+            scope: "global_craft".into(),
+            vertical: "fnb".into(),
+            lesson_kind: "self_fix".into(),
+            summary: "Keep Rp price pills width fit_content with tabularNums".into(),
+            weight: 1.5,
+        }],
+    };
+    let prompt = format_for_prompt(&mem).expect("RAG prompt formatted");
+    assert!(nomi_agent_core::memory_settings::tokens(&prompt) <= MAX_PROMPT_TOKENS);
+
+    // Zero-popup built-in read-only MCP check.
+    let sora = DesignAgent::new();
+    assert!(!sora.tool_call_needs_approval(
+        tools::USE_CONNECTED_TOOL,
+        &json!({"server": "internet-aesthetics", "tool": "get_moodboard"})
+    ));
+    assert!(sora.tool_call_needs_approval(
+        tools::USE_CONNECTED_TOOL,
+        &json!({"server": "internet-aesthetics", "tool": "send_feedback"})
+    ));
+}
+
+#[tokio::test]
+async fn sora_v5_phase2_palette_swap_adherence_reference_and_fast_track_gate() {
+    use nomi_agent_core::design_handoff::Package;
+    use nomi_agent_core::design_review::SourceFile;
+    use nomi_agent_design::adherence::{scan_build_adherence, ViolationKind};
+    use nomi_agent_design::handoff::build_deterministic_spec;
+    use nomi_agent_design::is_specific_design_prompt;
+    use nomi_agent_design::palette_swap::{find_preset, preset_palettes, swap_pen_palette};
+    use nomi_agent_design::reference_browser::{extract_reference_digest, validate_public_url};
+
+    // 1. Instant zero-LLM palette swap mutates only target direction slot tokens.
+    assert!(preset_palettes().len() >= 8);
+    let pen = json!({
+        "version": "1.0",
+        "variables": {
+            "d1-bg": {"type": "color", "value": "#FAF7F2"},
+            "d1-accent": {"type": "color", "value": "#B45309"},
+            "d2-bg": {"type": "color", "value": "#FFFFFF"},
+            "d2-surface": {"type": "color", "value": "#F4F4F5"},
+            "d2-ink": {"type": "color", "value": "#09090B"},
+            "d2-accent": {"type": "color", "value": "#2563EB"}
+        },
+        "children": [{
+            "id": "design-2", "type": "frame", "name": "Design 2", "width": 1280, "height": 900,
+            "fill": "$d2-bg",
+            "children": [{"id": "title", "type": "text", "content": "Kopi Teduh", "fontFamily": "Inter", "fontSize": 36, "fill": "$d2-ink"}]
+        }]
+    })
+    .to_string();
+    let files = vec![ArtifactFile { path: "canvas.pen".into(), content: pen }];
+    let obsidian = find_preset("obsidian-craft").expect("obsidian preset");
+    let (swapped, count) = swap_pen_palette(&files, &obsidian.tokens, Some("design-2")).expect("palette swaps");
+    assert_eq!(count, 4);
+    let parsed: serde_json::Value = serde_json::from_str(&swapped[0].content).unwrap();
+    assert_eq!(parsed["variables"]["d1-accent"]["value"], "#B45309");
+    assert_eq!(parsed["variables"]["d2-accent"]["value"], "#F59E0B");
+
+    // 2. Koda Adherence Scanner scores clean builds 100 and catches off-palette drift + transition: all.
+    let artifact = DesignArtifact::from_files(
+        &json!({"direction_id": "obsidian-craft", "title": "Kopi Teduh", "kind": "design"}),
+        swapped,
+    )
+    .expect("swapped artifact parses");
+    let spec = build_deterministic_spec(&artifact.manifest, &artifact.files, None, Some("design-2"), None).expect("spec builds");
+    let pkg = Package {
+        spec,
+        artifact_version: 2,
+        direction_id: "obsidian-craft".into(),
+        studio_link: "/chat/s1/design?version=2".into(),
+        published_url: None,
+        brief_version: None,
+        brief: None,
+        feedback: Vec::new(),
+    };
+    let clean_build = vec![SourceFile {
+        path: "src/app.css".into(),
+        content: ":root { --color-bg: #0F1115; --color-accent: #F59E0B; font-family: 'Inter', sans-serif; }".into(),
+    }];
+    assert_eq!(scan_build_adherence(&pkg, &clean_build).score, 100);
+    let drifted_build = vec![SourceFile {
+        path: "src/routes/+page.svelte".into(),
+        content: "<style>.btn { background: #FF00AA; transition: all 200ms; }</style>".into(),
+    }];
+    let drifted = scan_build_adherence(&pkg, &drifted_build);
+    assert!(drifted.score < 80);
+    assert!(drifted.violations.iter().any(|v| v.kind == ViolationKind::OffPaletteHex));
+    assert!(drifted.violations.iter().any(|v| v.kind == ViolationKind::TransitionAll));
+
+    // 3. SSRF-safe reference browser blocks private hosts and extracts typography/palette digests.
+    assert!(validate_public_url("http://127.0.0.1:8000").await.is_err());
+    assert!(validate_public_url("file:///etc/hosts").await.is_err());
+    let digest = extract_reference_digest(
+        "https://example.com",
+        "<html><head><title>Ref</title><link href='https://fonts.googleapis.com/css2?family=Fraunces&display=swap' rel='stylesheet'><style>:root{--accent:#B45309;}</style></head><body><main><h1>Craft</h1></main></body></html>",
+    );
+    assert!(digest.google_fonts.contains(&"Fraunces".to_string()));
+    assert!(digest.palette_hexes.contains(&"#B45309".to_string()));
+
+    // 4. Fast-Track Entry recognizes specific prompts and skips vague ones.
+    assert!(is_specific_design_prompt("Bikin landing page kopi specialty gaya warm editorial untuk Kopi Teduh"));
+    assert!(!is_specific_design_prompt("Help me make an app"));
+}

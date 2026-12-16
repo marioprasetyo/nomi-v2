@@ -1,34 +1,72 @@
 import { deserialize } from '$app/forms';
 import { goto, invalidate } from '$app/navigation';
 import { page } from '$app/state';
-import type { ModelOptions, ProjectSummary, ThinkingLevel } from '$lib/adapters/api';
-import type { Recent, WorkspaceRow } from '$lib/adapters/shell';
+import type { ModelOptions, ProjectKind, ProjectSummary, ShowcaseApp, ThinkingLevel as ApiThinkingLevel } from '$lib/adapters/api';
+import type { SidebarThread, WorkspaceRow } from '$lib/adapters/shell';
 import type { CrewId } from '$lib/ds/agents/crew';
 import { blockedReason, composeMessage, extensionOf, formatBytes, kindLabel, progressParts } from '$lib/chat/attachments';
-import { allBoundDmSessionIds, allGroupSessionIds, findDmRecent, formatGroupName, getGroupChats, mentionedAgents, rememberGroupChat } from '$lib/chat/dmThreads';
+import { formatGroupName, mentionedAgents, rememberGroupChat } from '$lib/chat/dmThreads';
 import { startChat } from '$lib/chat/start';
 import { ComposerUploads, type Chip } from '$lib/chat/uploads.svelte';
 import { m } from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
 import { searchGroups, type SearchGroup, type SearchHit } from '$lib/search';
 import { applyTheme } from '$lib/theme';
-import type { ModelOption } from '$lib/ui/blocks/ModelPicker.svelte';
-import { NomiRedesignStore, type AppProject, type ChatThread, type ProjectKind, type ThemeMode } from '../redesign/store.svelte';
+import type { ModelOption, ThinkingLevel } from '$lib/ui/blocks/ModelPicker.svelte';
+
+export type ThemeMode = 'dark' | 'light';
+
+export type HomeAppSummary = {
+	id: string;
+	name: string;
+	kind: ProjectKind;
+	status: 'live' | 'draft' | 'building';
+	agent: CrewId;
+	url: string;
+	updated: string;
+};
+
+export type HomeCrewMember = {
+	id: CrewId;
+	name: string;
+	role: string;
+	status: 'working' | 'idle';
+};
+
+export type PlanCardData = {
+	title: string;
+	share: number;
+	usage: string;
+	reset: string;
+};
 
 export type MemberData = {
 	person: { name: string; firstName: string };
 	usage: { plan: string; used: number; share: string; resets: string } | null;
 	theme: ThemeMode;
+	unread: number;
 	workspaces: WorkspaceRow[];
 	projectsWorkspace: { id: string; name: string } | null;
-	recents: Recent[];
+	threads: SidebarThread[];
 	projects: ProjectSummary[];
 	models: ModelOptions;
+	showcase: { items: ShowcaseApp[]; failed: boolean };
 	crew: { agent?: CrewId; look?: CrewId; agentType?: string; isOwn?: boolean; name: string; role: string; state?: string }[];
 	chat: { enterSends: boolean; startsWith: CrewId | null };
+	streamLoading: boolean;
 };
 
-const REASONS = { connection_lost: m.files_reason_connection_lost, server_error: m.files_reason_server_error, storage_full: m.files_reason_storage_full, too_large: m.files_reason_too_large, rejected: m.files_reason_server_error };
+export type SubmitOutcome =
+	| { ok: true }
+	| { ok: false; kind: 'offline' | 'error'; title: string; detail?: string };
+
+const REASONS = {
+	connection_lost: m.files_reason_connection_lost,
+	server_error: m.files_reason_server_error,
+	storage_full: m.files_reason_storage_full,
+	too_large: m.files_reason_too_large,
+	rejected: m.files_reason_server_error,
+};
 
 const initials = (name: string) =>
 	name
@@ -38,124 +76,7 @@ const initials = (name: string) =>
 		.map((part) => part.charAt(0).toUpperCase())
 		.join('');
 
-const host = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/$/, '');
-
-const CORE_CREW: CrewId[] = ['nomi', 'koda', 'dana', 'sora', 'kala'];
-const ROLE_TAG: Partial<Record<CrewId, string>> = {
-	nomi: 'Team lead',
-	koda: 'Builder',
-	dana: 'Finance',
-	sora: 'Design',
-	kala: 'Schedule',
-};
-
-function activeHomeChats(data: MemberData): ChatThread[] {
-	const recents = data.recents;
-	if (recents.length === 0) return [];
-
-	const threads: ChatThread[] = [];
-	const validChatIds = new Set(
-		recents
-			.filter((r) => r.kind === 'chat' && r.href.startsWith('/chat/'))
-			.map((r) => r.href.slice('/chat/'.length)),
-	);
-	const boundDmIds = allBoundDmSessionIds(validChatIds);
-	const groupIds = allGroupSessionIds(validChatIds);
-
-	for (const recent of recents) {
-		if (recent.kind === 'project') {
-			threads.push({
-				id: recent.href,
-				title: recent.title,
-				roleTag: 'App room',
-				group: 'workspace',
-				agent: 'koda',
-				updated: recent.when,
-				unread: 0,
-				preview: 'App building room',
-				messages: [],
-			});
-		}
-	}
-
-	for (const group of getGroupChats(validChatIds)) {
-		const recent = recents.find((r) => r.href === `/chat/${group.id}`);
-		threads.push({
-			id: `/chat/${group.id}`,
-			title: group.name,
-			roleTag: 'Group',
-			group: 'crew',
-			agent: group.agents[0] ?? 'nomi',
-			members: group.agents.slice(0, 3),
-			updated: recent?.when ?? '',
-			unread: 0,
-			preview: recent?.title ?? 'Group chat',
-			messages: [],
-		});
-	}
-
-	const fallbackNomiDm =
-		recents.find((r) => {
-			if (r.kind !== 'chat' || !r.href.startsWith('/chat/')) return false;
-			const sid = r.href.slice('/chat/'.length);
-			return !boundDmIds.has(sid) && !groupIds.has(sid);
-		}) ?? null;
-
-	const crewById = new Map<CrewId, MemberData['crew'][number]>();
-	for (const member of data.crew) {
-		if (member.agent) crewById.set(member.agent, member);
-	}
-
-	const orderedMembers: MemberData['crew'] = [];
-	const seen = new Set<string>();
-	for (const id of CORE_CREW) {
-		const m = crewById.get(id);
-		if (m) {
-			orderedMembers.push(m);
-			seen.add(m.name.toLowerCase());
-		}
-	}
-	for (const member of data.crew) {
-		if (member.agent || seen.has(member.name.toLowerCase())) continue;
-		orderedMembers.push(member);
-		seen.add(member.name.toLowerCase());
-	}
-
-	for (const member of orderedMembers) {
-		const isCustom = !member.agent;
-		const cid: CrewId = member.agent ?? member.look ?? 'koda';
-		const dmKey = isCustom ? member.name : cid;
-		const dmRecent = findDmRecent(dmKey, recents) ?? (cid === 'nomi' && !isCustom ? fallbackNomiDm : null);
-		if (!dmRecent) continue;
-		threads.push({
-			id: dmRecent.href,
-			title: member.name,
-			roleTag: isCustom ? 'Custom' : (ROLE_TAG[cid] ?? ''),
-			group: 'crew',
-			agent: cid,
-			updated: dmRecent.when,
-			unread: 0,
-			preview: member.state ?? dmRecent.title,
-			messages: [],
-		});
-	}
-
-	if (threads.length === 0 && fallbackNomiDm) {
-		threads.push({
-			id: fallbackNomiDm.href,
-			title: 'Nomi',
-			roleTag: 'Team lead',
-			group: 'crew',
-			agent: 'nomi',
-			updated: fallbackNomiDm.when,
-			unread: 0,
-			preview: fallbackNomiDm.title,
-			messages: [],
-		});
-	}
-
-	return threads;
-}
+const hostOf = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
 function modelsOf(options: ModelOptions): ModelOption[] {
 	return options.groups.flatMap((group) =>
@@ -172,44 +93,70 @@ function modelsOf(options: ModelOptions): ModelOption[] {
 	);
 }
 
-function appOf(project: ProjectSummary, workspace: string): AppProject {
+function appOf(project: ProjectSummary): HomeAppSummary {
 	const day = new Intl.DateTimeFormat(getLocale(), { day: 'numeric', month: 'short' });
 	return {
 		id: project.id,
 		name: project.name,
 		kind: project.kind ?? 'web',
-		workspace,
 		status: project.deploy_url ? 'live' : project.status === 'ready' ? 'draft' : 'building',
 		agent: 'koda',
-		url: project.deploy_url ? host(project.deploy_url) : '',
-		version: '',
-		unpublishedChanges: 0,
+		url: project.deploy_url ? hostOf(project.deploy_url) : '',
 		updated: day.format(new Date(project.updated_at)),
-		summary: project.description ?? '',
-		milestones: [],
-		nextSteps: [],
-		chat: [],
-		files: [],
-		tables: [],
-		issues: [],
-		consoleLines: [],
-		traffic: [],
-		secrets: [],
-		members: [],
-		liveUrl: project.deploy_url ?? null,
 	};
 }
 
-export class MemberStore extends NomiRedesignStore {
+export class MemberStore {
 	data = $state<MemberData | null>(null);
+	theme = $state<ThemeMode>('dark');
+	railOpen = $state(true);
+	searchOpen = $state(false);
+	streaming = $state(false);
+	streamLoading = $state(true);
+	composerFocus = $state(0);
+
+	person = $state({ name: '', firstName: '', initials: '', plan: '' });
+	planCard = $state<PlanCardData | null>(null);
+	unreadCount = $state(0);
+	workspaces = $state<WorkspaceRow[]>([]);
+	activeWorkspaceId = $state<string | null>(null);
+	activeWorkspace = $state('');
+	switchingWorkspace = $state(false);
+	workspaceError = $state<string | null>(null);
+
+	threads = $state<SidebarThread[]>([]);
+	apps = $state<HomeAppSummary[]>([]);
+	crew = $state<HomeCrewMember[]>([]);
+	showcase = $state<ShowcaseApp[]>([]);
+	showcaseFailed = $state(false);
+	remixingId = $state<string | null>(null);
+	remixError = $state<string | null>(null);
+
+	enterSends = $state(true);
+	startsWith = $state<CrewId | null>(null);
+	models = $state<ModelOption[]>([]);
+	selectedModel = $state('');
+	selectedThinking = $state<ThinkingLevel>('Medium');
+
+	uploads: ComposerUploads;
+	uploadNote = $state('');
+	submitError = $state<{ kind: 'offline' | 'error'; title: string; detail?: string } | null>(null);
+
+	searching = $state(false);
+	searchFailed = $state(false);
+	found = $state<SearchGroup[] | null>(null);
+	#searchTimer: ReturnType<typeof setTimeout> | undefined;
+	#searchingFor = '';
 
 	constructor(data: MemberData) {
-		super();
-		this.inbox = [];
-		this.selectedThinking = 'Medium';
-		this.voiceInput = true;
 		this.uploads = new ComposerUploads({
-			announce: ({ kind, name }) => (this.uploadNote = kind === 'uploaded' ? m.files_live_uploaded({ name }) : kind === 'failed' ? m.files_live_failed({ name }) : m.files_live_rejected({ name })),
+			announce: ({ kind, name }) =>
+				(this.uploadNote =
+					kind === 'uploaded'
+						? m.files_live_uploaded({ name })
+						: kind === 'failed'
+							? m.files_live_failed({ name })
+							: m.files_live_rejected({ name })),
 			discard: (id) => void fetch(`/attachments/${id}`, { method: 'DELETE', keepalive: true }).catch(() => undefined),
 		});
 		this.selectedModel = data.models.current?.key ?? '';
@@ -219,13 +166,29 @@ export class MemberStore extends NomiRedesignStore {
 	sync(data: MemberData) {
 		this.data = data;
 		this.theme = data.theme;
-		this.person = { name: data.person.name, firstName: data.person.firstName, initials: initials(data.person.name), plan: data.usage?.plan ?? '' };
-		this.planCard = data.usage ? { title: data.usage.plan, share: data.usage.used, usage: data.usage.share, reset: data.usage.resets } : null;
-		this.workspaces = data.workspaces.map((ws) => ({ name: ws.name, meta: ws.meta }));
+		this.streamLoading = data.streamLoading;
+		this.person = {
+			name: data.person.name,
+			firstName: data.person.firstName,
+			initials: initials(data.person.name),
+			plan: data.usage?.plan ?? '',
+		};
+		this.planCard = data.usage
+			? { title: data.usage.plan, share: data.usage.used, usage: data.usage.share, reset: data.usage.resets }
+			: null;
+		this.unreadCount = data.unread;
+		this.workspaces = data.workspaces;
+		this.activeWorkspaceId = data.projectsWorkspace?.id ?? data.workspaces[0]?.id ?? null;
 		this.activeWorkspace = data.projectsWorkspace?.name ?? data.workspaces[0]?.name ?? '';
-		this.chats = activeHomeChats(data);
-		this.apps = data.projects.map((project) => appOf(project, this.activeWorkspace));
-		this.crew = data.crew.flatMap((member) => (member.agent ? [{ id: member.agent, name: member.name, role: member.role, specialty: member.role, status: member.state ? ('working' as const) : ('idle' as const) }] : []));
+		this.threads = data.threads;
+		this.apps = data.projects.map(appOf);
+		this.showcase = data.showcase.items;
+		this.showcaseFailed = data.showcase.failed;
+		this.crew = data.crew.flatMap((member) =>
+			member.agent
+				? [{ id: member.agent, name: member.name, role: member.role, status: member.state ? ('working' as const) : ('idle' as const) }]
+				: [],
+		);
 		this.enterSends = data.chat.enterSends;
 		this.startsWith = data.chat.startsWith;
 		this.models = modelsOf(data.models);
@@ -233,13 +196,43 @@ export class MemberStore extends NomiRedesignStore {
 			const preferred = data.models.current?.key;
 			this.selectedModel = (preferred && this.models.some((model) => model.id === preferred) ? preferred : this.models[0]?.id) ?? '';
 		}
-		this.mode = 'agent';
-		this.agentPage = 'home';
 	}
 
-	liveSearch = true;
-	#searchTimer: ReturnType<typeof setTimeout> | undefined;
-	#searchingFor = '';
+	get workingThreadsCount(): number {
+		return this.threads.filter((thread) => thread.working).length;
+	}
+
+	get uploadsBlocked(): boolean {
+		return blockedReason(this.uploads.chips) !== null;
+	}
+
+	get uploadHint(): string {
+		const blocked = blockedReason(this.uploads.chips);
+		if (blocked?.kind === 'rejected') return m.files_hint_rejected({ name: blocked.name });
+		if (blocked?.kind === 'failed') return blocked.count === 1 ? m.files_hint_failed_one() : m.files_hint_failed_many({ count: String(blocked.count) });
+		return '';
+	}
+
+	fileDetail(chip: Chip): string {
+		if (chip.status === 'uploading') {
+			const progress = m.files_progress(progressParts(chip.progress ?? 0, chip.size));
+			return chip.again ? m.files_again({ progress }) : progress;
+		}
+		if (chip.status === 'failed') return m.files_upload_failed({ reason: REASONS[chip.failure ?? 'server_error']() });
+		if (chip.status === 'rejected') return extensionOf(chip.name) ? m.files_rejected({ ext: extensionOf(chip.name) }) : m.files_rejected_plain();
+		return `${kindLabel({ name: chip.name, kind: chip.uploaded?.kind ?? '' })} · ${formatBytes(chip.size)}`;
+	}
+
+	#withFiles(text: string): string {
+		return composeMessage(
+			text,
+			this.uploads.uploaded.map((file) => file.reference),
+		);
+	}
+
+	focusComposer() {
+		this.composerFocus += 1;
+	}
 
 	lookUp(query: string) {
 		clearTimeout(this.#searchTimer);
@@ -270,85 +263,92 @@ export class MemberStore extends NomiRedesignStore {
 		void goto(href);
 	}
 
-	get uploadsBlocked(): boolean {
-		return blockedReason(this.uploads?.chips ?? []) !== null;
-	}
-
-	get uploadHint(): string {
-		const blocked = blockedReason(this.uploads?.chips ?? []);
-		if (blocked?.kind === 'rejected') return m.files_hint_rejected({ name: blocked.name });
-		if (blocked?.kind === 'failed') return blocked.count === 1 ? m.files_hint_failed_one() : m.files_hint_failed_many({ count: String(blocked.count) });
-		return '';
-	}
-
-	fileDetail(chip: Chip): string {
-		if (chip.status === 'uploading') {
-			const progress = m.files_progress(progressParts(chip.progress ?? 0, chip.size));
-			return chip.again ? m.files_again({ progress }) : progress;
-		}
-		if (chip.status === 'failed') return m.files_upload_failed({ reason: REASONS[chip.failure ?? 'server_error']() });
-		if (chip.status === 'rejected') return extensionOf(chip.name) ? m.files_rejected({ ext: extensionOf(chip.name) }) : m.files_rejected_plain();
-		return `${kindLabel({ name: chip.name, kind: chip.uploaded?.kind ?? '' })} · ${formatBytes(chip.size)}`;
-	}
-
-	#withFiles(text: string): string {
-		return composeMessage(text, this.uploads?.uploaded.map((file) => file.reference) ?? []);
-	}
-
 	openHome() {
-		super.openHome();
 		if (page.url.pathname !== '/') void goto('/');
+		else this.focusComposer();
 	}
 
 	openCrewList() {
 		void goto('/chats');
 	}
 
-	openChat(id: string) {
-		void goto(id.startsWith('/') ? id : '/chats');
+	openChat(href: string) {
+		void goto(href.startsWith('/') ? href : '/chats');
 	}
 
 	openAppsList() {
 		void goto('/projects');
 	}
 
-	openInbox() {
-		void goto('/inbox');
-	}
-
-	openSettings() {
-		void goto('/settings');
-	}
-
 	openApp(id: string) {
 		void goto(this.apps.some((app) => app.id === id) ? `/projects/${id}` : '/projects');
 	}
 
+	openInbox() {
+		void goto('/inbox');
+	}
+
+	openSettings(subpath = '') {
+		void goto(subpath ? `/settings/${subpath}` : '/settings');
+	}
+
 	toggleTheme() {
-		super.toggleTheme();
-		applyTheme(this.theme);
-		void fetch('/preferences', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ theme: this.theme }) });
+		const next: ThemeMode = this.theme === 'dark' ? 'light' : 'dark';
+		this.theme = next;
+		applyTheme(next);
+		void fetch('/preferences', {
+			method: 'PUT',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ theme: next }),
+		}).catch(() => undefined);
 	}
 
-	async switchWorkspace(name: string) {
-		const row = this.data?.workspaces.find((ws) => ws.name === name);
-		if (!row) return;
-		const response = await fetch('/preferences/project-org', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ org_id: row.id }) }).catch(() => null);
-		if (!response?.ok) return this.toast(m.action_failed());
-		await invalidate('app:shell');
+	async switchWorkspace(id: string): Promise<boolean> {
+		if (this.switchingWorkspace || id === this.activeWorkspaceId) return true;
+		const row = this.workspaces.find((ws) => ws.id === id);
+		if (!row) return false;
+		this.switchingWorkspace = true;
+		this.workspaceError = null;
+		const response = await fetch('/preferences/project-org', {
+			method: 'PUT',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ org_id: row.id }),
+		}).catch(() => null);
+		if (!response?.ok) {
+			this.switchingWorkspace = false;
+			this.workspaceError = m.home_workspace_switch_failed();
+			return false;
+		}
+		this.activeWorkspaceId = row.id;
+		this.activeWorkspace = row.name;
+		await Promise.all([invalidate('app:shell'), invalidate('app:projects')]);
+		this.switchingWorkspace = false;
+		return true;
 	}
 
-	async startNewChat(text: string) {
+	async retryHomeData() {
+		this.showcaseFailed = false;
+		this.remixError = null;
+		this.streamLoading = true;
+		await invalidate('app:projects');
+	}
+
+	async startNewChat(text: string): Promise<boolean> {
+		if (this.streaming) return false;
 		this.streaming = true;
+		this.submitError = null;
 		const crewLookup = (this.data?.crew ?? []).flatMap((member) => {
 			const mascot = member.agent ?? member.look;
 			return mascot ? [{ agent: mascot, name: member.name }] : [];
 		});
 		const mentioned = mentionedAgents(text, crewLookup);
-		const started = await startChat(this.#withFiles(text), { model: this.selectedModel || null, thinking: this.selectedThinking.toLowerCase() as ThinkingLevel });
+		const started = await startChat(this.#withFiles(text), {
+			model: this.selectedModel || null,
+			thinking: this.selectedThinking.toLowerCase() as ApiThinkingLevel,
+		});
 		this.streaming = false;
 		if (started.kind === 'opened') {
-			this.uploads?.clear();
+			this.uploads.clear();
 			const sessionId = started.href.startsWith('/chat/') ? started.href.slice('/chat/'.length) : '';
 			if (sessionId && mentioned.length >= 2) {
 				rememberGroupChat(
@@ -359,25 +359,67 @@ export class MemberStore extends NomiRedesignStore {
 					true,
 				);
 			}
-			return void goto(started.href);
+			await goto(started.href);
+			return true;
 		}
-		this.toast(m.home_start_failed(), started.kind === 'offline' ? m.home_start_offline() : started.kind === 'failed' ? started.message || undefined : undefined);
+		this.submitError =
+			started.kind === 'offline'
+				? { kind: 'offline', title: m.home_start_failed(), detail: m.home_start_offline() }
+				: { kind: 'error', title: m.home_start_failed(), detail: m.projects_start_failed() };
+		return false;
 	}
 
-	async startNewApp(_name: string, kind: ProjectKind, prompt: string) {
+	async startNewApp(kind: ProjectKind, prompt: string): Promise<boolean> {
+		if (this.streaming) return false;
 		const body = new FormData();
 		body.set('description', this.#withFiles(prompt));
 		body.set('kind', kind);
-		if (this.data?.projectsWorkspace) body.set('org', this.data.projectsWorkspace.id);
+		if (this.activeWorkspaceId) body.set('org', this.activeWorkspaceId);
 		this.streaming = true;
-		const response = await fetch('/projects?/start', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } }).catch(() => null);
+		this.submitError = null;
+		const response = await fetch('/projects?/start', {
+			method: 'POST',
+			body,
+			headers: { 'x-sveltekit-action': 'true' },
+		}).catch(() => null);
 		this.streaming = false;
-		const result = response ? deserialize(await response.text()) : null;
-		if (result?.type === 'redirect') {
-			this.uploads?.clear();
-			return void goto(result.location);
+		if (!response) {
+			this.submitError = { kind: 'offline', title: m.projects_start_failed(), detail: m.home_start_offline() };
+			return false;
 		}
-		const message = result?.type === 'failure' ? (result.data as { message?: string } | undefined)?.message : undefined;
-		this.toast(m.projects_start_failed(), message);
+		const result = deserialize(await response.text());
+		if (result.type === 'redirect') {
+			this.uploads.clear();
+			await goto(result.location);
+			return true;
+		}
+		this.submitError = { kind: 'error', title: m.projects_start_failed() };
+		return false;
+	}
+
+	async remixShowcase(id: string): Promise<boolean> {
+		if (this.remixingId) return false;
+		const body = new FormData();
+		body.set('id', id);
+		if (this.activeWorkspaceId) body.set('org', this.activeWorkspaceId);
+		this.remixingId = id;
+		this.remixError = null;
+		const response = await fetch('/?/remix', {
+			method: 'POST',
+			body,
+			headers: { 'x-sveltekit-action': 'true' },
+		}).catch(() => null);
+		this.remixingId = null;
+		if (!response) {
+			this.remixError = m.home_remix_failed_detail();
+			return false;
+		}
+		const result = deserialize(await response.text());
+		if (result.type === 'redirect') {
+			await goto(result.location);
+			return true;
+		}
+		this.remixError = m.home_remix_failed_detail();
+		return false;
 	}
 }

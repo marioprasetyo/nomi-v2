@@ -1,5 +1,5 @@
 import { isRedirect } from '@sveltejs/kit';
-import type { DeployOverview, ExportSummary, OrgList, OrgMember, OrgRole, ProjectDetail, ProjectList, ProjectMembers, SessionSummary } from '$lib/adapters/api';
+import type { DeployOverview, ExportSummary, OrgList, OrgMember, OrgRole, ProjectDetail, ProjectList, ProjectMembers, SessionSummary, ShowcaseApp } from '$lib/adapters/api';
 import { apiFetch, type ApiEvent } from './api';
 
 // The Projects page's calls to the backend, as the person: the projects of the workspace they
@@ -59,8 +59,21 @@ export async function loadProjects(event: ApiEvent): Promise<LoadedProjects> {
 export type Started = { ok: true; sessionId: string; projectId: string; sent: boolean } | { ok: false; status: number; needsWorkspace?: boolean; message: string };
 
 /** A new project in the workspace, its chat started with what the person described. */
-export async function startProject(event: ApiEvent, orgId: string | null, description: string, kind: 'web' | 'presentation' | 'video' = 'web'): Promise<Started> {
-	const body = { ...(orgId && { org_id: orgId }), ...(kind !== 'web' && { kind }) };
+export async function startProject(
+	event: ApiEvent,
+	orgId: string | null,
+	description: string,
+	kind: 'web' | 'presentation' | 'video' = 'web',
+	seo?: import('$lib/adapters/api').ProjectSeoInput | null,
+	includeAdmin = false,
+): Promise<Started> {
+	const hasSeo = seo && Object.values(seo).some((v) => typeof v === 'string' && v.trim().length > 0);
+	const body = {
+		...(orgId && { org_id: orgId }),
+		...(kind !== 'web' && { kind }),
+		...(hasSeo && { seo }),
+		...(includeAdmin && { include_admin: true }),
+	};
 	const made = await call(event, '/api/projects', { method: 'POST', body: JSON.stringify(body) });
 	if (!made.ok) {
 		const message = (await made.text()).trim().slice(0, 200);
@@ -166,4 +179,23 @@ export async function moveChoices(event: ApiEvent, id: string): Promise<MoveChoi
 			return { id: target.id, name: target.name, members: org?.members ?? null, role: role(org?.role ?? target.my_role), owner: target.owner_name };
 		}),
 	};
+}
+
+export type LoadedShowcase = { items: ShowcaseApp[]; failed: boolean };
+
+export async function loadShowcase(event: ApiEvent, limit = 12): Promise<LoadedShowcase> {
+	const response = await call(event, '/api/showcase');
+	if (!response.ok) return { items: [], failed: true };
+	const rows = (await response.json().catch(() => null)) as ShowcaseApp[] | null;
+	if (!Array.isArray(rows)) return { items: [], failed: true };
+	return { items: rows.slice(0, limit), failed: false };
+}
+
+export async function remixShowcase(event: ApiEvent, id: string, orgId: string | null): Promise<{ ok: true; projectId: string; sessionId: string } | { ok: false; status: number }> {
+	const body = orgId ? { org_id: orgId } : {};
+	const response = await call(event, `/api/showcase/${encodeURIComponent(id)}/remix`, { method: 'POST', body: JSON.stringify(body) });
+	if (!response.ok) return { ok: false, status: response.status };
+	const data = (await response.json().catch(() => null)) as { project_id?: string; session_id?: string } | null;
+	if (!data?.project_id || !data?.session_id) return { ok: false, status: 502 };
+	return { ok: true, projectId: data.project_id, sessionId: data.session_id };
 }

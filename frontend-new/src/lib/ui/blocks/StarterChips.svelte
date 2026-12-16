@@ -10,13 +10,14 @@
 
 	type Props = {
 		items: StarterChipItem[];
+		ariaLabel?: string;
 		onpick?: (item: StarterChipItem) => void;
 	};
 
-	let { items, onpick }: Props = $props();
+	let { items, ariaLabel = 'Quick prompt starters', onpick }: Props = $props();
 </script>
 
-<div class="sc-row" aria-label="Quick prompt starters">
+<div class="sc-row" aria-label={ariaLabel}>
 	{#each items as item (item.label)}
 		<button type="button" class="sc-chip" onclick={() => onpick?.(item)}>
 			<Mascot agent={item.agent} size={16} live={false} />

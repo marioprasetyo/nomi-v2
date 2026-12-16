@@ -1,18 +1,47 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { ArrowUp, Globe, MessageSquare, Mic, Paperclip, Plus, Presentation, X } from '@lucide/svelte';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
-	import ModelPicker, { type ThinkingLevel } from './ModelPicker.svelte';
+	import ModelPicker, { type ModelOption, type ModelPickerLabels, type ThinkingLevel } from './ModelPicker.svelte';
 
-	type ComposerMode = 'auto' | 'web' | 'presentation' | 'chat';
+	export type ComposerMode = 'auto' | 'web' | 'presentation' | 'chat';
+
+	export type ComposerLabels = {
+		placeholder?: string;
+		ariaLabel?: string;
+		attach?: string;
+		attachAria?: string;
+		modesAria?: string;
+		app?: string;
+		deck?: string;
+		chat?: string;
+		voiceAria?: string;
+		buildApp?: string;
+		createDeck?: string;
+		askNomi?: string;
+	};
 
 	type Props = {
 		value?: string;
 		mode?: ComposerMode;
 		streaming?: boolean;
 		compact?: boolean;
+		disabled?: boolean;
+		enterSends?: boolean;
+		clearOnSubmit?: boolean;
+		showVoice?: boolean;
 		attached?: string[];
+		models?: ModelOption[];
+		modelsLoading?: boolean;
 		selectedModel?: string;
 		selectedThinking?: ThinkingLevel;
+		labels?: ComposerLabels;
+		modelLabels?: ModelPickerLabels;
+		textarea?: HTMLTextAreaElement;
+		header?: Snippet;
+		onattach?: () => void;
+		onvoice?: () => void;
+		onManageKeys?: () => void;
 		onsubmit?: (payload: { text: string; mode: ComposerMode }) => void;
 	};
 
@@ -21,34 +50,63 @@
 		mode = $bindable<ComposerMode>('auto'),
 		streaming = false,
 		compact = false,
+		disabled = false,
+		enterSends = true,
+		clearOnSubmit = true,
+		showVoice = true,
 		attached = $bindable<string[]>([]),
+		models,
+		modelsLoading = false,
 		selectedModel = $bindable('deepseek-v4'),
 		selectedThinking = $bindable<ThinkingLevel>('High'),
+		labels = {},
+		modelLabels,
+		textarea = $bindable<HTMLTextAreaElement | undefined>(),
+		header,
+		onattach,
+		onvoice,
+		onManageKeys,
 		onsubmit,
 	}: Props = $props();
 
 	const ctaLabel = $derived(
-		mode === 'web' ? 'Build app' : mode === 'presentation' ? 'Create deck' : 'Ask Nomi',
+		mode === 'web'
+			? (labels.buildApp ?? 'Build app')
+			: mode === 'presentation'
+				? (labels.createDeck ?? 'Create deck')
+				: (labels.askNomi ?? 'Ask Nomi'),
 	);
+
+	const cannotSend = $derived(!value.trim() || streaming || disabled);
 
 	function handleSubmit() {
 		const clean = value.trim();
-		if (!clean) return;
+		if (!clean || streaming || disabled) return;
 		onsubmit?.({ text: clean, mode });
-		value = '';
+		if (clearOnSubmit) value = '';
 	}
 
 	function onkeydown(event: KeyboardEvent) {
-		if (event.key === 'Enter' && !event.shiftKey) {
+		if (event.key === 'Enter' && !event.shiftKey && (enterSends || event.metaKey || event.ctrlKey)) {
 			event.preventDefault();
 			handleSubmit();
 		}
+	}
+
+	function handleAttach() {
+		if (onattach) {
+			onattach();
+			return;
+		}
+		if (!attached.includes('bca-sep-2026.pdf')) attached = [...attached, 'bca-sep-2026.pdf'];
 	}
 </script>
 
 <div class="pc-root" data-compact={compact} data-nv-composer data-active={streaming}>
 	<div class="pc-inner" data-nv-composer-inner>
-		{#if attached.length > 0}
+		{#if header}
+			{@render header()}
+		{:else if attached.length > 0}
 			<div class="pc-files">
 				{#each attached as file (file)}
 					<span class="pc-file">
@@ -63,12 +121,13 @@
 		{/if}
 
 		<textarea
+			bind:this={textarea}
 			bind:value
 			rows={compact ? 2 : 3}
 			enterkeyhint="send"
 			{onkeydown}
-			placeholder="Ask Nomi anything, attach receipts for Dana, or describe an app to build…"
-			aria-label="Prompt"
+			placeholder={labels.placeholder ?? 'Ask Nomi anything, attach receipts for Dana, or describe an app to build…'}
+			aria-label={labels.ariaLabel ?? 'Prompt'}
 			class="pc-input"
 		></textarea>
 
@@ -77,16 +136,14 @@
 				<button
 					type="button"
 					class="pc-attach"
-					aria-label="Attach file"
-					onclick={() => {
-						if (!attached.includes('bca-sep-2026.pdf')) attached = [...attached, 'bca-sep-2026.pdf'];
-					}}
+					aria-label={labels.attachAria ?? 'Attach file'}
+					onclick={handleAttach}
 				>
 					<Icon icon={Plus} size={14} />
-					<span class="pc-attach-label">Attach</span>
+					<span class="pc-attach-label">{labels.attach ?? 'Attach'}</span>
 				</button>
 
-				<div class="pc-pills" role="radiogroup" aria-label="Output mode">
+				<div class="pc-pills" role="radiogroup" aria-label={labels.modesAria ?? 'Output mode'}>
 					<button
 						type="button"
 						role="radio"
@@ -96,7 +153,7 @@
 						onclick={() => (mode = mode === 'web' ? 'auto' : 'web')}
 					>
 						<Icon icon={Globe} size={12} />
-						<span>App</span>
+						<span>{labels.app ?? 'App'}</span>
 					</button>
 					<button
 						type="button"
@@ -107,7 +164,7 @@
 						onclick={() => (mode = mode === 'presentation' ? 'auto' : 'presentation')}
 					>
 						<Icon icon={Presentation} size={12} />
-						<span>Deck</span>
+						<span>{labels.deck ?? 'Deck'}</span>
 					</button>
 					<button
 						type="button"
@@ -118,18 +175,35 @@
 						onclick={() => (mode = mode === 'chat' ? 'auto' : 'chat')}
 					>
 						<Icon icon={MessageSquare} size={12} />
-						<span>Chat</span>
+						<span>{labels.chat ?? 'Chat'}</span>
 					</button>
 				</div>
 			</div>
 
 			<div class="pc-bar">
-				<ModelPicker bind:selectedModel bind:selectedThinking />
+				<ModelPicker
+					{models}
+					loading={modelsLoading}
+					labels={modelLabels}
+					bind:selectedModel
+					bind:selectedThinking
+					{onManageKeys}
+				/>
 				<div class="pc-actions">
-					<button type="button" class="pc-mic" aria-label="Voice input">
-						<Icon icon={Mic} size={14} />
-					</button>
-					<button type="button" class="pc-send" disabled={!value.trim()} aria-label={ctaLabel} onclick={handleSubmit}>
+					{#if showVoice}
+						<button type="button" class="pc-mic" aria-label={labels.voiceAria ?? 'Voice input'} onclick={() => onvoice?.()}>
+							<Icon icon={Mic} size={14} />
+						</button>
+					{/if}
+					<button
+						type="button"
+						class="pc-send"
+						disabled={cannotSend}
+						aria-disabled={cannotSend ? 'true' : undefined}
+						aria-busy={streaming}
+						aria-label={ctaLabel}
+						onclick={handleSubmit}
+					>
 						<span class="pc-send-label">{ctaLabel}</span>
 						<Icon icon={ArrowUp} size={14} />
 					</button>
@@ -364,7 +438,7 @@
 		}
 	}
 
-	@container (max-width: 560px) {
+	@container (max-width: 620px) {
 		.pc-inner {
 			padding: 12px 12px 10px;
 		}

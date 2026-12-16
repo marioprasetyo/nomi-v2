@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CrewMember, OrgList, SessionSummary, UsageBrief } from './api';
-import { accountLine, chatsCount, crewRows, crewSummary, firstName, formatTokens, personName, projectsWorkspace, recents, usageCard, usageMeter, workspaceRows } from './shell';
+import { accountLine, chatsCount, crewRows, crewSummary, firstName, formatTokens, personName, projectsWorkspace, recents, sidebarThreads, usageCard, usageMeter, workspaceRows } from './shell';
 
 const now = new Date('2026-10-21T08:14:30Z');
 
@@ -115,6 +115,55 @@ describe('recents', () => {
 				agents: ['money', 'coding', 'design'],
 			},
 		]);
+	});
+});
+
+describe('sidebarThreads', () => {
+	it('preserves agent mascots, room clusters, previews, and working flags from real sessions', () => {
+		const members: CrewMember[] = [
+			crew({ agent_type: 'money', name: 'Dana', role: 'Finance' }),
+			crew({ agent_type: 'coding', name: 'Koda', role: 'Engineering' }),
+		];
+		const rows = sidebarThreads(
+			[
+				session({
+					id: 'room-1',
+					title: 'Warung Kopi',
+					project_id: 'p1',
+					agents: ['coding', 'design', 'money'],
+					last_message: { content: 'Deployed preview v3', created_at: '2026-10-21T08:10:00Z', agent_type: 'coding' },
+				}),
+				session({
+					id: 'direct-1',
+					title: 'Mutasi BCA',
+					working_agent: 'money',
+					last_message: { content: '🧠 Rekap bulan Oktober', created_at: '2026-10-21T08:13:00Z', agent_type: 'money' },
+				}),
+				session({ id: 'empty-own', title: 'Blank app', project_id: 'p2', last_message: null }),
+			],
+			members,
+			now,
+		);
+
+		expect(rows).toHaveLength(2);
+		expect(rows[0]).toMatchObject({
+			id: 'room-1',
+			href: '/projects/p1',
+			group: 'workspace',
+			agent: 'koda',
+			members: ['koda', 'sora', 'dana'],
+			preview: 'Deployed preview v3',
+			working: false,
+		});
+		expect(rows[1]).toMatchObject({
+			id: 'direct-1',
+			href: '/chat/direct-1',
+			group: 'crew',
+			agent: 'dana',
+			roleTag: 'Dana',
+			preview: 'Rekap bulan Oktober',
+			working: true,
+		});
 	});
 });
 

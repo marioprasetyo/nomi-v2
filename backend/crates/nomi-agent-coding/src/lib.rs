@@ -9,6 +9,7 @@ pub mod interactor;
 pub mod relay;
 pub mod report;
 pub mod runtime;
+pub mod scaffolds;
 
 use nomi_agent_core::ToolContext;
 use std::borrow::Cow;
@@ -23,6 +24,7 @@ use nomi_agent_core::code_interactor::{CodeInteractorSandboxOps, SharedCodeInter
 use nomi_agent_core::project_ops::{publish_from_tool, publish_tool_definition, NoProjectOps, SharedProjectOps, PUBLISH_TOOL_NAME};
 use nomi_agent_core::relay_ops::{NoRelayOps, SharedRelayOps, RELAY_TOOL_NAMES};
 use nomi_agent_core::sandbox_ops::{NoSandboxOps, SharedSandboxOps};
+#[cfg(test)]
 use nomi_agent_core::prompts::CODING_SYSTEM_PROMPT;
 use nomi_agent_core::{SubAgent, Tool, ToolOutcome};
 use nomi_llm::ToolDefinition;
@@ -216,7 +218,7 @@ impl SubAgent for CodingAgent {
     }
 
     fn system_prompt(&self) -> Cow<'static, str> {
-        Cow::Borrowed(CODING_SYSTEM_PROMPT)
+        Cow::Owned(nomi_agent_core::nomi_soul::body(nomi_agent_core::nomi_soul::ids::CODING))
     }
 
     fn tools(&self) -> Vec<ToolDefinition> {
@@ -277,6 +279,11 @@ impl SubAgent for CodingAgent {
         user_id: Uuid,
         messages: &[nomi_llm::LlmMessage],
     ) -> Option<String> {
+        if let Some(project_id) = brief::project_for(conn, session_id, user_id, messages).await {
+            if let Err(e) = scaffolds::reseed_if_stack_changed(&mut **conn, &self.storage, project_id).await {
+                tracing::warn!(error = %e, %project_id, "failed to reseed scaffold after stack change");
+            }
+        }
         let brief = brief::task_brief_with_interactor(
             conn,
             s3,

@@ -80,7 +80,7 @@ test('a card’s next action, the detail panel and the card menu', async ({ page
 	await expect(panel).toBeHidden();
 	await draftCard.getByText('not deployed yet').click();
 	await expect(panel).toBeVisible();
-	await expect(panel.getByRole('definition').first()).toHaveText('0 files · SvelteKit');
+	await expect(panel.getByRole('definition').first()).toHaveText(/^[1-9]\d* files · SvelteKit$/);
 	await page.keyboard.press('Escape');
 	await expect(panel).toBeHidden();
 

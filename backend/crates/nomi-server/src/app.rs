@@ -83,6 +83,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/auth/google/start", post(google_auth_routes::start))
         .route("/api/auth/google/link", post(google_auth_routes::start_link))
         .route("/api/auth/google/callback", post(google_auth_routes::callback))
+        .route("/api/auth/google/id-token", post(google_auth_routes::id_token))
         .route(
             "/api/whoami",
             get(|AuthClaims(claims): AuthClaims| async move { axum::Json(claims) }),
@@ -145,6 +146,8 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/sessions/:id/design", get(crate::routes::design_studio::list))
         .route("/api/sessions/:id/design/feedback", post(crate::routes::design_studio::add_feedback))
         .route("/api/sessions/:id/design/approval", post(crate::routes::design_studio::approve))
+        .route("/api/sessions/:id/design/select-and-build", post(crate::routes::design_studio::select_and_build))
+        .route("/api/sessions/:id/design/swap-palette", post(crate::routes::design_studio::swap_palette))
         .route("/api/sessions/:id/design/publish", post(crate::routes::design_studio::publish))
         .route("/api/sessions/:id/design/versions/:version/export", get(crate::routes::design_studio::export))
         .route("/api/sessions/:id/design/images/:file", get(crate::routes::design_studio::image))
@@ -403,6 +406,20 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/admin/shipyard/events/catch-up", post(crate::routes::admin_shipyard::catch_up))
         .route("/api/admin/shipyard/webhook", post(crate::routes::deploy::admin_register_webhook))
         .route("/api/admin/crew", get(crate::routes::admin_crew::list))
+        .route("/api/admin/souls", get(crate::routes::admin_souls::list))
+        .route("/api/admin/souls/sync", post(crate::routes::admin_souls::sync))
+        .route(
+            "/api/admin/souls/:group/:slug",
+            get(crate::routes::admin_souls::get_one).put(crate::routes::admin_souls::save),
+        )
+        .route("/api/admin/souls/:group/:slug/reset", post(crate::routes::admin_souls::reset))
+        .route("/api/admin/souls/:group/:slug/rollback", post(crate::routes::admin_souls::rollback))
+        .route("/api/admin/scaffolds", get(crate::routes::admin_scaffolds::list))
+        .route(
+            "/api/admin/scaffolds/:stack",
+            get(crate::routes::admin_scaffolds::get).put(crate::routes::admin_scaffolds::update),
+        )
+        .route("/api/admin/scaffolds/:stack/reset", post(crate::routes::admin_scaffolds::reset))
         .route("/api/admin/projects", get(crate::routes::admin_projects::list))
         .route(
             "/api/admin/projects/:id",
@@ -672,6 +689,17 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route("/api/hooks/shipyard", post(crate::routes::deploy::webhook))
         .route("/api/hooks/sites/:id", post(crate::routes::site_visits::report))
+        .route("/api/hooks/sites/:id/og-image/:file", get(crate::routes::project_seo::public_banner))
+        .route(
+            "/api/projects/:id/seo",
+            get(crate::routes::project_seo::get).put(crate::routes::project_seo::put),
+        )
+        .route(
+            "/api/projects/:id/seo/banner",
+            post(crate::routes::project_seo::upload_banner)
+                .delete(crate::routes::project_seo::delete_banner)
+                .layer(axum::extract::DefaultBodyLimit::max(crate::routes::project_seo::MAX_BANNER_BYTES + 1024)),
+        )
         .route(
             "/api/projects/:id/issues",
             get(crate::routes::project_issues::list_issues).post(crate::routes::project_issues::create_issue),

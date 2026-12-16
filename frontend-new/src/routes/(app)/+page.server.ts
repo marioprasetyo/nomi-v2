@@ -1,11 +1,21 @@
-import type { ModelOptions, ProjectSummary } from '$lib/adapters/api';
+import { fail, redirect } from '@sveltejs/kit';
+import type { ModelOptions, ProjectSummary, ShowcaseApp } from '$lib/adapters/api';
+import { m } from '$lib/paraglide/messages';
 import { modelOptions } from '$lib/server/chat';
-import { loadProjects } from '$lib/server/projects';
-import type { PageServerLoad } from './$types';
+import { loadProjects, loadShowcase, remixShowcase } from '$lib/server/projects';
+import type { Actions, PageServerLoad } from './$types';
 
-export type HomeStream = { projects: ProjectSummary[]; models: ModelOptions };
+export type HomeStream = {
+	projects: ProjectSummary[];
+	models: ModelOptions;
+	showcase: { items: ShowcaseApp[]; failed: boolean };
+};
 
-const EMPTY_STREAM: HomeStream = { projects: [], models: { groups: [], current: null } };
+const EMPTY_STREAM: HomeStream = {
+	projects: [],
+	models: { groups: [], current: null },
+	showcase: { items: [], failed: false },
+};
 
 export const load: PageServerLoad = (event) => {
 	event.depends('app:projects');
@@ -13,10 +23,22 @@ export const load: PageServerLoad = (event) => {
 		? event
 				.parent()
 				.then(async () => {
-					const [{ list }, models] = await Promise.all([loadProjects(event), modelOptions(event)]);
-					return { projects: list?.projects ?? [], models };
+					const [{ list }, models, showcase] = await Promise.all([loadProjects(event), modelOptions(event), loadShowcase(event)]);
+					return { projects: list?.projects ?? [], models, showcase };
 				})
-				.catch(() => EMPTY_STREAM)
+				.catch(() => ({ ...EMPTY_STREAM, showcase: { items: [], failed: true } }))
 		: Promise.resolve(EMPTY_STREAM);
 	return { v4: true as const, ready };
+};
+
+export const actions: Actions = {
+	remix: async (event) => {
+		const form = await event.request.formData();
+		const id = String(form.get('id') ?? '').trim();
+		const orgId = String(form.get('org') ?? '').trim() || null;
+		if (!id) return fail(400, { message: m.home_remix_failed() });
+		const remixed = await remixShowcase(event, id, orgId);
+		if (!remixed.ok) return fail(remixed.status >= 400 && remixed.status < 600 ? remixed.status : 502, { message: m.home_remix_failed_detail() });
+		redirect(303, `/projects/${remixed.projectId}`);
+	},
 };

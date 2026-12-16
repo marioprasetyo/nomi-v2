@@ -150,7 +150,9 @@ test('a picture the model can’t see: the warning, no model to switch to, the d
 	await page.getByRole('button', { name: 'Switch model' }).click();
 	await menu.getByRole('menuitem', { name: 'Add one in Models & providers' }).click();
 	await expect(page).toHaveURL(/\/settings\/models$/);
+	await page.waitForLoadState('networkidle');
 	await page.goBack({ waitUntil: 'networkidle' });
+	await expect(page).toHaveURL(new RegExp(`/chat/${chat}$`));
 	await expect(field(page)).toHaveValue('What’s the total on this receipt?');
 	await expect(page.getByRole('group', { name: 'struk-belanja-nov.png' }).getByText(`${MODEL} can’t see images`)).toBeVisible();
 

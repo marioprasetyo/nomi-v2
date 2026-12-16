@@ -5,6 +5,7 @@
 - **Routes:** `/(app)/settings/plan`
 - **Backend:** `me_plan.rs`, `plans.rs`, `plan_checkout.rs`, `billing.rs`, `usage.rs`
 - **Preview:** `/redesign?view=settings`
+- **Pen:** `docs/ux/flows/SET-05-plan-and-billing.pen`
 - **PR:** none yet
 - **E2E:** none yet
 

@@ -3,6 +3,10 @@
 
 	type Props = {
 		railOpen?: boolean;
+		skipLabel?: string;
+		spineLabel?: string;
+		railLabel?: string;
+		onBackdropClick?: () => void;
 		spine?: Snippet;
 		rail?: Snippet;
 		topbar?: Snippet;
@@ -10,18 +14,30 @@
 		children: Snippet;
 	};
 
-	let { railOpen = true, spine, rail, topbar, bottomBar, children }: Props = $props();
+	let {
+		railOpen = true,
+		skipLabel = 'Skip to main content',
+		spineLabel = 'Primary navigation',
+		railLabel = 'Workspace navigation',
+		onBackdropClick,
+		spine,
+		rail,
+		topbar,
+		bottomBar,
+		children,
+	}: Props = $props();
 </script>
 
 <div class="as-root">
-	<a href="#nv-shell-main" class="as-skip">Skip to main content</a>
+	<a href="#nv-shell-main" class="as-skip">{skipLabel}</a>
 	{#if spine}
-		<aside class="as-spine" aria-label="Primary navigation">
+		<aside class="as-spine" aria-label={spineLabel}>
 			{@render spine()}
 		</aside>
 	{/if}
 	{#if rail && railOpen}
-		<nav class="as-rail" aria-label="Workspace navigation">
+		<div class="as-scrim" role="presentation" onpointerdown={() => onBackdropClick?.()}></div>
+		<nav class="as-rail" aria-label={railLabel}>
 			{@render rail()}
 		</nav>
 	{/if}
@@ -117,11 +133,22 @@
 		overflow: hidden;
 	}
 
-	.as-bottom {
+	.as-bottom,
+	.as-scrim {
 		display: none;
 	}
 
 	@media (max-width: 1023px) and (min-width: 769px) {
+		.as-scrim {
+			display: block;
+			position: fixed;
+			inset: 0;
+			left: 54px;
+			z-index: 55;
+			background: oklch(0 0 0 / 0.36);
+			backdrop-filter: blur(2px);
+		}
+
 		.as-rail {
 			position: fixed;
 			top: 0;

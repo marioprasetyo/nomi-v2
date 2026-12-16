@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ArrowUpRight, Check, ChevronDown, Cpu } from '@lucide/svelte';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
+	import Skeleton from '../primitives/Skeleton.svelte';
 
 	export type ModelOption = {
 		id: string;
@@ -12,6 +13,20 @@
 	};
 
 	export type ThinkingLevel = 'Low' | 'Medium' | 'High';
+
+	export type ModelPickerLabels = {
+		nomiCredits?: string;
+		included?: string;
+		yourKeys?: string;
+		manage?: string;
+		reasoning?: string;
+		empty?: string;
+		menuAria?: string;
+		reasoningAria?: string;
+		fallbackLabel?: string;
+		levels?: Partial<Record<ThinkingLevel, string>>;
+		hints?: Partial<Record<ThinkingLevel, string>>;
+	};
 
 	export const DEFAULT_MODELS: ModelOption[] = [
 		{
@@ -53,6 +68,8 @@
 		selectedThinking?: ThinkingLevel;
 		align?: 'start' | 'end';
 		inline?: boolean;
+		loading?: boolean;
+		labels?: ModelPickerLabels;
 		onSelectModel?: (id: string) => void;
 		onSelectThinking?: (level: ThinkingLevel) => void;
 		onManageKeys?: () => void;
@@ -64,6 +81,8 @@
 		selectedThinking = $bindable<ThinkingLevel>('High'),
 		align = 'start',
 		inline = false,
+		loading = false,
+		labels = {},
 		onSelectModel,
 		onSelectThinking,
 		onManageKeys,
@@ -74,7 +93,9 @@
 
 	const nomiModels = $derived(models.filter((m) => m.group === 'nomi'));
 	const byokModels = $derived(models.filter((m) => m.group === 'byok'));
-	const currentLabel = $derived(models.find((m) => m.id === selectedModel)?.label ?? models[0]?.label ?? 'Model');
+	const currentLabel = $derived(models.find((m) => m.id === selectedModel)?.label ?? models[0]?.label ?? labels.fallbackLabel ?? 'Model');
+	const levelLabel = (level: ThinkingLevel) => labels.levels?.[level] ?? level;
+	const levelHint = (level: ThinkingLevel) => labels.hints?.[level] ?? THINK_NOTE[level];
 
 	$effect(() => {
 		if (!open || inline) return;
@@ -107,12 +128,17 @@
 {#snippet menuPanel()}
 	<div class="mp-section">
 		<div class="mp-sec-head">
-			<span>Nomi Credits</span>
-			<span class="mp-sec-sub">Included</span>
+			<span>{labels.nomiCredits ?? 'Nomi Credits'}</span>
+			<span class="mp-sec-sub">{labels.included ?? 'Included'}</span>
 		</div>
 		<div class="mp-list">
-			{#if nomiModels.length === 0}
-				<p class="mp-empty">No models to choose from yet.</p>
+			{#if loading}
+				<div class="mp-skel" role="status" aria-busy="true">
+					<Skeleton shape="line" width="68%" height="12px" />
+					<Skeleton shape="line" width="52%" height="12px" />
+				</div>
+			{:else if nomiModels.length === 0}
+				<p class="mp-empty">{labels.empty ?? 'No models to choose from yet.'}</p>
 			{/if}
 			{#each nomiModels as item (item.id)}
 				{@const chosen = selectedModel === item.id}
@@ -142,18 +168,20 @@
 	{#if byokModels.length > 0}
 		<div class="mp-section mp-divided">
 			<div class="mp-sec-head">
-				<span>Your API keys</span>
-				<button
-					type="button"
-					class="mp-manage"
-					onclick={() => {
-						open = false;
-						onManageKeys?.();
-					}}
-				>
-					<span>Manage</span>
-					<Icon icon={ArrowUpRight} size={12} />
-				</button>
+				<span>{labels.yourKeys ?? 'Your API keys'}</span>
+				{#if onManageKeys}
+					<button
+						type="button"
+						class="mp-manage"
+						onclick={() => {
+							open = false;
+							onManageKeys?.();
+						}}
+					>
+						<span>{labels.manage ?? 'Manage'}</span>
+						<Icon icon={ArrowUpRight} size={12} />
+					</button>
+				{/if}
 			</div>
 			<div class="mp-list">
 				{#each byokModels as item (item.id)}
@@ -184,10 +212,10 @@
 
 	<div class="mp-think-tray">
 		<div class="mp-think-head">
-			<span class="mp-think-label">Reasoning</span>
-			<span class="mp-think-hint">{THINK_NOTE[selectedThinking]}</span>
+			<span class="mp-think-label">{labels.reasoning ?? 'Reasoning'}</span>
+			<span class="mp-think-hint">{levelHint(selectedThinking)}</span>
 		</div>
-		<div class="mp-seg" role="radiogroup" aria-label="Reasoning depth">
+		<div class="mp-seg" role="radiogroup" aria-label={labels.reasoningAria ?? 'Reasoning depth'}>
 			{#each LEVELS as level (level)}
 				<button
 					type="button"
@@ -197,7 +225,7 @@
 					data-active={selectedThinking === level}
 					onclick={() => chooseThinking(level)}
 				>
-					{level}
+					{levelLabel(level)}
 				</button>
 			{/each}
 		</div>
@@ -205,7 +233,7 @@
 {/snippet}
 
 {#if inline}
-	<div class="mp-card" role="menu" aria-label="Choose model and reasoning">
+	<div class="mp-card" role="menu" aria-label={labels.menuAria ?? 'Choose model and reasoning'}>
 		{@render menuPanel()}
 	</div>
 {:else}
@@ -215,17 +243,22 @@
 			class="mp-trigger"
 			aria-expanded={open}
 			aria-haspopup="menu"
+			aria-busy={loading}
 			onclick={() => (open = !open)}
 		>
 			<span class="mp-trigger-ic" aria-hidden="true"><Icon icon={Cpu} size={13} /></span>
-			<span class="mp-trigger-name">{currentLabel}</span>
-			<span class="mp-trigger-think">{selectedThinking}</span>
+			{#if loading && models.length === 0}
+				<Skeleton shape="line" width="88px" height="12px" />
+			{:else}
+				<span class="mp-trigger-name">{currentLabel}</span>
+			{/if}
+			<span class="mp-trigger-think">{levelLabel(selectedThinking)}</span>
 			<span class="mp-trigger-ic" aria-hidden="true"><Icon icon={ChevronDown} size={12} /></span>
 		</button>
 
 		{#if open}
 			<div class="mp-scrim" role="presentation" onpointerdown={() => (open = false)}></div>
-			<div class="mp-pop" data-align={align} role="menu" aria-label="Choose model and reasoning">
+			<div class="mp-pop" data-align={align} role="menu" aria-label={labels.menuAria ?? 'Choose model and reasoning'}>
 				<span class="mp-grabber" aria-hidden="true"></span>
 				{@render menuPanel()}
 			</div>
@@ -377,6 +410,13 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
+	}
+
+	.mp-skel {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 8px 10px;
 	}
 
 	.mp-empty {

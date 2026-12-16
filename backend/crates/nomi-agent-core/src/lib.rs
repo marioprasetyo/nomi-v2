@@ -24,6 +24,7 @@ pub mod design_directions;
 pub mod design_draft;
 pub mod design_feedback;
 pub mod design_handoff;
+pub mod design_memory;
 pub mod design_review;
 pub mod dynamic_agent;
 pub mod engine;
@@ -76,6 +77,7 @@ pub use engine::{
 };
 pub use error::TurnError;
 pub use locale::{user_locale, Locale};
+pub use nomi_soul;
 pub use notification::{LogOnlyDelivery, NotificationDelivery};
 pub use registry::AgentRegistry;
 pub use subagent::SubAgent;

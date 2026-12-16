@@ -5,6 +5,7 @@
 - **Routes:** `/(app)/projects`
 - **Backend:** `projects.rs`, `project_import.rs`, `github.rs`
 - **Preview:** `/redesign?view=apps`
+- **Pen:** `docs/ux/flows/APPS-02-create-or-import.pen`
 - **PR:** none yet
 - **E2E:** none yet
 

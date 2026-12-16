@@ -66,6 +66,20 @@ export type Recent = {
 	agents?: string[];
 };
 
+export type SidebarThread = {
+	id: string;
+	href: string;
+	title: string;
+	roleTag: string;
+	preview: string;
+	updated: string;
+	group: 'workspace' | 'crew';
+	agent: CrewId;
+	members?: CrewId[];
+	working: boolean;
+	pinned: boolean;
+};
+
 /** Where a chat lives: a project's own chat opens the project. */
 export function chatHref(session: Pick<SessionSummary, 'id' | 'project_id'>): string {
 	return session.project_id ? `/projects/${session.project_id}` : `/chat/${session.id}`;
@@ -87,6 +101,47 @@ export function recents(sessions: SessionSummary[], now: Date, current?: string,
 			...(session.agents?.length ? { agents: session.agents } : {}),
 		};
 	});
+}
+
+function cleanPreview(text: string | undefined): string {
+	return (text ?? '').replace(/^🧠\s*/, '').replace(/\s+/g, ' ').trim();
+}
+
+export function sidebarThreads(sessions: SessionSummary[], members: CrewMember[], now: Date, limit = 24, timeZone?: string): SidebarThread[] {
+	const roleByAgent = new Map<CrewId, string>();
+	for (const member of members) {
+		const id = !member.is_dynamic ? MASCOT[member.agent_type] : undefined;
+		if (id && !roleByAgent.has(id)) roleByAgent.set(id, member.name);
+	}
+	return pinnedFirst(sessions)
+		.filter((session) => !session.project_id || session.last_message)
+		.slice(0, limit)
+		.map((session) => {
+			const href = chatHref(session);
+			const working = Boolean(session.working_agent || session.agent_active);
+			const worker = session.working_agent ? MASCOT[session.working_agent] : undefined;
+			const lastAuthor = session.last_message?.agent_type ? MASCOT[session.last_message.agent_type] : undefined;
+			const listedAgents = (session.agents ?? []).map((type) => MASCOT[type]).filter((id): id is CrewId => Boolean(id));
+			const uniqueAgents = [...new Set(listedAgents)];
+			const isRoom = Boolean(session.project_id || session.in_project_id);
+			const fallbackAgent: CrewId = isRoom ? 'koda' : 'nomi';
+			const agent = worker ?? lastAuthor ?? uniqueAgents[uniqueAgents.length - 1] ?? fallbackAgent;
+			const roleTag = isRoom ? m.home_mode_app() : (roleByAgent.get(agent) ?? '');
+			const preview = cleanPreview(session.last_message?.content);
+			return {
+				id: session.id,
+				href,
+				title: session.title?.trim() || m.recents_untitled(),
+				roleTag,
+				preview,
+				updated: working ? m.chats_now() : ago(session.last_message?.created_at ?? session.updated_at, now, timeZone),
+				group: isRoom ? 'workspace' : 'crew',
+				agent,
+				...(isRoom && uniqueAgents.length > 1 ? { members: uniqueAgents.slice(0, 4) } : {}),
+				working,
+				pinned: Boolean(session.pinned || session.pinned_at),
+			};
+		});
 }
 
 /** The Chats count: the person's chats, not the projects' own ones. */
