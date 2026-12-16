@@ -178,7 +178,7 @@ async fn github_connects_and_a_project_is_pushed_to_it(pool: PgPool) {
         .mount(&github)
         .await;
     Mock::given(method("GET")).and(path("/repos/ana-gh/empty/git/ref/heads/main")).respond_with(ResponseTemplate::new(409).set_body_json(json!({ "message": "Git Repository is empty." }))).mount(&github).await;
-    Mock::given(method("PUT")).and(path("/repos/ana-gh/empty/contents/package.json")).respond_with(ResponseTemplate::new(201).set_body_json(json!({ "commit": { "sha": "init-sha" } }))).mount(&github).await;
+    Mock::given(method("PUT")).and(wiremock::matchers::path_regex(r"^/repos/ana-gh/empty/contents/")).respond_with(ResponseTemplate::new(201).set_body_json(json!({ "commit": { "sha": "init-sha" } }))).mount(&github).await;
     mount_git(&github, "empty").await;
     let (code, filled) = request(router.clone(), "POST", &export, Some(&token), Some(json!({ "repo": "ana-gh/empty" }))).await;
     assert_eq!(code, StatusCode::OK, "{filled}");
