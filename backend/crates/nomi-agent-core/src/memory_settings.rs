@@ -284,7 +284,7 @@ pub async fn refresh_profile(
         input.push_str(&format!("- ({kind}) {content}\n"));
     }
     let request = LlmRequest {
-        system: Some(crate::prompts::MEMORY_PROFILE_SYSTEM_PROMPT.to_string()),
+        system: Some(nomi_soul::body(nomi_soul::ids::MEMORY_PROFILE)),
         messages: vec![LlmMessage {
             role: LlmRole::User,
             content: vec![ContentBlock::Text { text: input }],

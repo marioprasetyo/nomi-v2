@@ -403,6 +403,14 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/admin/shipyard/events/catch-up", post(crate::routes::admin_shipyard::catch_up))
         .route("/api/admin/shipyard/webhook", post(crate::routes::deploy::admin_register_webhook))
         .route("/api/admin/crew", get(crate::routes::admin_crew::list))
+        .route("/api/admin/souls", get(crate::routes::admin_souls::list))
+        .route("/api/admin/souls/sync", post(crate::routes::admin_souls::sync))
+        .route(
+            "/api/admin/souls/:group/:slug",
+            get(crate::routes::admin_souls::get_one).put(crate::routes::admin_souls::save),
+        )
+        .route("/api/admin/souls/:group/:slug/reset", post(crate::routes::admin_souls::reset))
+        .route("/api/admin/souls/:group/:slug/rollback", post(crate::routes::admin_souls::rollback))
         .route("/api/admin/projects", get(crate::routes::admin_projects::list))
         .route(
             "/api/admin/projects/:id",

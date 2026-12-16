@@ -134,7 +134,11 @@ pub async fn save(
             tracing::info!("storage reset to disk");
         }
         state.project_storage.reload(s3.clone());
-        nomi_storage::blob::update_attachment_store(s3);
+        nomi_storage::blob::update_attachment_store(s3.clone());
+        nomi_soul::reload_s3(s3);
+        tokio::spawn(async {
+            let _ = nomi_soul::global().boot_sync().await;
+        });
     }
 
     Ok(Json(section_view(&state, def).await?))

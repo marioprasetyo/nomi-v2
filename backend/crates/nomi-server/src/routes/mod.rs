@@ -9,6 +9,7 @@ pub mod admin_access;
 pub mod admin_billing;
 pub mod admin_configuration;
 pub mod admin_crew;
+pub mod admin_souls;
 pub mod approval_actions;
 pub mod admin_projects;
 pub mod admin_storage;

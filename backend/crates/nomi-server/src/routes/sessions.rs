@@ -1488,7 +1488,7 @@ async fn generate_session_title(
     let request = nomi_llm::LlmRequest {
         system: Some(format!(
             "{}\n\nWrite the title in {}, unless the message is in another language.",
-            nomi_agent_core::prompts::SESSION_TITLE_SYSTEM_PROMPT,
+            nomi_soul::body(nomi_soul::ids::SESSION_TITLE),
             locale.english_name()
         )),
         messages: vec![nomi_llm::LlmMessage {

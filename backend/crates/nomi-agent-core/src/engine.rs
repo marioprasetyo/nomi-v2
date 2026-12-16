@@ -440,12 +440,13 @@ async fn run_agent_turn_in_reply(
     };
     // Thinking is shown in chat, so keep it to the point rather than a running monologue.
     let system_prompt = format!(
-        "{system_prompt}\n\n{}\n\n{}\n\n{}\n\n{REASONING_STYLE}\n\n{}\n\n{}",
-        crate::prompts::LONG_CONTENT_AS_MD_GUIDANCE,
-        crate::prompts::FINISH_THE_TASK,
-        crate::prompts::BACKGROUND_EXECUTION_GUIDE,
-        crate::prompts::FOLLOW_UP_SUGGESTIONS,
-        crate::prompts::ABOUT_NOMI
+        "{system_prompt}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}",
+        nomi_soul::body(nomi_soul::ids::LONG_CONTENT_AS_MD),
+        nomi_soul::body(nomi_soul::ids::FINISH_THE_TASK),
+        nomi_soul::body(nomi_soul::ids::BACKGROUND_EXECUTION),
+        nomi_soul::body(nomi_soul::ids::REASONING_STYLE),
+        nomi_soul::body(nomi_soul::ids::FOLLOW_UP_SUGGESTIONS),
+        nomi_soul::body(nomi_soul::ids::ABOUT_NOMI),
     );
     let agent_type = agent.agent_type();
 

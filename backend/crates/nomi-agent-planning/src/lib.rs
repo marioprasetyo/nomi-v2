@@ -8,7 +8,6 @@ use sqlx::pool::PoolConnection;
 use sqlx::Postgres;
 use uuid::Uuid;
 
-use nomi_agent_core::prompts::PLANNING_SYSTEM_PROMPT;
 use nomi_agent_core::SubAgent;
 use nomi_llm::{ContentBlock, LlmMessage, LlmRole, ToolDefinition};
 
@@ -138,7 +137,7 @@ impl SubAgent for PlanningAgent {
     }
 
     fn system_prompt(&self) -> Cow<'static, str> {
-        Cow::Borrowed(PLANNING_SYSTEM_PROMPT)
+        Cow::Owned(nomi_agent_core::nomi_soul::body(nomi_agent_core::nomi_soul::ids::PLANNING))
     }
 
     fn tools(&self) -> Vec<ToolDefinition> {
