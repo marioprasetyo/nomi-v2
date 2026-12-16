@@ -4,7 +4,7 @@ import { cachedPublic, withTimeout } from './publicCache';
 export type Maintenance = { message: string | null; until: string | null };
 
 const MAINTENANCE_TTL_MS = 30_000;
-const MAINTENANCE_TIMEOUT_MS = 1_500;
+const MAINTENANCE_TIMEOUT_MS = 800;
 
 /**
  * Whether Nomi is down for maintenance (the public `GET /api/maintenance`). A check that fails
