@@ -12,7 +12,8 @@ use uuid::Uuid;
 
 use crate::files::{save_bytes, validate_path};
 
-pub const SCAFFOLD_STACKS: [&str; 4] = ["sveltekit", "react", "vue", "astro"];
+pub const ADMIN_DASHBOARD_MODULE: &str = "admin-dashboard";
+pub const SCAFFOLD_STACKS: [&str; 5] = ["sveltekit", "react", "vue", "astro", ADMIN_DASHBOARD_MODULE];
 pub const MAX_SCAFFOLD_FILES: usize = 64;
 pub const MAX_SCAFFOLD_FILE_BYTES: usize = 256 * 1024;
 
@@ -55,6 +56,7 @@ pub fn default_scaffold(stack: &str) -> Option<ScaffoldTemplate> {
         "react" => Some(react_default()),
         "vue" => Some(vue_default()),
         "astro" => Some(astro_default()),
+        ADMIN_DASHBOARD_MODULE => Some(admin_dashboard_default()),
         _ => None,
     }
 }
@@ -88,6 +90,11 @@ fn sveltekit_default() -> ScaffoldTemplate {
 		"prepare": "echo ''",
 		"check": "echo ok",
 		"db:generate": "drizzle-kit generate"
+	},
+	"dependencies": {
+		"clsx": "^2.1.1",
+		"lucide-svelte": "^0.511.0",
+		"tailwind-merge": "^3.3.0"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-cloudflare": "^8.0.4",
@@ -191,13 +198,24 @@ export {};
 
 export const variables = defineEnvVars({
 	DATABASE_URL: { description: 'Database connection string.', schema: (v) => v },
-	NOMI_PREVIEW: { description: 'Set by the Nomi preview.', schema: (v) => v }
+	NOMI_PREVIEW: { description: 'Set by the Nomi preview.', schema: (v) => v },
+	ADMIN_PIN: { description: 'Optional PIN protecting /admin routes when enabled.', schema: (v) => v }
 });
 "#,
             ),
             file(
                 "src/lib/index.ts",
-                "export { trackEvent } from './analytics.ts';\n",
+                "export { trackEvent } from './analytics.ts';\nexport { cn } from './utils.ts';\n",
+            ),
+            file(
+                "src/lib/utils.ts",
+                r#"import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+
+export function cn(...inputs: ClassValue[]): string {
+	return twMerge(clsx(inputs));
+}
+"#,
             ),
             file(
                 "src/lib/analytics.ts",
@@ -226,6 +244,50 @@ export const variables = defineEnvVars({
                 r#"<main class="flex min-h-screen items-center justify-center p-8">
 	<p class="text-sm text-neutral-500">Ready to build.</p>
 </main>
+"#,
+            ),
+            file(
+                "src/routes/+error.svelte",
+                r#"<script lang="ts">
+	import { page } from '$app/state';
+</script>
+
+<main class="flex min-h-screen flex-col items-center justify-center gap-3 p-8 text-center">
+	<h1 class="text-xl font-semibold text-neutral-900">
+		{page.status === 404 ? 'Page not found' : 'Something went wrong'}
+	</h1>
+	<p class="max-w-md text-sm text-neutral-600">
+		{page.status === 404
+			? 'The page you are looking for does not exist or may have moved.'
+			: 'Please refresh the page or head back home.'}
+	</p>
+	<a
+		href="/"
+		class="mt-2 inline-flex items-center rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
+	>
+		Back to home
+	</a>
+</main>
+"#,
+            ),
+            file(
+                "src/routes/robots.txt/+server.ts",
+                r#"import type { RequestHandler } from './$types';
+
+export const GET: RequestHandler = ({ url }) => {
+	const body = `User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: ${url.origin}/sitemap.xml\n`;
+	return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+};
+"#,
+            ),
+            file(
+                "src/routes/sitemap.xml/+server.ts",
+                r#"import type { RequestHandler } from './$types';
+
+export const GET: RequestHandler = ({ url }) => {
+	const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${url.origin}/</loc></url>\n</urlset>\n`;
+	return new Response(xml, { headers: { 'content-type': 'application/xml; charset=utf-8' } });
+};
 "#,
             ),
             file(
@@ -750,6 +812,281 @@ pub async fn reset_scaffold(conn: &mut PgConnection, stack: &str) -> Result<Opti
     Ok(default_scaffold(stack))
 }
 
+fn admin_dashboard_default() -> ScaffoldTemplate {
+    ScaffoldTemplate {
+        stack: ADMIN_DASHBOARD_MODULE.to_string(),
+        name: "Opt-in Admin Dashboard (SvelteKit)".to_string(),
+        description: "Composable /admin module layered onto SvelteKit projects when users opt in: responsive sidebar layout, PIN auth guard, login screen, StatCard, and DataTable primitives.".to_string(),
+        is_custom: false,
+        updated_at: None,
+        files: vec![
+            file(
+                "src/routes/admin/+layout.server.ts",
+                r#"import { redirect } from '@sveltejs/kit';
+import { ADMIN_PIN, NOMI_PREVIEW } from '$app/env/private';
+import type { LayoutServerLoad } from './$types';
+
+export const ADMIN_COOKIE = 'nomi_admin_session';
+
+export const load: LayoutServerLoad = ({ cookies, url }) => {
+	const isLogin = url.pathname === '/admin/login';
+	const pin = ADMIN_PIN?.trim() ?? '';
+	const protectedMode = Boolean(pin) && !NOMI_PREVIEW;
+	const authed = !protectedMode || cookies.get(ADMIN_COOKIE) === pin;
+	if (!authed && !isLogin) {
+		redirect(303, '/admin/login');
+	}
+	if (authed && isLogin && protectedMode) {
+		redirect(303, '/admin');
+	}
+	return { protectedMode, isLogin };
+};
+"#,
+            ),
+            file(
+                "src/routes/admin/+layout.svelte",
+                r#"<script lang="ts">
+	import { page } from '$app/state';
+	import { ArrowLeft, LayoutDashboard, Menu, X } from 'lucide-svelte';
+	import type { LayoutProps } from './$types';
+
+	let { data, children }: LayoutProps = $props();
+	let navOpen = $state(false);
+
+	const navItems = [
+		{ href: '/admin', label: 'Overview', icon: LayoutDashboard }
+	];
+</script>
+
+{#if data.isLogin}
+	{@render children()}
+{:else}
+	<div class="flex min-h-screen bg-neutral-50 text-neutral-900">
+		<aside
+			class={[
+				'fixed inset-y-0 left-0 z-30 flex w-60 flex-col border-r border-neutral-200 bg-white transition-transform md:static md:translate-x-0',
+				navOpen ? 'translate-x-0' : '-translate-x-full'
+			]}
+		>
+			<div class="flex h-14 items-center justify-between border-b border-neutral-200 px-4">
+				<span class="text-sm font-semibold tracking-tight">Admin</span>
+				<button
+					type="button"
+					class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 md:hidden"
+					aria-label="Close navigation"
+					onclick={() => (navOpen = false)}
+				>
+					<X class="h-4 w-4" />
+				</button>
+			</div>
+			<nav aria-label="Admin navigation" class="flex flex-1 flex-col gap-1 p-3">
+				{#each navItems as item (item.href)}
+					{@const active = page.url.pathname === item.href}
+					<a
+						href={item.href}
+						onclick={() => (navOpen = false)}
+						class={[
+							'flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium',
+							active ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
+						]}
+					>
+						<item.icon class="h-4 w-4 shrink-0" />
+						<span>{item.label}</span>
+					</a>
+				{/each}
+			</nav>
+			<div class="border-t border-neutral-200 p-3">
+				<a
+					href="/"
+					class="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+				>
+					<ArrowLeft class="h-4 w-4" />
+					<span>Back to app</span>
+				</a>
+			</div>
+		</aside>
+
+		<div class="flex min-w-0 flex-1 flex-col">
+			<header class="flex h-14 items-center gap-3 border-b border-neutral-200 bg-white px-4 md:px-6">
+				<button
+					type="button"
+					class="rounded-md p-1.5 text-neutral-600 hover:bg-neutral-100 md:hidden"
+					aria-label="Open navigation"
+					onclick={() => (navOpen = true)}
+				>
+					<Menu class="h-5 w-5" />
+				</button>
+				<h1 class="text-sm font-medium text-neutral-700">Dashboard</h1>
+			</header>
+			<main class="flex-1 p-4 md:p-6">
+				{@render children()}
+			</main>
+		</div>
+	</div>
+{/if}
+"#,
+            ),
+            file(
+                "src/routes/admin/login/+page.server.ts",
+                r#"import { fail, redirect } from '@sveltejs/kit';
+import { ADMIN_PIN } from '$app/env/private';
+import { ADMIN_COOKIE } from '../+layout.server.ts';
+import type { Actions } from './$types';
+
+export const actions: Actions = {
+	default: async ({ request, cookies }) => {
+		const form = await request.formData();
+		const pin = String(form.get('pin') ?? '').trim();
+		const expected = ADMIN_PIN?.trim() ?? '';
+		if (!expected || pin !== expected) {
+			return fail(401, { error: 'Incorrect PIN. Try again.' });
+		}
+		cookies.set(ADMIN_COOKIE, expected, {
+			path: '/admin',
+			httpOnly: true,
+			sameSite: 'lax',
+			maxAge: 60 * 60 * 24 * 7
+		});
+		redirect(303, '/admin');
+	}
+};
+"#,
+            ),
+            file(
+                "src/routes/admin/login/+page.svelte",
+                r#"<script lang="ts">
+	import type { PageProps } from './$types';
+
+	let { form }: PageProps = $props();
+</script>
+
+<main class="flex min-h-screen items-center justify-center bg-neutral-50 p-6">
+	<form
+		method="POST"
+		class="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-neutral-200 bg-white p-6 shadow-xs"
+	>
+		<div class="flex flex-col gap-1">
+			<h1 class="text-lg font-semibold text-neutral-900">Admin sign in</h1>
+			<p class="text-sm text-neutral-500">Enter your admin PIN to continue.</p>
+		</div>
+		{#if form?.error}
+			<p role="alert" class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{form.error}</p>
+		{/if}
+		<label class="flex flex-col gap-1.5">
+			<span class="text-sm font-medium text-neutral-700">PIN</span>
+			<input
+				type="password"
+				name="pin"
+				required
+				autocomplete="current-password"
+				class="h-10 rounded-md border border-neutral-300 px-3 text-sm outline-none focus:border-neutral-900"
+			/>
+		</label>
+		<button
+			type="submit"
+			class="h-10 rounded-md bg-neutral-900 text-sm font-medium text-white hover:bg-neutral-800"
+		>
+			Sign in
+		</button>
+	</form>
+</main>
+"#,
+            ),
+            file(
+                "src/routes/admin/+page.svelte",
+                r#"<script lang="ts">
+	import StatCard from '#lib/components/admin/StatCard.svelte';
+	import DataTable from '#lib/components/admin/DataTable.svelte';
+
+	const columns = [
+		{ key: 'name', label: 'Item' },
+		{ key: 'status', label: 'Status' },
+		{ key: 'updated', label: 'Updated' }
+	];
+	const rows: Record<string, string>[] = [];
+</script>
+
+<div class="flex flex-col gap-6">
+	<section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+		<StatCard label="Total records" value="0" note="Ready for live data" />
+		<StatCard label="Active" value="0" note="Last 7 days" />
+		<StatCard label="Pending" value="0" note="Needs review" />
+		<StatCard label="Completed" value="0" note="All time" />
+	</section>
+
+	<section class="flex flex-col gap-3">
+		<h2 class="text-sm font-semibold text-neutral-900">Recent activity</h2>
+		<DataTable {columns} {rows} emptyMessage="No records yet." />
+	</section>
+</div>
+"#,
+            ),
+            file(
+                "src/lib/components/admin/StatCard.svelte",
+                r#"<script lang="ts">
+	type Props = {
+		label: string;
+		value: string | number;
+		note?: string;
+	};
+	let { label, value, note }: Props = $props();
+</script>
+
+<div class="flex flex-col gap-1 rounded-lg border border-neutral-200 bg-white p-4">
+	<span class="text-xs font-medium text-neutral-500">{label}</span>
+	<span class="text-2xl font-semibold tracking-tight text-neutral-900 tabular-nums">{value}</span>
+	{#if note}
+		<span class="text-xs text-neutral-500">{note}</span>
+	{/if}
+</div>
+"#,
+            ),
+            file(
+                "src/lib/components/admin/DataTable.svelte",
+                r#"<script lang="ts">
+	type Column = { key: string; label: string };
+	type Props = {
+		columns: Column[];
+		rows: Record<string, string | number | null | undefined>[];
+		emptyMessage?: string;
+	};
+	let { columns, rows, emptyMessage = 'No records yet.' }: Props = $props();
+</script>
+
+<div class="overflow-x-auto rounded-lg border border-neutral-200 bg-white">
+	<table class="w-full border-collapse text-left text-sm">
+		<thead class="border-b border-neutral-200 bg-neutral-50 text-xs font-medium text-neutral-500">
+			<tr>
+				{#each columns as col (col.key)}
+					<th class="px-4 py-2.5">{col.label}</th>
+				{/each}
+			</tr>
+		</thead>
+		<tbody class="divide-y divide-neutral-200">
+			{#if rows.length === 0}
+				<tr>
+					<td colspan={columns.length} class="px-4 py-8 text-center text-sm text-neutral-500">
+						{emptyMessage}
+					</td>
+				</tr>
+			{:else}
+				{#each rows as row, index (index)}
+					<tr class="hover:bg-neutral-50">
+						{#each columns as col (col.key)}
+							<td class="px-4 py-2.5 text-neutral-800">{row[col.key] ?? '—'}</td>
+						{/each}
+					</tr>
+				{/each}
+			{/if}
+		</tbody>
+	</table>
+</div>
+"#,
+            ),
+        ],
+    }
+}
+
 /// Seeds a newly created (or untouched) web project with the active scaffold for `stack`.
 /// Leaves `projects.version = 0` so planning can still switch backend/stack before Koda builds.
 pub async fn seed_project(
@@ -757,6 +1094,18 @@ pub async fn seed_project(
     storage: &ProjectStore,
     project_id: Uuid,
     stack: &str,
+) -> Result<usize, String> {
+    seed_project_with_options(conn, storage, project_id, stack, false).await
+}
+
+/// Seeds a web project with `stack` and, when `include_admin` is true on SvelteKit, overlays the
+/// opt-in `admin-dashboard` module files.
+pub async fn seed_project_with_options(
+    conn: &mut PgConnection,
+    storage: &ProjectStore,
+    project_id: Uuid,
+    stack: &str,
+    include_admin: bool,
 ) -> Result<usize, String> {
     let Some(tpl) = load_scaffold(conn, stack).await.map_err(|e| e.to_string())? else {
         return Ok(0);
@@ -766,13 +1115,67 @@ pub async fn seed_project(
         save_bytes(conn, storage, project_id, &file.path, file.content.as_bytes()).await?;
         written += 1;
     }
-    sqlx::query("UPDATE projects SET stack = $2, template = $2, updated_at = now() WHERE id = $1")
-        .bind(project_id)
-        .bind(stack)
-        .execute(&mut *conn)
-        .await
-        .map_err(|e| e.to_string())?;
+    if include_admin && stack == "sveltekit" {
+        if let Some(admin_tpl) = load_scaffold(conn, ADMIN_DASHBOARD_MODULE)
+            .await
+            .map_err(|e| e.to_string())?
+        {
+            for file in &admin_tpl.files {
+                save_bytes(conn, storage, project_id, &file.path, file.content.as_bytes()).await?;
+                written += 1;
+            }
+        }
+    }
+    sqlx::query(
+        "UPDATE projects SET stack = $2, template = $2, include_admin = $3, updated_at = now() WHERE id = $1",
+    )
+    .bind(project_id)
+    .bind(stack)
+    .bind(include_admin)
+    .execute(&mut *conn)
+    .await
+    .map_err(|e| e.to_string())?;
     Ok(written)
+}
+
+/// If planning switched `projects.stack` before Koda wrote any build (`version == 0`), replaces
+/// the untouched starter files with the requested stack's scaffold so Koda never has to delete
+/// files from the default stack first.
+pub async fn reseed_if_stack_changed(
+    conn: &mut PgConnection,
+    storage: &ProjectStore,
+    project_id: Uuid,
+) -> Result<bool, String> {
+    let row: Option<(String, Option<String>, i64, bool)> = sqlx::query_as(
+        "SELECT stack, template, version, include_admin FROM projects WHERE id = $1",
+    )
+    .bind(project_id)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some((stack, template, version, include_admin)) = row else {
+        return Ok(false);
+    };
+    let Some(current_template) = template.as_deref() else {
+        return Ok(false);
+    };
+    if version > 0 || current_template == stack.as_str() {
+        return Ok(false);
+    }
+    if default_scaffold(&stack).is_none() || stack == ADMIN_DASHBOARD_MODULE {
+        return Ok(false);
+    }
+    let existing: Vec<String> =
+        sqlx::query_scalar("SELECT path FROM project_files WHERE project_id = $1")
+            .bind(project_id)
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(|e| e.to_string())?;
+    for path in existing {
+        let _ = crate::files::remove_file(conn, storage, project_id, &path).await;
+    }
+    seed_project_with_options(conn, storage, project_id, &stack, include_admin).await?;
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -781,7 +1184,8 @@ mod tests {
 
     #[test]
     fn all_default_scaffolds_include_seo_and_analytics() {
-        for tpl in default_scaffolds() {
+        for stack in ["sveltekit", "react", "vue", "astro"] {
+            let tpl = default_scaffold(stack).expect("stack scaffold must exist");
             validate_scaffold_files(&tpl.files).expect("default scaffold must be valid");
             assert!(
                 tpl.files.iter().any(|f| f.path == "package.json"),
@@ -789,7 +1193,9 @@ mod tests {
                 tpl.stack
             );
             assert!(
-                tpl.files.iter().any(|f| f.path == "src/lib/analytics.ts" && f.content.contains("__nomiAnalytics")),
+                tpl.files
+                    .iter()
+                    .any(|f| f.path == "src/lib/analytics.ts" && f.content.contains("__nomiAnalytics")),
                 "{} missing analytics.ts",
                 tpl.stack
             );
@@ -799,6 +1205,38 @@ mod tests {
                     && f.content.contains("twitter:card")
             });
             assert!(has_seo, "{} missing SEO/OpenGraph meta tags", tpl.stack);
+        }
+    }
+
+    #[test]
+    fn sveltekit_base_includes_ui_utils_error_page_and_seo_routes() {
+        let tpl = default_scaffold("sveltekit").unwrap();
+        let pkg = tpl.files.iter().find(|f| f.path == "package.json").unwrap();
+        assert!(pkg.content.contains("lucide-svelte"));
+        assert!(pkg.content.contains("tailwind-merge"));
+        assert!(tpl.files.iter().any(|f| f.path == "src/lib/utils.ts"));
+        assert!(tpl.files.iter().any(|f| f.path == "src/routes/+error.svelte"));
+        assert!(tpl.files.iter().any(|f| f.path == "src/routes/robots.txt/+server.ts"));
+        assert!(tpl.files.iter().any(|f| f.path == "src/routes/sitemap.xml/+server.ts"));
+    }
+
+    #[test]
+    fn admin_dashboard_module_includes_layout_guard_login_and_primitives() {
+        let tpl = default_scaffold(ADMIN_DASHBOARD_MODULE).unwrap();
+        validate_scaffold_files(&tpl.files).expect("admin-dashboard scaffold must be valid");
+        for expected in [
+            "src/routes/admin/+layout.server.ts",
+            "src/routes/admin/+layout.svelte",
+            "src/routes/admin/login/+page.server.ts",
+            "src/routes/admin/login/+page.svelte",
+            "src/routes/admin/+page.svelte",
+            "src/lib/components/admin/StatCard.svelte",
+            "src/lib/components/admin/DataTable.svelte",
+        ] {
+            assert!(
+                tpl.files.iter().any(|f| f.path == expected),
+                "admin-dashboard module missing {expected}"
+            );
         }
     }
 

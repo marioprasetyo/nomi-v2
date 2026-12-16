@@ -113,10 +113,11 @@
 	let starting = $state(false);
 	// The kind of project the composer starts (Web app · Presentation · Video).
 	let newKind = $state<'web' | 'presentation' | 'video'>('web');
-	async function build(text: string, seo?: import('$lib/adapters/api').ProjectSeoInput, bannerFile?: File | null) {
+	async function build(text: string, seo?: import('$lib/adapters/api').ProjectSeoInput, bannerFile?: File | null, includeAdmin?: boolean) {
 		if (starting) return;
 		starting = true;
 		const fields: Record<string, string | Blob> = { description: text, org: orgId ?? '', kind: newKind };
+		if (includeAdmin) fields.include_admin = 'true';
 		if (seo?.title) fields.seo_title = seo.title;
 		if (seo?.description) fields.seo_description = seo.description;
 		if (seo?.og_title) fields.seo_og_title = seo.og_title;

@@ -279,6 +279,11 @@ impl SubAgent for CodingAgent {
         user_id: Uuid,
         messages: &[nomi_llm::LlmMessage],
     ) -> Option<String> {
+        if let Some(project_id) = brief::project_for(conn, session_id, user_id, messages).await {
+            if let Err(e) = scaffolds::reseed_if_stack_changed(&mut **conn, &self.storage, project_id).await {
+                tracing::warn!(error = %e, %project_id, "failed to reseed scaffold after stack change");
+            }
+        }
         let brief = brief::task_brief_with_interactor(
             conn,
             s3,

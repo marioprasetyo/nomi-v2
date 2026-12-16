@@ -189,6 +189,8 @@ pub struct CreateProjectRequest {
     pub kind: Option<String>,
     /// Optional initial SEO & OpenGraph metadata configured during project creation.
     pub seo: Option<crate::routes::project_seo::UpdateProjectSeoRequest>,
+    /// Opt-in flag to pre-scaffold the `/admin` dashboard module on new web projects.
+    pub include_admin: Option<bool>,
 }
 
 /// The kinds of project there are.
@@ -243,11 +245,12 @@ pub async fn create_project_session(
     }
     if kind == "web" {
         if let Ok(mut conn) = state.pool.acquire().await {
-            if let Err(e) = nomi_agent_coding::scaffolds::seed_project(
+            if let Err(e) = nomi_agent_coding::scaffolds::seed_project_with_options(
                 &mut conn,
                 &state.project_storage,
                 created.project_id,
                 "sveltekit",
+                req.include_admin.unwrap_or(false),
             )
             .await
             {

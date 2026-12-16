@@ -65,9 +65,15 @@ export async function startProject(
 	description: string,
 	kind: 'web' | 'presentation' | 'video' = 'web',
 	seo?: import('$lib/adapters/api').ProjectSeoInput | null,
+	includeAdmin = false,
 ): Promise<Started> {
 	const hasSeo = seo && Object.values(seo).some((v) => typeof v === 'string' && v.trim().length > 0);
-	const body = { ...(orgId && { org_id: orgId }), ...(kind !== 'web' && { kind }), ...(hasSeo && { seo }) };
+	const body = {
+		...(orgId && { org_id: orgId }),
+		...(kind !== 'web' && { kind }),
+		...(hasSeo && { seo }),
+		...(includeAdmin && { include_admin: true }),
+	};
 	const made = await call(event, '/api/projects', { method: 'POST', body: JSON.stringify(body) });
 	if (!made.ok) {
 		const message = (await made.text()).trim().slice(0, 200);

@@ -238,8 +238,8 @@ pub async fn task_brief_with_interactor(
     interactor: Option<&dyn AgentCodeInteractor>,
 ) -> Option<String> {
     let project_id = project_for(conn, session_id, user_id, messages).await?;
-    let (name, stack, template, files_version, checked_version, check_ok, check_output): (String, String, Option<String>, i64, Option<i64>, Option<bool>, Option<String>) =
-        sqlx::query_as("SELECT name, stack, template, files_version, checked_version, check_ok, check_output FROM projects WHERE id = $1")
+    let (name, stack, template, include_admin, files_version, checked_version, check_ok, check_output): (String, String, Option<String>, bool, i64, Option<i64>, Option<bool>, Option<String>) =
+        sqlx::query_as("SELECT name, stack, template, include_admin, files_version, checked_version, check_ok, check_output FROM projects WHERE id = $1")
             .bind(project_id)
             .fetch_optional(&mut **conn)
             .await
@@ -254,8 +254,14 @@ pub async fn task_brief_with_interactor(
     let mut brief = format!("# Your brief\n\nProject {project_id} \"{name}\", stack: {stack}. {KODA_BRIEF_INTRO}\n\n");
     if let Some(tpl) = template.as_deref().filter(|t| !t.trim().is_empty()) {
         brief.push_str(&format!(
-            "## Starter scaffold\nThis project is already pre-scaffolded from Nomi's `{tpl}` template (including `package.json`, build/adapter config, Tailwind v4, SEO/OpenGraph meta tags, and `src/lib/analytics.ts`). Focus directly on building the UI, pages, and features — do not rewrite boilerplate config files unless adding a dependency.\n\n"
+            "## Starter scaffold\nThis project is already pre-scaffolded from Nomi's `{tpl}` template (including `package.json`, `lucide-svelte`, `src/lib/utils.ts` (`cn`), build/adapter config, Tailwind v4, `+error.svelte`, `robots.txt`/`sitemap.xml`, SEO/OpenGraph meta tags, and `src/lib/analytics.ts`). Focus directly on building the UI, pages, and features — do not rewrite boilerplate config files unless adding a dependency.\n"
         ));
+        if include_admin {
+            brief.push_str(
+                "The opt-in **Admin dashboard** module is enabled: `/admin` (`src/routes/admin/+layout.svelte`, `+layout.server.ts`, `login/`, `+page.svelte`, `src/lib/components/admin/StatCard.svelte`, `DataTable.svelte`) is already pre-scaffolded with PIN auth (`ADMIN_PIN` in `src/env.ts`, unlocked in dev when unset). Wire your domain data, KPIs, and management views directly into `/admin` instead of rebuilding admin chrome from scratch.\n",
+            );
+        }
+        brief.push('\n');
     }
 
     let seo_row: Option<(Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, String)> =
