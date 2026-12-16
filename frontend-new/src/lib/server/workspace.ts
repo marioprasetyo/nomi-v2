@@ -455,3 +455,14 @@ export const importProjectGithub = (event: ApiEvent, id: string, repo: string, r
 export const importProjectUrl = (event: ApiEvent, id: string, url: string, path?: string) =>
 	sendImport(event, `${at(id)}/import/url`, { method: 'POST', body: JSON.stringify({ url, ...(path ? { path } : {}) }) });
 
+/** Saves a project's SEO & OpenGraph metadata. */
+export async function saveProjectSeo(
+	event: ApiEvent,
+	id: string,
+	seo: import('$lib/adapters/api').ProjectSeoInput,
+): Promise<{ ok: true; seo: import('$lib/adapters/api').ProjectSeo } | { ok: false; status: number; message: string }> {
+	const response = await apiFetch(event, `${at(id)}/seo`, { method: 'PUT', body: JSON.stringify(seo) });
+	if (!response.ok) return { ok: false, status: response.status, message: (await response.text()).trim().slice(0, 200) };
+	return { ok: true, seo: (await response.json()) as import('$lib/adapters/api').ProjectSeo };
+}
+

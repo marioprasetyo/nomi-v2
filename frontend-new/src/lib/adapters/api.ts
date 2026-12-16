@@ -452,6 +452,24 @@ export type OrgMember = { user_id: string; name: string; email: string | null; a
 export type OrgInvite = { code: string; email: string | null; role: OrgRole; created_at: string; expires_at: string };
 export type OrgDetail = { id: string; name: string; my_role: OrgRole; me: string; members: OrgMember[]; invites: OrgInvite[] };
 
+export type ProjectSeo = {
+	title: string | null;
+	description: string | null;
+	og_title: string | null;
+	og_description: string | null;
+	og_image_url: string | null;
+	twitter_card: 'summary_large_image' | 'summary' | string;
+};
+
+export type ProjectSeoInput = {
+	title?: string;
+	description?: string;
+	og_title?: string;
+	og_description?: string;
+	og_image_url?: string;
+	twitter_card?: 'summary_large_image' | 'summary';
+};
+
 /** `GET /api/projects/:id`: one project, its files and its chat. */
 export type ProjectDetail = {
 	id: string;
@@ -473,6 +491,7 @@ export type ProjectDetail = {
 	org_name: string;
 	open_issues: number;
 	backend: string;
+	seo?: ProjectSeo;
 };
 
 /** One publish of a project (`GET /api/projects/:id/deploy`), newest first. */
@@ -552,6 +571,18 @@ export type ProjectMetrics = {
 	form_sends?: number | null;
 	/** The share of 5-minute looks that got an answer, and since the first look; null until looked at. */
 	uptime?: { share: number; since: string } | null;
+	/** Total page views reported by the live analytics beacon. */
+	pageviews?: number | null;
+	/** Unique browser sessions reported by the live analytics beacon. */
+	unique_visitors?: number | null;
+	/** Top visited paths on the live app. */
+	top_pages?: { path: string; views: number }[] | null;
+	/** Total uncaught client JS errors / unhandled rejections in range. */
+	client_error_count?: number | null;
+	/** Grouped client-side runtime errors for observability. */
+	client_errors?: { message: string; path: string | null; count: number; last_seen: string }[] | null;
+	/** 95th percentile browser page-load duration in ms. */
+	p95_load_ms?: number | null;
 };
 /** One container of the running app (`/deploy/usage`): its stats now, null when not measured. */
 export type ContainerUsage = {

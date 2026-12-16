@@ -9,13 +9,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-private const val HTTP_UNAUTHORIZED = 401
-private const val HTTP_FORBIDDEN = 403
-private const val HTTP_TOO_MANY_REQUESTS = 429
-private const val HTTP_SERVER_MIN = 500
-private const val HTTP_CLIENT_MIN = 400
-private const val MAX_CLEAN_MESSAGE_LEN = 180
-
 /** App-wide reactive holder for the currently shown error overlay bottom sheet. */
 class AppErrorCenter {
     private val mutableCurrent = MutableStateFlow<AppErrorEvent?>(null)
@@ -99,70 +92,44 @@ object AppErrorHandler {
         block = block,
     )
 
-    private fun classifyHttp(status: Int, body: String?, raw: String): AppError = when {
-        status == HTTP_UNAUTHORIZED -> AppError.Unauthorized(technicalDetails = raw)
-        status == HTTP_FORBIDDEN -> AppError.Forbidden(technicalDetails = raw)
-        status == HTTP_TOO_MANY_REQUESTS -> AppError.RateLimited(technicalDetails = raw)
-        status >= HTTP_SERVER_MIN -> AppError.ServerError(status = status, technicalDetails = raw)
-        status >= HTTP_CLIENT_MIN -> AppError.ClientError(
+    private fun classifyHttp(status: Int, body: String?, raw: String): AppError {
+        val classified = ai.nomi.sdk.classifyHttpError(status.toUShort(), body.orEmpty())
+        return classified.kind.toAppError(
             status = status,
-            message = cleanServerMessage(body) ?: "The server rejected this request (HTTP $status).",
+            serverMessage = classified.serverMessage,
+            raw = raw,
+        )
+    }
+
+    private fun classifyNetworkReason(reason: String, raw: String): AppError =
+        ai.nomi.sdk.classifyNetworkError(reason).toAppError(raw = raw)
+
+    private fun classifyMessageFallback(message: String, raw: String): AppError =
+        ai.nomi.sdk.classifyMessageError(message).toAppError(raw = raw)
+
+    private fun ai.nomi.sdk.ErrorKind.toAppError(
+        status: Int = 0,
+        serverMessage: String? = null,
+        raw: String,
+    ): AppError = when (this) {
+        ai.nomi.sdk.ErrorKind.DEVICE_CLOCK_SKEW -> AppError.DeviceClockSkew(technicalDetails = raw)
+        ai.nomi.sdk.ErrorKind.TLS_ERROR -> AppError.TlsError(technicalDetails = raw)
+        ai.nomi.sdk.ErrorKind.NO_INTERNET -> AppError.NoInternet(technicalDetails = raw)
+        ai.nomi.sdk.ErrorKind.CONNECTION_FAILED -> AppError.ConnectionFailed(technicalDetails = raw)
+        ai.nomi.sdk.ErrorKind.TIMEOUT -> AppError.Timeout(technicalDetails = raw)
+        ai.nomi.sdk.ErrorKind.UNAUTHORIZED -> AppError.Unauthorized(technicalDetails = raw)
+        ai.nomi.sdk.ErrorKind.FORBIDDEN -> AppError.Forbidden(technicalDetails = raw)
+        ai.nomi.sdk.ErrorKind.RATE_LIMITED -> AppError.RateLimited(technicalDetails = raw)
+        ai.nomi.sdk.ErrorKind.SERVER_ERROR -> AppError.ServerError(status = status, technicalDetails = raw)
+        ai.nomi.sdk.ErrorKind.CLIENT_ERROR -> AppError.ClientError(
+            status = status,
+            message = serverMessage ?: "The server rejected this request (HTTP $status).",
             technicalDetails = raw,
         )
-        else -> AppError.Unknown(technicalDetails = raw)
-    }
-
-    private fun classifyNetworkReason(reason: String, raw: String): AppError {
-        val lower = reason.lowercase()
-        return when {
-            lower.contains("not valid yet") ||
-                lower.contains("not valid before") ||
-                lower.contains("not valid after") ||
-                lower.contains("certificate expired") ||
-                lower.contains("expired certificate") ||
-                lower.contains("verification time") -> AppError.DeviceClockSkew(technicalDetails = raw)
-
-            lower.contains("invalid peer certificate") ||
-                lower.contains("certificate") ||
-                lower.contains("tls") ||
-                lower.contains("ssl") ||
-                lower.contains("handshake") -> AppError.TlsError(technicalDetails = raw)
-
-            lower.contains("timed out") || lower.contains("timeout") -> AppError.Timeout(technicalDetails = raw)
-
-            lower.contains("dns") ||
-                lower.contains("failed to lookup") ||
-                lower.contains("no address associated") ||
-                lower.contains("name or service not known") ||
-                lower.contains("nodename nor servname") ||
-                lower.contains("network is unreachable") ||
-                lower.contains("no route to host") ||
-                lower.contains("temporary failure in name resolution") -> AppError.NoInternet(technicalDetails = raw)
-
-            else -> AppError.ConnectionFailed(technicalDetails = raw)
-        }
-    }
-
-    private fun classifyMessageFallback(message: String, raw: String): AppError {
-        val lower = message.lowercase()
-        return when {
-            lower.contains("not valid yet") ||
-                lower.contains("certificate expired") ||
-                lower.contains("invalid peer certificate") ||
-                lower.contains("dns") ||
-                lower.contains("timed out") ||
-                lower.contains("connection refused") ||
-                lower.contains("network is unreachable") -> classifyNetworkReason(message, raw)
-            lower.contains("sqlite") || lower.contains("disk full") || lower.contains("no space left") ->
-                AppError.Storage(technicalDetails = raw)
-            else -> AppError.Unknown(technicalDetails = raw)
-        }
-    }
-
-    private fun cleanServerMessage(body: String?): String? {
-        val trimmed = body?.trim().orEmpty()
-        if (trimmed.isEmpty() || trimmed.startsWith("{") || trimmed.startsWith("<")) return null
-        return trimmed.take(MAX_CLEAN_MESSAGE_LEN)
+        ai.nomi.sdk.ErrorKind.SESSION_ENDED -> AppError.SessionEnded(technicalDetails = raw)
+        ai.nomi.sdk.ErrorKind.INVALID_RESPONSE -> AppError.InvalidResponse(technicalDetails = raw)
+        ai.nomi.sdk.ErrorKind.STORAGE -> AppError.Storage(technicalDetails = raw)
+        ai.nomi.sdk.ErrorKind.UNKNOWN -> AppError.Unknown(technicalDetails = raw)
     }
 
     private fun buildTechnicalDetails(throwable: Throwable): String {

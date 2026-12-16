@@ -83,6 +83,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/auth/google/start", post(google_auth_routes::start))
         .route("/api/auth/google/link", post(google_auth_routes::start_link))
         .route("/api/auth/google/callback", post(google_auth_routes::callback))
+        .route("/api/auth/google/id-token", post(google_auth_routes::id_token))
         .route(
             "/api/whoami",
             get(|AuthClaims(claims): AuthClaims| async move { axum::Json(claims) }),
@@ -411,6 +412,12 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route("/api/admin/souls/:group/:slug/reset", post(crate::routes::admin_souls::reset))
         .route("/api/admin/souls/:group/:slug/rollback", post(crate::routes::admin_souls::rollback))
+        .route("/api/admin/scaffolds", get(crate::routes::admin_scaffolds::list))
+        .route(
+            "/api/admin/scaffolds/:stack",
+            get(crate::routes::admin_scaffolds::get).put(crate::routes::admin_scaffolds::update),
+        )
+        .route("/api/admin/scaffolds/:stack/reset", post(crate::routes::admin_scaffolds::reset))
         .route("/api/admin/projects", get(crate::routes::admin_projects::list))
         .route(
             "/api/admin/projects/:id",
@@ -680,6 +687,17 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route("/api/hooks/shipyard", post(crate::routes::deploy::webhook))
         .route("/api/hooks/sites/:id", post(crate::routes::site_visits::report))
+        .route("/api/hooks/sites/:id/og-image/:file", get(crate::routes::project_seo::public_banner))
+        .route(
+            "/api/projects/:id/seo",
+            get(crate::routes::project_seo::get).put(crate::routes::project_seo::put),
+        )
+        .route(
+            "/api/projects/:id/seo/banner",
+            post(crate::routes::project_seo::upload_banner)
+                .delete(crate::routes::project_seo::delete_banner)
+                .layer(axum::extract::DefaultBodyLimit::max(crate::routes::project_seo::MAX_BANNER_BYTES + 1024)),
+        )
         .route(
             "/api/projects/:id/issues",
             get(crate::routes::project_issues::list_issues).post(crate::routes::project_issues::create_issue),

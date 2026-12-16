@@ -59,8 +59,21 @@ export async function loadProjects(event: ApiEvent): Promise<LoadedProjects> {
 export type Started = { ok: true; sessionId: string; projectId: string; sent: boolean } | { ok: false; status: number; needsWorkspace?: boolean; message: string };
 
 /** A new project in the workspace, its chat started with what the person described. */
-export async function startProject(event: ApiEvent, orgId: string | null, description: string, kind: 'web' | 'presentation' | 'video' = 'web'): Promise<Started> {
-	const body = { ...(orgId && { org_id: orgId }), ...(kind !== 'web' && { kind }) };
+export async function startProject(
+	event: ApiEvent,
+	orgId: string | null,
+	description: string,
+	kind: 'web' | 'presentation' | 'video' = 'web',
+	seo?: import('$lib/adapters/api').ProjectSeoInput | null,
+	includeAdmin = false,
+): Promise<Started> {
+	const hasSeo = seo && Object.values(seo).some((v) => typeof v === 'string' && v.trim().length > 0);
+	const body = {
+		...(orgId && { org_id: orgId }),
+		...(kind !== 'web' && { kind }),
+		...(hasSeo && { seo }),
+		...(includeAdmin && { include_admin: true }),
+	};
 	const made = await call(event, '/api/projects', { method: 'POST', body: JSON.stringify(body) });
 	if (!made.ok) {
 		const message = (await made.text()).trim().slice(0, 200);

@@ -65,6 +65,7 @@ export type PageKey =
 	| 'souls'
 	| 'dynamicAgents'
 	| 'projects'
+	| 'scaffolds'
 	| 'sandboxes'
 	| 'support'
 	| 'maintenance'
@@ -124,6 +125,7 @@ const GROUPS: { key: NavGroupKey; pages: AdminPage[] }[] = [
 		key: 'projects',
 		pages: [
 			{ key: 'projects', href: '/admin/projects', area: 'projects' },
+			{ key: 'scaffolds', href: '/admin/scaffolds', area: 'projects' },
 			{ key: 'sandboxes', href: '/admin/sandboxes', area: 'projects' },
 		],
 	},

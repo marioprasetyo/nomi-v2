@@ -592,3 +592,25 @@ export type AdminPayment = {
 };
 
 export type AdminPaymentPage = { items: AdminPayment[]; total: number; page: number; page_size: number };
+
+export type AdminScaffoldFile = { path: string; content: string };
+
+export type AdminScaffoldSummary = {
+	stack: string;
+	name: string;
+	description: string;
+	file_count: number;
+	is_custom: boolean;
+	updated_at: string | null;
+};
+
+export type AdminScaffoldsListResponse = { scaffolds: AdminScaffoldSummary[] };
+
+export type AdminScaffoldTemplate = {
+	stack: string;
+	name: string;
+	description: string;
+	files: AdminScaffoldFile[];
+	is_custom: boolean;
+	updated_at: string | null;
+};

@@ -22,6 +22,7 @@ export const PAGE_LABELS: Record<PageKey, () => string> = {
 	souls: m.admin_page_souls,
 	dynamicAgents: m.admin_page_dynamic_agents,
 	projects: m.admin_page_projects,
+	scaffolds: m.admin_page_scaffolds,
 	sandboxes: m.admin_page_sandboxes,
 	support: m.admin_page_support,
 	maintenance: m.admin_page_maintenance,
