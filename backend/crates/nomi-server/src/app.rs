@@ -83,6 +83,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/auth/google/start", post(google_auth_routes::start))
         .route("/api/auth/google/link", post(google_auth_routes::start_link))
         .route("/api/auth/google/callback", post(google_auth_routes::callback))
+        .route("/api/auth/google/id-token", post(google_auth_routes::id_token))
         .route(
             "/api/whoami",
             get(|AuthClaims(claims): AuthClaims| async move { axum::Json(claims) }),
