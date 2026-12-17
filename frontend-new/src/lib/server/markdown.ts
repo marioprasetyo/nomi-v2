@@ -100,7 +100,16 @@ export async function renderMarkdown(source: string, options: MarkdownOptions = 
 					if (language && ready) {
 						try {
 							// No default colour: each token carries both, and the page's theme picks one.
-							return withLangAttribute(ready.highlighter.codeToHtml(text, { lang: ready.lang, themes: SHIKI_THEMES, defaultColor: false }), language);
+							return withLangAttribute(
+								ready.highlighter.codeToHtml(text, {
+									lang: ready.lang,
+									themes: SHIKI_THEMES,
+									defaultColor: false,
+									tokenizeTimeLimit: 0,
+									tokenizeMaxLineLength: 10_000,
+								}),
+								language,
+							);
 						} catch {
 							// A grammar edge case falls through to the plain block below.
 						}

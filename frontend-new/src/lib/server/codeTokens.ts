@@ -79,7 +79,13 @@ export async function highlightLines(code: string, path: string): Promise<CodeLi
 	try {
 		const ready = await loadShikiLanguage(language);
 		if (!ready) return plainLines(code);
-		const { tokens } = ready.highlighter.codeToTokens(code, { lang: ready.lang, theme: THEME, includeExplanation: true });
+		const { tokens } = ready.highlighter.codeToTokens(code, {
+			lang: ready.lang,
+			theme: THEME,
+			includeExplanation: 'scopeName',
+			tokenizeTimeLimit: 0,
+			tokenizeMaxLineLength: 10_000,
+		});
 		return tokens.map((line) => {
 			const out: CodeLine = [];
 			for (const token of line) {
