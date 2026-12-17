@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import { m } from '$lib/paraglide/messages';
 	import type { Theme } from '$lib/theme';
-	import { getThemeContext } from '$lib/ds/chrome/themeContext';
+	import { getThemeContext } from '$lib/themeContext';
 	import ChatWorkspaceShell from './ChatWorkspaceShell.svelte';
 	import HomeMain from './HomeMain.svelte';
 	import { MemberStore, type MemberData, type ThemeMode } from './memberStore.svelte';

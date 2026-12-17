@@ -6,22 +6,26 @@
 
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { Check, Copy, List, Maximize2, Minimize2, RefreshCw, Share2, ThumbsDown, ThumbsUp, X } from '@lucide/svelte';
+	import { Check, Copy, Cpu, List, Maximize2, Minimize2, RefreshCw, Share2, Sparkles, ThumbsDown, ThumbsUp, X } from '@lucide/svelte';
 	import { m } from '$lib/paraglide/messages';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
 	import Button from '$lib/ui/primitives/Button.svelte';
+
+	export type V4RegenModel = { key: string; label: string; source: string };
 
 	type Props = {
 		text: string;
 		meta?: string;
 		feedback?: 'liked' | 'disliked' | null;
+		otherModels?: V4RegenModel[];
 		onfeedback: (rating: 'up' | 'down' | null) => Promise<boolean>;
 		ondislike: (dislike: V4Dislike) => Promise<boolean>;
 		onregenerate?: (style: V4RegenerateStyle) => void;
+		onregenerateWith?: (modelKey: string) => void;
 		onshare?: () => void;
 	};
 
-	let { text, meta, feedback = null, onfeedback, ondislike, onregenerate, onshare }: Props = $props();
+	let { text, meta, feedback = null, otherModels = [], onfeedback, ondislike, onregenerate, onregenerateWith, onshare }: Props = $props();
 
 	const id = $props.id();
 	const REASONS: { key: V4DislikeReason; label: () => string }[] = [
@@ -101,14 +105,33 @@
 		regenerating = !regenerating;
 		if (!regenerating) return;
 		const rect = anchorEl?.getBoundingClientRect();
-		flipUp = Boolean(rect && window.innerHeight - rect.bottom < 220);
+		let scroller: HTMLElement | null = anchorEl?.parentElement ?? null;
+		while (scroller && !/(auto|scroll|hidden)/.test(getComputedStyle(scroller).overflowY)) {
+			scroller = scroller.parentElement;
+		}
+		const containerRect = scroller?.getBoundingClientRect();
+		const bottomLimit = containerRect ? Math.min(window.innerHeight, containerRect.bottom) : window.innerHeight - 110;
+		const topLimit = containerRect ? Math.max(0, containerRect.top) : 0;
+		const estimatedHeight = 164 + (otherModels.length > 0 && onregenerateWith ? Math.min(otherModels.length, 5) * 34 + 34 : 0);
+		flipUp = Boolean(rect && bottomLimit - rect.bottom < estimatedHeight + 10 && rect.top - topLimit > bottomLimit - rect.bottom);
 		await tick();
+		if (rect && menuEl) {
+			const actualHeight = menuEl.getBoundingClientRect().height;
+			const spaceBelow = bottomLimit - rect.bottom;
+			const spaceAbove = rect.top - topLimit;
+			flipUp = spaceBelow < actualHeight + 10 && spaceAbove >= spaceBelow;
+		}
 		menuEl?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
 	}
 
 	function pickRegen(style: V4RegenerateStyle) {
 		regenerating = false;
 		onregenerate?.(style);
+	}
+
+	function pickRegenModel(modelKey: string) {
+		regenerating = false;
+		onregenerateWith?.(modelKey);
 	}
 
 	function onMenuKey(event: KeyboardEvent) {
@@ -206,6 +229,26 @@
 								<span>{item.label}</span>
 							</button>
 						{/each}
+						{#if otherModels.length > 0 && onregenerateWith}
+							<span class="crb-menu-divider" role="separator"></span>
+							<p class="crb-menu-head">{m.regen_models()}</p>
+							<div class="crb-menu-models">
+								{#each otherModels as option (option.key)}
+									<button
+										type="button"
+										role="menuitem"
+										class="crb-menu-item"
+										onclick={() => pickRegenModel(option.key)}
+									>
+										<Icon icon={option.source === m.models_nomi_credits() ? Sparkles : Cpu} size={14} />
+										<span class="crb-menu-label">{option.label}</span>
+										<span class="crb-menu-source">
+											{option.source === m.models_nomi_credits() ? option.source : m.regen_source_key()}
+										</span>
+									</button>
+								{/each}
+							</div>
+						{/if}
 					</div>
 				{/if}
 			</div>
@@ -339,7 +382,8 @@
 		top: calc(100% + 6px);
 		left: 0;
 		z-index: 30;
-		min-width: 176px;
+		min-width: 256px;
+		max-width: 310px;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
@@ -348,6 +392,46 @@
 		border: 1px solid var(--nv-border);
 		background: var(--nv-elevated);
 		box-shadow: var(--nv-shadow-float);
+	}
+
+	.crb-menu-divider {
+		display: block;
+		height: 1px;
+		margin: 4px 6px;
+		background: var(--nv-border);
+	}
+
+	.crb-menu-head {
+		margin: 2px 0 2px;
+		padding: 2px 10px;
+		font-family: var(--nv-font-mono);
+		font-size: 10px;
+		font-weight: 600;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		color: var(--nv-text-3);
+	}
+
+	.crb-menu-models {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		max-height: 180px;
+		overflow-y: auto;
+	}
+
+	.crb-menu-label {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.crb-menu-source {
+		font-size: 11px;
+		color: var(--nv-text-3);
+		flex-shrink: 0;
 	}
 
 	.crb-menu[data-flip='up'] {
@@ -427,9 +511,9 @@
 	}
 
 	.crb-chip[data-on='true'] {
-		border-color: var(--nv-text);
-		background: var(--nv-text);
-		color: var(--nv-bg);
+		border-color: var(--nv-accent);
+		background: var(--nv-accent-soft);
+		color: var(--nv-accent-text);
 	}
 
 	.crb-note {

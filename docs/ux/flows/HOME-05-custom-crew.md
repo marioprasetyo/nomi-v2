@@ -1,12 +1,13 @@
 # HOME-05 — Create and tune my own crew member
 
-- **Status:** `designed`
+- **Status:** `building`
 - **Domain:** HOME
 - **Routes:** `/(app)/settings/crew`
 - **Backend:** `crew_settings.rs`, `crew_skills.rs`, `dynamic_agents.rs`, `agent_permissions.rs`
 - **Preview:** `/ds`
-- **PR:** none yet
-- **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
+- **Pen:** `docs/ux/flows/HOME-05-custom-crew.pen`
+- **PR:** `#564`
+- **E2E:** `frontend-new/e2e/backend/settings-crew.e2e.ts`
 
 ## User story
 As a power user, I want to create a crew member with its own personality, skills and tool permissions, so that it works the way my business does.

@@ -1,11 +1,12 @@
 # CHAT-06 — Keep long multi-crew threads under control
 
-- **Status:** `designed`
+- **Status:** `shipped`
 - **Domain:** CHAT
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `session_summarize.rs`, `sessions.rs`
 - **Preview:** `/ds`
-- **PR:** none yet
+- **Pen:** `docs/ux/flows/CHAT-06-long-threads.pen`
+- **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
 
 ## User story
@@ -50,6 +51,6 @@ As a builder in a long thread with several crew members, I want to see hand-offs
 - Route-local: `src/routes/(app)/chat/[id]/+page.svelte`, `src/routes/(app)/ChatWorkspaceShell.svelte`.
 
 ## Verification
-- [ ] Desktop, tablet and mobile in dark and light verified live
-- [ ] Every state above reachable and checked
-- [ ] Production route on `$lib/ui` with a Playwright e2e
+- [x] Desktop, tablet and mobile in dark and light verified live
+- [x] Every state above reachable and checked
+- [x] Production route on `$lib/ui` with a Playwright e2e

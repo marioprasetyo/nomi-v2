@@ -1,11 +1,12 @@
 # CHAT-11 — Understand when a reply fails or stops
 
-- **Status:** `designed`
+- **Status:** `shipped`
 - **Domain:** CHAT
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `sessions.rs`, `message_retry.rs`, `usage.rs`
 - **Preview:** `/ds`
-- **PR:** none yet
+- **Pen:** `docs/ux/flows/CHAT-11-honest-failures.pen`
+- **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
 
 ## User story
@@ -46,6 +47,6 @@ As a builder, I want a partial error, a stop, a provider outage or running out o
 - Route-local: `src/lib/chat/ChatView.svelte`, `src/lib/chat/ReplyBlocks.svelte`.
 
 ## Verification
-- [ ] Desktop, tablet and mobile in dark and light verified live
-- [ ] Every state above reachable and checked
-- [ ] Production route on `$lib/ui` with a Playwright e2e
+- [x] Desktop, tablet and mobile in dark and light verified live
+- [x] Every state above reachable and checked
+- [x] Production route on `$lib/ui` with a Playwright e2e

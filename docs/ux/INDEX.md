@@ -2,7 +2,7 @@
 
 Every user-facing flow in Nomi, one story per file in [`flows/`](flows/). Read the story before you change a page, and update it in the same PR.
 
-51 stories · 31 designed · 16 proposed · 4 building · 0 shipped
+51 stories · 15 designed · 16 proposed · 8 building · 12 shipped
 
 ## How this works
 
@@ -34,27 +34,27 @@ Every user-facing flow in Nomi, one story per file in [`flows/`](flows/). Read t
 
 | ID | Story | Routes | Status |
 |---|---|---|---|
-| [HOME-01](flows/HOME-01-home-composer.md) | Start from one calm composer | `/(app)` | `designed` |
-| [HOME-02](flows/HOME-02-crew-list.md) | Chat with any crew member directly | `/(app)/chats` | `designed` |
-| [HOME-03](flows/HOME-03-command-palette.md) | Jump anywhere with ⌘K | `/(app)` | `designed` |
-| [HOME-04](flows/HOME-04-switch-workspace.md) | Switch between personal and client workspaces | `/(app)`, `/(app)/settings/workspaces` | `designed` |
-| [HOME-05](flows/HOME-05-custom-crew.md) | Create and tune my own crew member | `/(app)/settings/crew` | `designed` |
+| [HOME-01](flows/HOME-01-home-composer.md) | Start from one calm composer | `/(app)` | `building` |
+| [HOME-02](flows/HOME-02-crew-list.md) | Chat with any crew member directly | `/(app)/chats` | `shipped` |
+| [HOME-03](flows/HOME-03-command-palette.md) | Jump anywhere with ⌘K | `/(app)` | `building` |
+| [HOME-04](flows/HOME-04-switch-workspace.md) | Switch between personal and client workspaces | `/(app)`, `/(app)/settings/workspaces` | `building` |
+| [HOME-05](flows/HOME-05-custom-crew.md) | Create and tune my own crew member | `/(app)/settings/crew` | `building` |
 
 ## CHAT — Chat with the crew
 
 | ID | Story | Routes | Status |
 |---|---|---|---|
-| [CHAT-01](flows/CHAT-01-send-and-watch.md) | Send a message and watch the crew work | `/(app)/chat/[id]`, `/(app)/chat/new` | `designed` |
-| [CHAT-02](flows/CHAT-02-approve-a-plan.md) | Approve a plan before the crew runs it | `/(app)/chat/[id]` | `designed` |
-| [CHAT-03](flows/CHAT-03-text-responses.md) | Read text replies clearly: prose, code, tables and sources | `/(app)/chat/[id]` | `designed` |
-| [CHAT-04](flows/CHAT-04-files-and-voice.md) | Attach files or speak, with honest limits | `/(app)/chat/[id]` | `designed` |
-| [CHAT-05](flows/CHAT-05-message-actions.md) | Copy, rate, edit, retry or delete a message | `/(app)/chat/[id]` | `designed` |
-| [CHAT-06](flows/CHAT-06-long-threads.md) | Keep long multi-crew threads under control | `/(app)/chat/[id]` | `designed` |
-| [CHAT-07](flows/CHAT-07-weak-connection.md) | Keep working on a weak connection | `/(app)/chat/[id]` | `designed` |
-| [CHAT-08](flows/CHAT-08-share-a-chat.md) | Share a read-only chat link | `/(app)/chat/[id]`, `/shared/[token]` | `designed` |
-| [CHAT-09](flows/CHAT-09-specialist-cards.md) | See specialist results as clear cards | `/(app)/chat/[id]` | `designed` |
-| [CHAT-10](flows/CHAT-10-artifact-responses.md) | Open what the crew made: files, designs, decks and builds | `/(app)/chat/[id]` | `designed` |
-| [CHAT-11](flows/CHAT-11-honest-failures.md) | Understand when a reply fails or stops | `/(app)/chat/[id]` | `designed` |
+| [CHAT-01](flows/CHAT-01-send-and-watch.md) | Send a message and watch the crew work | `/(app)/chat/[id]`, `/(app)/chat/new` | `shipped` |
+| [CHAT-02](flows/CHAT-02-approve-a-plan.md) | Approve a plan before the crew runs it | `/(app)/chat/[id]` | `shipped` |
+| [CHAT-03](flows/CHAT-03-text-responses.md) | Read text replies clearly: prose, code, tables and sources | `/(app)/chat/[id]` | `shipped` |
+| [CHAT-04](flows/CHAT-04-files-and-voice.md) | Attach files or speak, with honest limits | `/(app)/chat/[id]` | `shipped` |
+| [CHAT-05](flows/CHAT-05-message-actions.md) | Copy, rate, edit, retry or delete a message | `/(app)/chat/[id]` | `shipped` |
+| [CHAT-06](flows/CHAT-06-long-threads.md) | Keep long multi-crew threads under control | `/(app)/chat/[id]` | `shipped` |
+| [CHAT-07](flows/CHAT-07-weak-connection.md) | Keep working on a weak connection | `/(app)/chat/[id]` | `shipped` |
+| [CHAT-08](flows/CHAT-08-share-a-chat.md) | Share a read-only chat link | `/(app)/chat/[id]`, `/shared/[token]` | `shipped` |
+| [CHAT-09](flows/CHAT-09-specialist-cards.md) | See specialist results as clear cards | `/(app)/chat/[id]` | `shipped` |
+| [CHAT-10](flows/CHAT-10-artifact-responses.md) | Open what the crew made: files, designs, decks and builds | `/(app)/chat/[id]` | `shipped` |
+| [CHAT-11](flows/CHAT-11-honest-failures.md) | Understand when a reply fails or stops | `/(app)/chat/[id]` | `shipped` |
 
 ## BUILD — Build workspace and studios
 

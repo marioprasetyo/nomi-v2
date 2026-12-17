@@ -1,12 +1,12 @@
 # HOME-01 — Start from one calm composer
 
-- **Status:** `designed`
+- **Status:** `building`
 - **Domain:** HOME
 - **Routes:** `/(app)`
 - **Backend:** `home.rs`, `sessions.rs`, `showcase.rs`, `project_edit.rs`, `model_options.rs`
 - **Preview:** `/redesign`
 - **Pen:** `docs/ux/flows/HOME-01-home-composer.pen`
-- **PR:** none yet
+- **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
 
 ## User story
@@ -33,12 +33,12 @@ As a builder opening Nomi, I want one composer where I say what I want (app, dec
 | **Loading** | Streams `projects`, `models`, and `showcase` via `ready`: shows `Skeleton` placeholders in the model trigger, My apps counter, sidebar, and 3-card 16:9 showcase grid. |
 | **Error** | Prompt failed or offline: preserves `draft` and uploaded `FileChip`s and shows an inline `StateBanner` with Retry (zero raw HTTP status codes). Showcase failure shows an inline `StateBanner` with Retry without blocking Home. |
 | **Populated** | Active workspace pill, My apps popover with status dots, `[ Crew | App ]` sidebar switcher with active DMs, groups, and project rooms, `@` crew mention picker, drag-and-drop `FileDropOverlay`, streamed models, and live community showcase grid with dynamic stack filters. |
-| **Mobile** | Edge-to-edge `100dvh` canvas with floating glassy topbar (`[=]` slide-out `MobileDrawer`, centered workspace pill, Inbox & Search), snap-scrolling starter chips, 16px inputs, and single-column community cards under 440px (no 5-tab bottom bar). |
+| **Mobile** | Edge-to-edge `100dvh` canvas with floating glassy topbar (`[=]` minimalist borderless slide-out `MobileDrawer`, centered workspace pill, Inbox & Search), snap-scrolling starter chips, compact borderless "Continue" active threads strip (hidden when empty), 16px inputs, and single-column community cards under 440px (no 5-tab bottom bar). |
 
 ## Viewports
 - Desktop 1280×800: shell rail plus a centred composer, 3 community cards.
 - Tablet 820×1180: sidebar as overlay with backdrop scrim, 2-column cards.
-- Mobile 390×844 and 320 reflow: full-bleed with 1:1 swipeable slide-out `MobileDrawer` (Muse thumb bar, 3-col Crew mascot tiles, Groups, Project rooms, inline usage meter), 1-column cards under 440px.
+- Mobile 390×844 and 320 reflow: full-bleed with 1:1 swipeable minimalist `MobileDrawer`, compact "Continue" active threads strip, and 1-column cards under 440px.
 
 ## Components
 - `src/lib/ui/shells/AppShell.svelte`

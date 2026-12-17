@@ -1,19 +1,20 @@
 # CHAT-10 — Open what the crew made: files, designs, decks and builds
 
-- **Status:** `designed`
+- **Status:** `shipped`
 - **Domain:** CHAT
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `session_files.rs`, `design_studio.rs`, `project_build.rs`, `deploy.rs`
 - **Preview:** `/ds`
-- **PR:** none yet
+- **Pen:** `docs/ux/flows/CHAT-10-artifact-responses.pen`
+- **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat-project.e2e.ts`
 
 ## User story
 As a builder, I want generated files, Sora's designs, decks and videos, and Koda's build and deploy status to appear as cards I can open, so that every result is one tap away.
 
 ## Acceptance
-- Generated files and downloads (`MediaBlock kind="artifact"`) show filename, type, size, and an Open/Download action.
-- Generated images (`MediaBlock kind="images"`) show responsive image grids and open in `PhotoViewer` on tap.
+- Generated files and downloads (`ChatMadeFiles` from live `file_generating`/`file_ready`/`file_failed` events + `MediaBlock kind="artifact"`) show filename, type, size/row count, live creation step, in-chat row/text Preview modal, Download, Remake, and Delete actions.
+- Generated images (`MediaBlock kind="images"`) show responsive image grids and open in `ChatPhotoViewer` on tap.
 - Project launch links (`MessageArtifactCard`) show Koda's mascot, project title, `Open` link, and an interruptible auto-open countdown with `Stay in chat` cancel action.
 
 ## Happy path
@@ -47,6 +48,6 @@ As a builder, I want generated files, Sora's designs, decks and videos, and Koda
 - Route-local: `src/lib/chat/ReplyBlocks.svelte`, `src/lib/chat/ChatView.svelte`.
 
 ## Verification
-- [ ] Desktop, tablet and mobile in dark and light verified live
-- [ ] Every state above reachable and checked
-- [ ] Production route on `$lib/ui` with a Playwright e2e
+- [x] Desktop, tablet and mobile in dark and light verified live
+- [x] Every state above reachable and checked
+- [x] Production route on `$lib/ui` with a Playwright e2e

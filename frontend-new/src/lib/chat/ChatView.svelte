@@ -4,7 +4,7 @@
 	import { browser } from '$app/environment';
 	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { getThemeContext } from '$lib/ds/chrome/themeContext';
+	import { getThemeContext } from '$lib/themeContext';
 	import '$lib/ui/tokens.css';
 	import { m } from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -64,6 +64,12 @@
 	import MobileChatHeader, { type MobileCrewMember } from '$lib/chat/MobileChatHeader.svelte';
 	import MobileChatActionBar from '$lib/chat/MobileChatActionBar.svelte';
 	import MobileChatSheets, { type MobileSheetState } from '$lib/chat/MobileChatSheets.svelte';
+	import ChatMessageEditor from '$lib/chat/ChatMessageEditor.svelte';
+	import ChatProse from '$lib/chat/ChatProse.svelte';
+	import ChatVisionMenu from '$lib/chat/ChatVisionMenu.svelte';
+	import ChatFileViewer from '$lib/chat/ChatFileViewer.svelte';
+	import ChatPhotoViewer from '$lib/chat/ChatPhotoViewer.svelte';
+	import ChatMadeFiles, { type MadeFileCard } from '$lib/chat/ChatMadeFiles.svelte';
 	import MobileMessageEditor from '$lib/chat/MobileMessageEditor.svelte';
 	import PhoneComposer from '$lib/ds/thread/PhoneComposer.svelte';
 	import PhoneMessageEditor from '$lib/ds/thread/PhoneMessageEditor.svelte';
@@ -92,7 +98,7 @@
 	import PhoneCrewWorking from '$lib/ds/thread/PhoneCrewWorking.svelte';
 	import PhoneButton from '$lib/ds/mobile/PhoneButton.svelte';
 	import { CREW, type CrewId } from '$lib/ds/agents/crew';
-	import { crewOf } from '$lib/adapters/shell';
+	import { crewOf, formatTokens } from '$lib/adapters/shell';
 	import { countdown, phoneFailureView, resetsOn, type PhoneFailureAction } from '$lib/adapters/phoneChat';
 	import PhoneChatFlows from './PhoneChatFlows.svelte';
 	import MobileChatFlows from './MobileChatFlows.svelte';
@@ -298,6 +304,9 @@
 	let lateNotes = $state<Record<string, string>>({});
 	/** Replies whose thinking was timed live, in seconds. */
 	let thoughtFor = $state<Record<string, number>>({});
+	let replyTokens = $state<Record<string, { input: number; output: number }>>({});
+	let madeFiles = $state<MadeFileCard[]>([]);
+	const showReplyTokens = $derived(Boolean((page.data as { showReplyTokens?: boolean }).showReplyTokens));
 	/** A failure retried here, folded above the reply that came after it. */
 	let recovered = $state<{ after: string; reason: string; credits?: boolean } | null>(null);
 	/** The reply continued after the stream was cut off, and when it was. */
@@ -515,9 +524,45 @@
 				if (event.message_id !== NIL) {
 					const timed = before.streams.findLast((stream) => stream.thoughtFor)?.thoughtFor ?? before.thoughtFor;
 					if (timed) thoughtFor = { ...thoughtFor, [event.message_id]: Math.max(1, Math.round(timed / 1000)) };
+					if (before.tokens && (before.tokens.input > 0 || before.tokens.output > 0)) {
+						replyTokens = { ...replyTokens, [event.message_id]: before.tokens };
+					}
 					void fetchMessage(event.message_id);
 				}
 				break;
+			case 'file_generating': {
+				const next: MadeFileCard = { id: event.file_id, status: 'generating', name: event.name, step: event.step, startedAt: event.started_at };
+				madeFiles = madeFiles.some((f) => f.id === event.file_id)
+					? madeFiles.map((f) => (f.id === event.file_id ? next : f))
+					: [...madeFiles, next];
+				break;
+			}
+			case 'file_ready': {
+				const next: MadeFileCard = {
+					id: event.file_id,
+					status: 'ready',
+					name: event.name,
+					mime: event.mime,
+					size: event.size,
+					rows: event.rows,
+					summary: event.summary,
+				};
+				madeFiles = madeFiles.some((f) => f.id === event.file_id)
+					? madeFiles.map((f) => (f.id === event.file_id ? next : f))
+					: [...madeFiles, next];
+				break;
+			}
+			case 'file_failed': {
+				const existing = madeFiles.find((f) => f.id === event.file_id);
+				const next: MadeFileCard = {
+					id: event.file_id,
+					status: 'failed',
+					name: existing?.name ?? 'File',
+					code: event.code,
+				};
+				madeFiles = existing ? madeFiles.map((f) => (f.id === event.file_id ? next : f)) : [...madeFiles, next];
+				break;
+			}
 			case 'MessageCreated':
 			case 'MessageUpdated':
 				void fetchMessage(event.message_id);
@@ -1012,17 +1057,21 @@
 	// Share & delete (TnscX): a link to the whole chat (the top bar's Share) or one reply (the reply's
 	// Share), masked and open to anyone for 7 days at first; the dialog changes what it shares, who
 	// may open it and for how long, on the same link.
-	type ShareLink = { id: string; token: string; scope: 'chat' | 'reply'; message_id: string | null; mask: boolean; anyone: boolean; expires_at: string | null; preview: string; preview_by: string | null; chat_messages: number };
+	type ShareLink = { id: string; token: string; scope: 'chat' | 'reply'; message_id: string | null; mask: boolean; anyone: boolean; files_open?: boolean; expires_at: string | null; preview: string; preview_by: string | null; chat_messages: number };
 	const EXPIRY = [7, 30, null, 1] as const;
 	let shareOpen = $state(false);
 	let shareLink = $state<ShareLink | null>(null);
 	let shareDays = $state<(typeof EXPIRY)[number]>(7);
 	let shareReply = $state<string | null>(null);
 	const shareUrl = $derived(shareLink ? `${page.url.origin}/shared/${shareLink.token}` : '');
+	const chatHasFiles = $derived(
+		madeFiles.some((f) => f.status === 'ready') || messages.some((msg) => splitAttachments(msg.content).files.length > 0),
+	);
 
-	async function saveShare(settings: { scope: 'chat' | 'reply'; mask: boolean; anyone: boolean }, days: (typeof EXPIRY)[number]) {
+	async function saveShare(settings: { scope: 'chat' | 'reply'; mask: boolean; anyone: boolean; files_open?: boolean }, days: (typeof EXPIRY)[number]) {
 		const effectiveScope: 'chat' | 'reply' = settings.scope === 'reply' && shareReply ? 'reply' : 'chat';
-		const body = { ...settings, scope: effectiveScope, message_id: effectiveScope === 'reply' ? shareReply : null, expires_in_days: days };
+		const filesOpen = settings.mask ? false : Boolean(settings.files_open);
+		const body = { ...settings, files_open: filesOpen, scope: effectiveScope, message_id: effectiveScope === 'reply' ? shareReply : null, expires_in_days: days };
 		const result = shareLink ? await callJson<ShareLink>(`${api}/share/${shareLink.id}`, { method: 'PUT', body }) : await callJson<ShareLink>(`${api}/share`, { method: 'POST', body });
 		if (!result.ok) return void toasts.show({ kind: 'error', title: m.link_failed() });
 		shareLink = result.data;
@@ -1032,7 +1081,7 @@
 	async function share(replyId?: string) {
 		shareLink = null;
 		shareReply = replyId ?? null;
-		await saveShare({ scope: replyId ? 'reply' : 'chat', mask: true, anyone: true }, 7);
+		await saveShare({ scope: replyId ? 'reply' : 'chat', mask: true, anyone: true, files_open: false }, 7);
 		if (shareLink) shareOpen = true;
 	}
 
@@ -1283,6 +1332,87 @@
 	);
 	const REASONS = { connection_lost: m.files_reason_connection_lost, server_error: m.files_reason_server_error, storage_full: m.files_reason_storage_full, too_large: m.files_reason_too_large, rejected: m.files_reason_server_error };
 
+	type FileReadOutcome = { result: 'ok' | 'locked' | 'no_text' | 'damaged' | 'partial'; read?: number; total?: number };
+	type FileEstimate = {
+		tokens: number;
+		payer: 'credits' | 'byok';
+		provider_label: string;
+		cost_idr?: number;
+		plan?: { used_pct: number; after_pct: number };
+		threshold_tokens: number;
+	};
+	let fileReads = $state<Record<string, FileReadOutcome>>({});
+	let fileEstimate = $state<FileEstimate | null>(null);
+
+	$effect(() => {
+		if (!browser || pane) return;
+		const readyNonImages = uploads.uploaded.filter((file) => file.kind !== 'image' && !(file.id in fileReads));
+		if (readyNonImages.length === 0) return;
+		let cancelled = false;
+		const timers: ReturnType<typeof setTimeout>[] = [];
+		for (const file of readyNonImages) {
+			const poll = async (attempt: number) => {
+				if (cancelled) return;
+				const response = await fetch(`/attachments/${encodeURIComponent(file.id)}`).catch(() => null);
+				if (cancelled || !response?.ok) return;
+				const info = (await response.json().catch(() => null)) as { read?: FileReadOutcome | null } | null;
+				if (cancelled) return;
+				if (info?.read?.result) {
+					fileReads = { ...fileReads, [file.id]: info.read };
+					return;
+				}
+				if (attempt < 4) {
+					timers.push(setTimeout(() => void poll(attempt + 1), 1500));
+				}
+			};
+			void poll(0);
+		}
+		return () => {
+			cancelled = true;
+			for (const timer of timers) clearTimeout(timer);
+		};
+	});
+
+	$effect(() => {
+		if (!browser || pane) return;
+		const ids = uploads.uploaded.map((file) => file.id);
+		const key = modelKey;
+		if (ids.length === 0 || !key) {
+			fileEstimate = null;
+			return;
+		}
+		const controller = new AbortController();
+		void fetch('/attachments/estimate', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ attachment_ids: ids, model_key: key }),
+			signal: controller.signal,
+		})
+			.then((res) => (res.ok ? res.json() : null))
+			.then((body: FileEstimate | null) => {
+				if (!controller.signal.aborted && body && typeof body.tokens === 'number') {
+					fileEstimate = body;
+				}
+			})
+			.catch(() => {
+				if (!controller.signal.aborted) fileEstimate = null;
+			});
+		return () => controller.abort();
+	});
+
+	function formatEstimateLine(est: FileEstimate): string {
+		const parts = [`~${formatTokens(est.tokens)} tokens`];
+		if (est.payer === 'credits' && est.plan) {
+			const delta = Math.max(0, Math.round(est.plan.after_pct - est.plan.used_pct));
+			parts.push(delta > 0 ? `+${delta}% of monthly allowance` : `${Math.round(est.plan.after_pct)}% of allowance`);
+		} else if (est.cost_idr && est.cost_idr > 0) {
+			parts.push(`~Rp ${Math.round(est.cost_idr).toLocaleString('id-ID')}`);
+		} else if (est.provider_label) {
+			parts.push(est.provider_label);
+		}
+		return parts.join(' · ');
+	}
+
 	function chipDetail(chip: Chip): string {
 		if (chip.status === 'uploading') {
 			const progress = m.files_progress(progressParts(chip.progress ?? 0, chip.size));
@@ -1291,6 +1421,11 @@
 		if (chip.status === 'failed') return m.files_upload_failed({ reason: REASONS[chip.failure ?? 'server_error']() });
 		if (chip.status === 'rejected') return extensionOf(chip.name) ? m.files_rejected({ ext: extensionOf(chip.name) }) : m.files_rejected_plain();
 		if (chip.status === 'warning') return m.files_model_warning({ model: modelLabel ?? '' });
+		const read = chip.uploaded ? fileReads[chip.uploaded.id] : undefined;
+		if (read?.result === 'locked') return 'Password-protected — remove password to read';
+		if (read?.result === 'no_text') return 'No readable text found';
+		if (read?.result === 'damaged') return "Couldn't open this file";
+		if (read?.result === 'partial' && read.read && read.total) return `Read ${read.read} of ${read.total} · ${formatBytes(chip.size)}`;
 		return `${kindLabel({ name: chip.name, kind: chip.uploaded?.kind ?? '' })} · ${formatBytes(chip.size)}`;
 	}
 
@@ -1582,8 +1717,10 @@
 	{@const total = (message.versions ?? 0) + 1}
 	{@const shown = viewing[message.id] ? versions[message.id]?.[viewing[message.id] - 1] : undefined}
 	{@const parts = splitAttachments(shown?.text ?? message.content)}
-	{#if editing === message.id && !pane}
-		<MobileMessageEditor value={message.content} version={phone ? m.edit_saves_as({ version: total + 1 }) : `${total} / ${total + 1}`} onsave={(text) => saveEdit(message, text)} oncancel={() => (editing = null)} />
+	{#if editing === message.id && phone && !pane}
+		<MobileMessageEditor value={message.content} version={m.edit_saves_as({ version: total + 1 })} onsave={(text) => saveEdit(message, text)} oncancel={() => (editing = null)} />
+	{:else if editing === message.id && !pane}
+		<ChatMessageEditor value={message.content} version="{total} / {total + 1}" onsave={(text) => saveEdit(message, text)} oncancel={() => (editing = null)} />
 	{:else if editing === message.id && phone}
 		<PhoneMessageEditor value={message.content} version={m.edit_saves_as({ version: total + 1 })} onsave={(text) => saveEdit(message, text)} oncancel={() => (editing = null)} />
 	{:else if editing === message.id}
@@ -1680,6 +1817,14 @@
 					{/each}
 				</div>
 			{/if}
+			{#if fileEstimate && fileEstimate.tokens > 0}
+				<p class="cv-v4-estimate" data-high={fileEstimate.tokens >= fileEstimate.threshold_tokens ? 'true' : undefined}>
+					<span>{formatEstimateLine(fileEstimate)}</span>
+					{#if fileEstimate.tokens >= fileEstimate.threshold_tokens}
+						<span class="cv-v4-estimate-warn">Large file context</span>
+					{/if}
+				</p>
+			{/if}
 			{#if removedLine}{@render v4Note(removedLine, phone ? Check : undefined, 'start')}{/if}
 		</div>
 	{:else}
@@ -1731,7 +1876,7 @@
 			</div>
 			{#if visionOpen && !phone}
 				<div class="absolute right-0 bottom-full z-20 mb-2">
-					<VisionModelMenu groups={vision.groups} hidden={vision.hidden} settingsHref="/settings/models" onpick={(key) => void pickVisionModel(key)} ontextonly={sendTextOnly} onclose={closeVision} />
+					<ChatVisionMenu groups={vision.groups} hidden={vision.hidden} settingsHref="/settings/models" onpick={(key) => void pickVisionModel(key)} ontextonly={sendTextOnly} onclose={closeVision} />
 				</div>
 			{/if}
 		</div>
@@ -1749,23 +1894,43 @@
 
 {#snippet fileViewer(open: Viewer)}
 	{@const pages = pagesText(open.pages)}
-	<FileViewer
-		name={open.file.name}
-		meta={[kindLabel(open.file), pages ?? (open.file.size !== undefined ? formatBytes(open.file.size) : null), phone ? m.files_yours_phone() : m.files_yours()].filter(Boolean).join(' · ')}
-		status={open.status}
-		step={open.pages ? m.files_opening({ page: String(open.page), pages: String(open.pages) }) : m.files_opening_page({ page: String(open.page) })}
-		elapsed={shortElapsed(viewerNow - open.started)}
-		note={phone ? m.files_viewer_note_phone() : m.files_viewer_note()}
-		error={open.status === 'error' ? { body: m.files_viewer_error_body({ page: String(open.page) }), code: '' } : undefined}
-		{phone}
-		downloadHref="/attachments/{open.file.id}/content?download"
-		onretry={() => void loadViewer()}
-		onclose={() => void closeViewer()}
-	>
-		{#key open.attempt}
-			<iframe title={open.file.name} src="/attachments/{open.file.id}/content#page={open.page}" class="min-h-0 w-full flex-1 rounded-sm bg-surface outline -outline-offset-1 outline-border" onload={viewerLoaded}></iframe>
-		{/key}
-	</FileViewer>
+	{#if !pane}
+		<ChatFileViewer
+			name={open.file.name}
+			meta={[kindLabel(open.file), pages ?? (open.file.size !== undefined ? formatBytes(open.file.size) : null), phone ? m.files_yours_phone() : m.files_yours()].filter(Boolean).join(' · ')}
+			status={open.status}
+			step={open.pages ? m.files_opening({ page: String(open.page), pages: String(open.pages) }) : m.files_opening_page({ page: String(open.page) })}
+			elapsed={shortElapsed(viewerNow - open.started)}
+			note={phone ? m.files_viewer_note_phone() : m.files_viewer_note()}
+			error={open.status === 'error' ? { body: m.files_viewer_error_body({ page: String(open.page) }) } : undefined}
+			{phone}
+			downloadHref="/attachments/{open.file.id}/content?download"
+			onretry={() => void loadViewer()}
+			onclose={() => void closeViewer()}
+		>
+			{#key open.attempt}
+				<iframe title={open.file.name} src="/attachments/{open.file.id}/content#page={open.page}" class="cv-v4-pdf-frame" onload={viewerLoaded}></iframe>
+			{/key}
+		</ChatFileViewer>
+	{:else}
+		<FileViewer
+			name={open.file.name}
+			meta={[kindLabel(open.file), pages ?? (open.file.size !== undefined ? formatBytes(open.file.size) : null), phone ? m.files_yours_phone() : m.files_yours()].filter(Boolean).join(' · ')}
+			status={open.status}
+			step={open.pages ? m.files_opening({ page: String(open.page), pages: String(open.pages) }) : m.files_opening_page({ page: String(open.page) })}
+			elapsed={shortElapsed(viewerNow - open.started)}
+			note={phone ? m.files_viewer_note_phone() : m.files_viewer_note()}
+			error={open.status === 'error' ? { body: m.files_viewer_error_body({ page: String(open.page) }), code: '' } : undefined}
+			{phone}
+			downloadHref="/attachments/{open.file.id}/content?download"
+			onretry={() => void loadViewer()}
+			onclose={() => void closeViewer()}
+		>
+			{#key open.attempt}
+				<iframe title={open.file.name} src="/attachments/{open.file.id}/content#page={open.page}" class="min-h-0 w-full flex-1 rounded-sm bg-surface outline -outline-offset-1 outline-border" onload={viewerLoaded}></iframe>
+			{/key}
+		</FileViewer>
+	{/if}
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -1963,9 +2128,31 @@
 					{#if earlier}
 						{#if firstOfTurn}
 							{#each earlier.replies as reply, at (at)}
-								<AgentReply agent={crewIdOf(reply.agent_display_name)} name={reply.agent_display_name ?? 'Nomi'} meta={m.version_earlier({ current: viewing[asked!.id], total: takes })} version={!asked!.edited_at && at === 0 ? { current: viewing[asked!.id], total: takes, onprev: () => step(asked!, viewing[asked!.id] - 1), onnext: () => step(asked!, viewing[asked!.id] + 1) } : undefined}>
-									<Prose html={reply.content_html} />
-								</AgentReply>
+								{#if !pane}
+									{@const eLook = lookForName(reply.agent_display_name)}
+									<article class="cv-v4-reply" aria-label={reply.agent_display_name ?? 'Nomi'}>
+										<div class="cv-v4-rhead">
+											<Mascot agent={eLook.agent} shape={eLook.shape} tone={eLook.tone} size={20} live />
+											<span class="cv-v4-speaker">{reply.agent_display_name ?? 'Nomi'}</span>
+											<span class="cv-v4-role">{v4RoleFor(eLook.agent)}</span>
+											{#if !asked!.edited_at && at === 0}
+												<span class="cv-v4-ver">
+													<button type="button" class="cv-v4-mini" aria-label="Previous version" disabled={viewing[asked!.id] <= 1} onclick={() => step(asked!, viewing[asked!.id] - 1)}>‹</button>
+													<span>{viewing[asked!.id]} / {takes}</span>
+													<button type="button" class="cv-v4-mini" aria-label="Next version" disabled={viewing[asked!.id] >= takes} onclick={() => step(asked!, viewing[asked!.id] + 1)}>›</button>
+												</span>
+											{/if}
+											<span class="cv-v4-rmeta">{m.version_earlier({ current: viewing[asked!.id], total: takes })}</span>
+										</div>
+										<div class="cv-v4-rbody">
+											<ChatProse {phone} html={reply.content_html} />
+										</div>
+									</article>
+								{:else}
+									<AgentReply agent={crewIdOf(reply.agent_display_name)} name={reply.agent_display_name ?? 'Nomi'} meta={m.version_earlier({ current: viewing[asked!.id], total: takes })} version={!asked!.edited_at && at === 0 ? { current: viewing[asked!.id], total: takes, onprev: () => step(asked!, viewing[asked!.id] - 1), onnext: () => step(asked!, viewing[asked!.id] + 1) } : undefined}>
+										<Prose html={reply.content_html} />
+									</AgentReply>
+								{/if}
 							{/each}
 						{/if}
 					{:else if message.id in deletedReplies}
@@ -2076,6 +2263,8 @@
 							{#if !entry.quiet}
 								{#if supportGenUi && (hasCodeBlocks(message.content) || !hasGenUiCodeView(message))}
 									<HighlightedReply text={message.content} {phone} fallbackAsCode={!hasCodeBlocks(message.content)} />
+								{:else if !pane}
+									<ChatProse {phone} html={message.content_html} />
 								{:else}
 									<Prose {phone} html={message.content_html} />
 								{/if}
@@ -2184,9 +2373,11 @@
 								<ChatReplyBar
 									text={message.content}
 									feedback={message.my_feedback === 'up' ? 'liked' : message.my_feedback === 'down' ? 'disliked' : null}
+									{otherModels}
 									onfeedback={(rating) => rate(message, rating)}
 									ondislike={(feedback) => dislike(message, feedback)}
 									onregenerate={entry.latest && !working ? (style) => regenerate(message.id, style) : undefined}
+									onregenerateWith={entry.latest && !working ? (key) => void regenerateWith(message.id, key) : undefined}
 									onshare={() => share(message.id)}
 								/>
 							{:else}
@@ -2235,7 +2426,11 @@
 											<button type="button" class="cv-v4-mini" aria-label="Next version" disabled>›</button>
 										</span>
 									{/if}
-									<span class="cv-v4-rmeta">{v4TimeLabel}</span>
+									<span class="cv-v4-rmeta">
+										{showReplyTokens && replyTokens[message.id]
+											? `${v4TimeLabel} · ${formatTokens(replyTokens[message.id].input + replyTokens[message.id].output)} tok`
+											: v4TimeLabel}
+									</span>
 								</div>
 								<div class="cv-v4-rbody">
 									{@render replyInner()}
@@ -2301,6 +2496,24 @@
 					</div>
 				{:else if phone}
 					<PhoneUserMessage text={parts.text} />
+				{:else if !pane}
+					<div class="cv-v4-user">
+						<div class="cv-v4-bubble" data-failed={item.status === 'failed' ? 'true' : undefined}>
+							<p class="cv-v4-text">{parts.text}</p>
+						</div>
+						{#if item.status === 'queued'}
+							<p class="cv-v4-pending-meta">
+								<span class="cv-v4-pending-note"><Hourglass size={12} /><span>{m.phone_net_queued()}</span></span>
+								<button type="button" class="cv-v4-pending-act" onclick={() => cancelQueued(item)}>{m.action_cancel()}</button>
+							</p>
+						{:else if item.status === 'failed'}
+							<p class="cv-v4-pending-meta">
+								<span class="cv-v4-pending-note" data-tone="danger"><CircleAlert size={12} /><span>{item.reason ?? m.phone_send_failed({ reason: '' })}</span></span>
+								<button type="button" class="cv-v4-pending-act" onclick={() => retryPending(item)}>{m.action_retry()}</button>
+								<button type="button" class="cv-v4-pending-act" onclick={() => editPending(item)}>{m.action_edit()}</button>
+							</p>
+						{/if}
+					</div>
 				{:else}
 					<MessageUser
 						text={parts.text}
@@ -2310,7 +2523,7 @@
 						onedit={item.status === 'failed' ? () => editPending(item) : undefined}
 					/>
 				{/if}
-				{#if item.reason && !phone}<TurnNote icon={Hourglass} align="end" tone="danger" text={item.reason} />{/if}
+				{#if item.reason && !phone && pane}<TurnNote icon={Hourglass} align="end" tone="danger" text={item.reason} />{/if}
 			{/each}
 
 			{#if connectedNote}
@@ -2368,6 +2581,8 @@
 							primary={{ label: retrying.seconds > 0 ? m.phone_retrying_in({ time: countdown(retrying.seconds) }) : m.phone_retrying_now(), disabled: true }}
 							secondary={{ label: m.phone_action_another_model(), onclick: () => (sheet = { kind: 'model' }) }}
 						/>
+					{:else if retrying && !pane}
+						{@render v4Note(m.retry_note({ attempt: retrying.attempt, max: retrying.max }), Hourglass, 'start', true)}
 					{:else if retrying}
 						<TurnNote kind="box" icon={Hourglass} text={m.retry_note({ attempt: retrying.attempt, max: retrying.max })} />
 					{/if}
@@ -2400,6 +2615,16 @@
 					{#if turn.reply.text}
 						{#if !turn.end && data.genUiEnabled && isSupportReply({ agent_display_name: turn.agent }, { fromSupport: data.fromSupport })}
 							<HighlightedReply text={turn.reply.text} {phone} fallbackAsCode={!hasCodeBlocks(turn.reply.text)} />
+						{:else if !pane}
+							<p class="cv-v4-stream-text" data-phone={phone ? 'true' : undefined}>{turn.reply.text}</p>
+							{#if turn.end && turn.end.status === 'interrupted'}
+								<RunStateCard
+									kind="pending"
+									title={turn.end.reason || m.meta_stopped()}
+									primaryLabel={m.reply_continue()}
+									onPrimary={continueReply}
+								/>
+							{/if}
 						{:else}
 							<ReplyText
 								text={turn.reply.text}
@@ -2430,6 +2655,19 @@
 						{@render liveInner()}
 					</AgentReply>
 				{/if}
+			{/if}
+
+			{#if !pane && madeFiles.length > 0}
+				<ChatMadeFiles
+					files={madeFiles}
+					{api}
+					onRemoved={(fileId, canRemake) => {
+						madeFiles = madeFiles.map((f) => (f.id === fileId ? { id: f.id, status: 'deleted', name: f.name, canRemake } : f));
+					}}
+					onRemade={() => {
+						turn = turnSent(turn, Date.now());
+					}}
+				/>
 			{/if}
 
 			{@render after?.()}
@@ -2774,14 +3012,15 @@
 	<ChatShareDialog
 		bind:open={shareOpen}
 		canReply={Boolean(shareReply || shareLink.message_id)}
+		hasFiles={chatHasFiles}
 		{phone}
 		preview={{ agent: mascotForName(shareLink.preview_by), name: shareLink.preview_by ?? m.export_you(), time: clock(new Date(), time.timeZone), excerpt: shareLink.preview }}
 		chatMessages={shareLink.chat_messages}
 		url={shareUrl}
 		expiry={shareDays === null ? m.share_expiry_never() : shareDays === 1 ? m.share_expiry_day() : m.share_expiry_days({ days: String(shareDays) })}
-		settings={{ scope: shareLink.scope, mask: shareLink.mask, anyone: shareLink.anyone }}
+		settings={{ scope: shareLink.scope, mask: shareLink.mask, anyone: shareLink.anyone, files_open: Boolean(shareLink.files_open) }}
 		onchange={(settings) => void saveShare(settings, shareDays)}
-		onexpiry={() => shareLink && void saveShare({ scope: shareLink.scope, mask: shareLink.mask, anyone: shareLink.anyone }, EXPIRY[(EXPIRY.indexOf(shareDays) + 1) % EXPIRY.length])}
+		onexpiry={() => shareLink && void saveShare({ scope: shareLink.scope, mask: shareLink.mask, anyone: shareLink.anyone, files_open: Boolean(shareLink.files_open) }, EXPIRY[(EXPIRY.indexOf(shareDays) + 1) % EXPIRY.length])}
 		oncopy={copyShare}
 		onclose={() => (shareOpen = false)}
 	/>
@@ -2944,45 +3183,103 @@
 	/>
 {:else}
 	{#if phone && visionOpen}
-		<VisionModelMenu phone groups={vision.groups} hidden={vision.hidden} settingsHref="/settings/models" onpick={(key) => void pickVisionModel(key)} ontextonly={sendTextOnly} onclose={closeVision} />
+		{#if !pane}
+			<ChatVisionMenu phone groups={vision.groups} hidden={vision.hidden} settingsHref="/settings/models" onpick={(key) => void pickVisionModel(key)} ontextonly={sendTextOnly} onclose={closeVision} />
+		{:else}
+			<VisionModelMenu phone groups={vision.groups} hidden={vision.hidden} settingsHref="/settings/models" onpick={(key) => void pickVisionModel(key)} ontextonly={sendTextOnly} onclose={closeVision} />
+		{/if}
 	{/if}
 
 	{#if viewer && phone}{@render fileViewer(viewer)}{/if}
 
 	{#if made}
 		{@const shown = made.images[made.index]}
-		<PhotoViewer
-			name={m.chat_image_name({ index: String(made.index + 1) })}
-			meta={m.chat_image_made_by({ name: made.by })}
-			src={shown.url}
-			where={m.chat_image_where({ index: String(made.index + 1), count: String(made.images.length) })}
-			{phone}
-			downloadHref={`${shown.url}?download`}
-			onclose={() => void closeViewer()}
-		/>
+		{#if !pane}
+			<ChatPhotoViewer
+				name={m.chat_image_name({ index: String(made.index + 1) })}
+				meta={m.chat_image_made_by({ name: made.by })}
+				src={shown.url}
+				where={m.chat_image_where({ index: String(made.index + 1), count: String(made.images.length) })}
+				{phone}
+				downloadHref={`${shown.url}?download`}
+				onclose={() => void closeViewer()}
+			/>
+		{:else}
+			<PhotoViewer
+				name={m.chat_image_name({ index: String(made.index + 1) })}
+				meta={m.chat_image_made_by({ name: made.by })}
+				src={shown.url}
+				where={m.chat_image_where({ index: String(made.index + 1), count: String(made.images.length) })}
+				{phone}
+				downloadHref={`${shown.url}?download`}
+				onclose={() => void closeViewer()}
+			/>
+		{/if}
 	{/if}
 
 	{#if photo}
 		{@const shown = photo}
-		<PhotoViewer
-			name={shown.file.name}
-			meta={[fileMeta(shown.file), phone ? m.files_yours_phone() : m.files_yours(), !phone && shown.at ? m.files_sent_at({ time: shown.at }) : null].filter(Boolean).join(' · ')}
-			src={shown.src ?? `/attachments/${shown.file.id}/content`}
-			where={phone
-				? shown.count === 1
-					? m.files_photo_where_phone_one()
-					: m.files_photo_where_phone({ index: String(shown.index), count: String(shown.count) })
-				: shown.count === 1
-					? m.files_photo_where_one()
-					: m.files_photo_where({ index: String(shown.index), count: String(shown.count) })}
-			{phone}
-			downloadHref={shown.file.id ? `/attachments/${shown.file.id}/content?download` : (shown.src ?? '')}
-			onclose={() => void closeViewer()}
-		/>
+		{#if !pane}
+			<ChatPhotoViewer
+				name={shown.file.name}
+				meta={[fileMeta(shown.file), phone ? m.files_yours_phone() : m.files_yours(), !phone && shown.at ? m.files_sent_at({ time: shown.at }) : null].filter(Boolean).join(' · ')}
+				src={shown.src ?? `/attachments/${shown.file.id}/content`}
+				where={phone
+					? shown.count === 1
+						? m.files_photo_where_phone_one()
+						: m.files_photo_where_phone({ index: String(shown.index), count: String(shown.count) })
+					: shown.count === 1
+						? m.files_photo_where_one()
+						: m.files_photo_where({ index: String(shown.index), count: String(shown.count) })}
+				{phone}
+				downloadHref={shown.file.id ? `/attachments/${shown.file.id}/content?download` : (shown.src ?? '')}
+				onclose={() => void closeViewer()}
+			/>
+		{:else}
+			<PhotoViewer
+				name={shown.file.name}
+				meta={[fileMeta(shown.file), phone ? m.files_yours_phone() : m.files_yours(), !phone && shown.at ? m.files_sent_at({ time: shown.at }) : null].filter(Boolean).join(' · ')}
+				src={shown.src ?? `/attachments/${shown.file.id}/content`}
+				where={phone
+					? shown.count === 1
+						? m.files_photo_where_phone_one()
+						: m.files_photo_where_phone({ index: String(shown.index), count: String(shown.count) })
+					: shown.count === 1
+						? m.files_photo_where_one()
+						: m.files_photo_where({ index: String(shown.index), count: String(shown.count) })}
+				{phone}
+				downloadHref={shown.file.id ? `/attachments/${shown.file.id}/content?download` : (shown.src ?? '')}
+				onclose={() => void closeViewer()}
+			/>
+		{/if}
 	{/if}
 {/if}
 
 <style>
+	.cv-v4-pdf-frame {
+		min-height: 0;
+		width: 100%;
+		flex: 1;
+		border: 1px solid var(--nv-border);
+		border-radius: var(--nv-r-sm);
+		background: var(--nv-surface);
+	}
+
+	.cv-v4-stream-text {
+		margin: 0;
+		font-size: var(--nv-text-body);
+		line-height: 1.6;
+		color: var(--nv-text-2);
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+
+	.cv-v4-stream-text[data-phone='true'] {
+		font-size: 16px;
+		line-height: 1.55;
+		color: var(--nv-text);
+	}
+
 	.cv-v4-user {
 		display: flex;
 		flex-direction: column;
@@ -3823,6 +4120,29 @@
 		margin: 0;
 		font-size: 11.5px;
 		color: var(--nv-text-3);
+	}
+
+	.cv-v4-estimate {
+		margin: 0;
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		font-family: var(--nv-font-mono);
+		font-size: 11.5px;
+		color: var(--nv-text-3);
+	}
+
+	.cv-v4-estimate[data-high='true'] {
+		color: var(--nv-warn);
+	}
+
+	.cv-v4-estimate-warn {
+		padding: 1px 6px;
+		border-radius: var(--nv-r-pill);
+		background: color-mix(in srgb, var(--nv-warn) 14%, transparent);
+		font-family: inherit;
+		font-weight: 500;
 	}
 
 	@media (prefers-reduced-motion: reduce) {

@@ -1,11 +1,12 @@
 # CHAT-09 — See specialist results as clear cards
 
-- **Status:** `designed`
+- **Status:** `shipped`
 - **Domain:** CHAT
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `reminders.rs`, `money.rs`, `connections.rs`, `project_activity.rs`
 - **Preview:** `/ds`
-- **PR:** none yet
+- **Pen:** `docs/ux/flows/CHAT-09-specialist-cards.pen`
+- **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat-rich.e2e.ts`
 
 ## User story
@@ -50,6 +51,6 @@ As a builder working with Dana (finance), Kala (reminders), Tara (Google Workspa
 - Route-local: `src/lib/chat/ReplyBlocks.svelte`.
 
 ## Verification
-- [ ] Desktop, tablet and mobile in dark and light verified live
-- [ ] Every state above reachable and checked
-- [ ] Production route on `$lib/ui` with a Playwright e2e
+- [x] Desktop, tablet and mobile in dark and light verified live
+- [x] Every state above reachable and checked
+- [x] Production route on `$lib/ui` with a Playwright e2e

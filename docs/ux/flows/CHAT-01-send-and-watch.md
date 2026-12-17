@@ -1,12 +1,12 @@
 # CHAT-01 — Send a message and watch the crew work
 
-- **Status:** `designed`
+- **Status:** `shipped`
 - **Domain:** CHAT
 - **Routes:** `/(app)/chat/[id]`, `/(app)/chat/new`
 - **Backend:** `sessions.rs`, `message_steps.rs`, `realtime.rs`, `model_options.rs`
 - **Preview:** `/redesign?view=chat`
 - **Pen:** `docs/ux/flows/CHAT-01-send-and-watch.pen`
-- **PR:** none yet
+- **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
 
 ## User story
@@ -53,6 +53,6 @@ As a builder, I want to send a message and see what the crew is really doing unt
 - Route-local: `src/routes/(app)/ChatWorkspaceShell.svelte`, `src/lib/chat/AuraChatComposer.svelte`, `src/lib/chat/MobileChatHeader.svelte`, `src/lib/chat/MobileChatSheets.svelte`, and desktop top bar in `src/routes/(app)/chat/[id]/+page.svelte`.
 
 ## Verification
-- [ ] Desktop, tablet and mobile in dark and light verified live
-- [ ] Every state above reachable and checked
-- [ ] Production route on `$lib/ui` with a Playwright e2e
+- [x] Desktop, tablet and mobile in dark and light verified live
+- [x] Every state above reachable and checked
+- [x] Production route on `$lib/ui` with a Playwright e2e

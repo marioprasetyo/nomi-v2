@@ -542,9 +542,9 @@ export const USER_STORIES = {
 	total: 51,
 	byStatus: [
 		{ status: 'proposed', count: 16, meaning: 'Story and acceptance agreed; no design yet.' },
-		{ status: 'designed', count: 31, meaning: 'Works in /redesign with happy path, states, viewports and $lib/ui blocks written down; missing states are named.' },
-		{ status: 'building', count: 4, meaning: 'Production route moving to $lib/ui; every state designed and the PR linked.' },
-		{ status: 'shipped', count: 0, meaning: 'Production route renders with $lib/ui, has a Playwright e2e, every box ticked.' },
+		{ status: 'designed', count: 15, meaning: 'Works in /redesign with happy path, states, viewports and $lib/ui blocks written down; missing states are named.' },
+		{ status: 'building', count: 8, meaning: 'Production route moving to $lib/ui; every state designed and the PR linked.' },
+		{ status: 'shipped', count: 12, meaning: 'Production route renders with $lib/ui, has a Playwright e2e, every box ticked.' },
 		{ status: 'deprecated', count: 0, meaning: 'Replaced by another story.' },
 	],
 	byDomain: [

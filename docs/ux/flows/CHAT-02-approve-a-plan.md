@@ -1,11 +1,12 @@
 # CHAT-02 — Approve a plan before the crew runs it
 
-- **Status:** `designed`
+- **Status:** `shipped`
 - **Domain:** CHAT
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `plan_run.rs`, `approval_actions.rs`
 - **Preview:** `/ds`
-- **PR:** none yet
+- **Pen:** `docs/ux/flows/CHAT-02-approve-a-plan.pen`
+- **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/plan-run.e2e.ts`
 
 ## User story
@@ -49,6 +50,6 @@ As a builder asking for a big task, I want Rena to show the plan (steps, scope, 
 - Route-local: `src/lib/chat/PlanBlock.svelte`.
 
 ## Verification
-- [ ] Desktop, tablet and mobile in dark and light verified live
-- [ ] Every state above reachable and checked
-- [ ] Production route on `$lib/ui` with a Playwright e2e
+- [x] Desktop, tablet and mobile in dark and light verified live
+- [x] Every state above reachable and checked
+- [x] Production route on `$lib/ui` with a Playwright e2e

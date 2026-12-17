@@ -1,19 +1,20 @@
 # CHAT-03 — Read text replies clearly: prose, code, tables and sources
 
-- **Status:** `designed`
+- **Status:** `shipped`
 - **Domain:** CHAT
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `sessions.rs`, `message_steps.rs`
 - **Preview:** `/ds`
-- **PR:** none yet
+- **Pen:** `docs/ux/flows/CHAT-03-text-responses.pen`
+- **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat-rich.e2e.ts`
 
 ## User story
 As a builder, I want every text reply (markdown, code and diffs, tables, citations) to read well on desktop and a 390px phone, so that I can use the answer straight away.
 
 ## Acceptance
-- Markdown headings, lists and links render with the 5-step v4 type scale and tabular numbers.
-- Code blocks (`CodeDiffCard kind="code"`) have copy and language; diffs (`kind="diff"`) show added and removed lines with stats.
+- Markdown headings, lists and links render with the 5-step v4 type scale (`ChatProse`) and tabular numbers; live token counts surface subtly in the reply meta line when `show_reply_tokens` is enabled.
+- Code blocks (`CodeDiffCard kind="code"`, `HighlightedReply`) have copy and language; diffs (`kind="diff"`) show added and removed lines with stats.
 - Wide tables (`DataViewCard kind="table"`) scroll inside their card, never the page; comparison tables stack cleanly into option cards on mobile.
 - Charts (`ChartCard`) render bar, line, and donut data natively; sources (`MediaBlock kind="sources"`) expand and jump directly to the cited PDF page in `FileViewer`.
 
@@ -48,6 +49,6 @@ As a builder, I want every text reply (markdown, code and diffs, tables, citatio
 - Route-local: `src/lib/chat/ReplyBlocks.svelte`.
 
 ## Verification
-- [ ] Desktop, tablet and mobile in dark and light verified live
-- [ ] Every state above reachable and checked
-- [ ] Production route on `$lib/ui` with a Playwright e2e
+- [x] Desktop, tablet and mobile in dark and light verified live
+- [x] Every state above reachable and checked
+- [x] Production route on `$lib/ui` with a Playwright e2e

@@ -1,19 +1,20 @@
 # CHAT-05 — Copy, rate, edit, retry or delete a message
 
-- **Status:** `designed`
+- **Status:** `shipped`
 - **Domain:** CHAT
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `message_retry.rs`, `message_rerun.rs`, `message_delete.rs`
 - **Preview:** `/ds`
-- **PR:** none yet
+- **Pen:** `docs/ux/flows/CHAT-05-message-actions.pen`
+- **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
 
 ## User story
 As a builder, I want simple actions on each message (copy, like or dislike, edit, retry, delete), so that I fix a turn without starting over.
 
 ## Acceptance
-- Actions sit in one quiet row under each reply and are reachable by keyboard.
-- Editing my message re-runs from that point and keeps the old version reachable via version stepper (`1 / 2`).
+- Actions sit in one quiet row under each reply (`ChatReplyBar`) and are reachable by keyboard, including regenerate styles (`Try again`, `Shorter`, `More detail`, `As a list`) and **With another model** switching on both desktop and mobile.
+- Editing my message (`ChatMessageEditor` on desktop, `MobileMessageEditor` on mobile) re-runs from that point and keeps the old version reachable via version stepper (`1 / 2`).
 - Deleting asks for confirmation and explains what else is removed.
 - Dislike asks one optional question about what went wrong.
 
@@ -49,6 +50,6 @@ As a builder, I want simple actions on each message (copy, like or dislike, edit
 - Route-local: `src/lib/chat/ChatView.svelte`, `src/lib/chat/ChatReplyBar.svelte`, `src/lib/chat/MobileChatActionBar.svelte`, `src/lib/chat/MobileMessageEditor.svelte`, `src/lib/chat/MobileChatSheets.svelte`.
 
 ## Verification
-- [ ] Desktop, tablet and mobile in dark and light verified live
-- [ ] Every state above reachable and checked
-- [ ] Production route on `$lib/ui` with a Playwright e2e
+- [x] Desktop, tablet and mobile in dark and light verified live
+- [x] Every state above reachable and checked
+- [x] Production route on `$lib/ui` with a Playwright e2e

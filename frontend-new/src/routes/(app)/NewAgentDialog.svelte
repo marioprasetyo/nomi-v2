@@ -2,9 +2,9 @@
 	import { Check, X } from '@lucide/svelte';
 	import { goto, invalidate } from '$app/navigation';
 	import Mascot from '$lib/ds/agents/Mascot.svelte';
-	import { isAgentShape, isAgentTone, type AgentShapeName, type AgentTone } from '$lib/ds/agents/shapes';
+	import { isAgentShape, isAgentTone, type AgentShapeName, type AgentTone } from '$lib/agentShapes';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
-	import { toasts } from '$lib/ds/overlays/toasts.svelte';
+	import { toasts } from '$lib/toasts';
 
 	type Props = {
 		open: boolean;

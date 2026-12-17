@@ -1,0 +1,1304 @@
+{
+  "version": "2.6",
+  "variables": {
+    "nv-bg": {
+      "type": "color",
+      "value": "#0E0E11"
+    },
+    "nv-rail": {
+      "type": "color",
+      "value": "#141418"
+    },
+    "nv-surface": {
+      "type": "color",
+      "value": "#1A1A1F"
+    },
+    "nv-surface-2": {
+      "type": "color",
+      "value": "#232329"
+    },
+    "nv-border": {
+      "type": "color",
+      "value": "#2B2B33"
+    },
+    "nv-border-strong": {
+      "type": "color",
+      "value": "#3B3B45"
+    },
+    "nv-text": {
+      "type": "color",
+      "value": "#F2F2F5"
+    },
+    "nv-text-2": {
+      "type": "color",
+      "value": "#A8A8B3"
+    },
+    "nv-text-3": {
+      "type": "color",
+      "value": "#73737E"
+    },
+    "nv-accent": {
+      "type": "color",
+      "value": "#34D399"
+    },
+    "nv-accent-ink": {
+      "type": "color",
+      "value": "#06281C"
+    },
+    "nv-accent-soft": {
+      "type": "color",
+      "value": "#133126"
+    },
+    "nv-danger": {
+      "type": "color",
+      "value": "#F87171"
+    },
+    "nv-danger-soft": {
+      "type": "color",
+      "value": "#35191A"
+    },
+    "nv-warn": {
+      "type": "color",
+      "value": "#FBBF24"
+    },
+    "nv-info": {
+      "type": "color",
+      "value": "#60A5FA"
+    }
+  },
+  "children": [
+    {
+      "id": "chat-11-step-1",
+      "type": "frame",
+      "name": "CHAT-11 / 1 · Entry",
+      "x": 0,
+      "y": 0,
+      "width": 393,
+      "height": 740,
+      "fill": "$nv-bg",
+      "stroke": {
+        "fill": "$nv-border-strong",
+        "thickness": 1
+      },
+      "cornerRadius": 36,
+      "layout": "vertical",
+      "gap": 16,
+      "padding": [
+        48,
+        20,
+        24,
+        20
+      ],
+      "children": [
+        {
+          "id": "chat-11-step-1-bar",
+          "type": "frame",
+          "name": "Top bar",
+          "width": "fill_container",
+          "height": 36,
+          "fill": "$nv-rail",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1
+          },
+          "cornerRadius": 10,
+          "layout": "horizontal",
+          "padding": [
+            8,
+            12,
+            8,
+            12
+          ],
+          "children": [
+            {
+              "id": "chat-11-step-1-eyebrow",
+              "type": "text",
+              "name": "Route label",
+              "content": "CHAT-11 · Entry",
+              "fontSize": 11,
+              "fontWeight": "600",
+              "fontFamily": "Geist Mono",
+              "fill": "$nv-text-3"
+            }
+          ]
+        },
+        {
+          "id": "chat-11-step-1-heading",
+          "type": "text",
+          "name": "Screen heading",
+          "content": "Understand when a reply fails or stops",
+          "fontSize": 20,
+          "fontWeight": "600",
+          "fontFamily": "Geist",
+          "fill": "$nv-text"
+        },
+        {
+          "id": "chat-11-step-1-card",
+          "type": "frame",
+          "name": "Main surface card",
+          "width": "fill_container",
+          "height": 390,
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border-strong",
+            "thickness": 1
+          },
+          "cornerRadius": 14,
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            18,
+            18,
+            18,
+            18
+          ],
+          "children": [
+            {
+              "id": "chat-11-step-1-badge",
+              "type": "frame",
+              "name": "State badge",
+              "width": 158,
+              "height": 24,
+              "fill": "$nv-accent-soft",
+              "cornerRadius": 999,
+              "layout": "horizontal",
+              "padding": [
+                4,
+                10,
+                4,
+                10
+              ],
+              "children": [
+                {
+                  "id": "chat-11-step-1-badge-txt",
+                  "type": "text",
+                  "name": "State label",
+                  "content": "/chat/[id]",
+                  "fontSize": 11,
+                  "fontWeight": "600",
+                  "fontFamily": "Geist Mono",
+                  "fill": "$nv-accent"
+                }
+              ]
+            },
+            {
+              "id": "chat-11-step-1-body",
+              "type": "text",
+              "name": "State description",
+              "content": "Press Stop (`Escape` or Stop button) mid-reply, or encounter a provider/quota failure.",
+              "fontSize": 13,
+              "fontWeight": "400",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2"
+            },
+            {
+              "id": "chat-11-step-1-turn",
+              "type": "frame",
+              "name": "Crew reply turn",
+              "width": "fill_container",
+              "height": 82,
+              "fill": "$nv-surface-2",
+              "stroke": {
+                "fill": "$nv-border",
+                "thickness": 1
+              },
+              "cornerRadius": 10,
+              "layout": "vertical",
+              "gap": 4,
+              "padding": [
+                12,
+                14,
+                12,
+                14
+              ],
+              "children": [
+                {
+                  "id": "chat-11-step-1-turn-who",
+                  "type": "text",
+                  "name": "Crew sender",
+                  "content": "Koda · Reading src/routes/+page.svelte",
+                  "fontSize": 11,
+                  "fontWeight": "600",
+                  "fontFamily": "Geist Mono",
+                  "fill": "$nv-accent"
+                },
+                {
+                  "id": "chat-11-step-1-turn-msg",
+                  "type": "text",
+                  "name": "Crew reply",
+                  "content": "Kasir Warung Kopi Bu Siti siap dipakai dengan laporan Rp 249.000 hari ini.",
+                  "fontSize": 13,
+                  "fontWeight": "400",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text"
+                }
+              ]
+            },
+            {
+              "id": "chat-11-step-1-composer",
+              "type": "frame",
+              "name": "PromptComposer",
+              "width": "fill_container",
+              "height": 46,
+              "fill": "$nv-bg",
+              "stroke": {
+                "fill": "$nv-border-strong",
+                "thickness": 1
+              },
+              "cornerRadius": 12,
+              "layout": "horizontal",
+              "padding": [
+                12,
+                14,
+                12,
+                14
+              ],
+              "children": [
+                {
+                  "id": "chat-11-step-1-composer-ph",
+                  "type": "text",
+                  "name": "Composer input",
+                  "content": "Minta Nomi ubah atau bangun fitur…",
+                  "fontSize": 13,
+                  "fontWeight": "400",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text-3"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "chat-11-step-1-cta",
+          "type": "frame",
+          "name": "Primary CTA",
+          "width": "fill_container",
+          "height": 44,
+          "fill": "$nv-accent",
+          "cornerRadius": 8,
+          "layout": "horizontal",
+          "padding": [
+            12,
+            16,
+            12,
+            16
+          ],
+          "children": [
+            {
+              "id": "chat-11-step-1-cta-label",
+              "type": "text",
+              "name": "Primary CTA label",
+              "content": "Continue",
+              "fontSize": 14,
+              "fontWeight": "600",
+              "fontFamily": "Geist",
+              "fill": "$nv-accent-ink"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chat-11-step-2",
+      "type": "frame",
+      "name": "CHAT-11 / 2 · Active",
+      "x": 503,
+      "y": 0,
+      "width": 393,
+      "height": 740,
+      "fill": "$nv-bg",
+      "stroke": {
+        "fill": "$nv-border-strong",
+        "thickness": 1
+      },
+      "cornerRadius": 36,
+      "layout": "vertical",
+      "gap": 16,
+      "padding": [
+        48,
+        20,
+        24,
+        20
+      ],
+      "children": [
+        {
+          "id": "chat-11-step-2-bar",
+          "type": "frame",
+          "name": "Top bar",
+          "width": "fill_container",
+          "height": 36,
+          "fill": "$nv-rail",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1
+          },
+          "cornerRadius": 10,
+          "layout": "horizontal",
+          "padding": [
+            8,
+            12,
+            8,
+            12
+          ],
+          "children": [
+            {
+              "id": "chat-11-step-2-eyebrow",
+              "type": "text",
+              "name": "Route label",
+              "content": "CHAT-11 · In progress",
+              "fontSize": 11,
+              "fontWeight": "600",
+              "fontFamily": "Geist Mono",
+              "fill": "$nv-text-3"
+            }
+          ]
+        },
+        {
+          "id": "chat-11-step-2-heading",
+          "type": "text",
+          "name": "Screen heading",
+          "content": "Active step",
+          "fontSize": 20,
+          "fontWeight": "600",
+          "fontFamily": "Geist",
+          "fill": "$nv-text"
+        },
+        {
+          "id": "chat-11-step-2-card",
+          "type": "frame",
+          "name": "Main surface card",
+          "width": "fill_container",
+          "height": 390,
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border-strong",
+            "thickness": 1
+          },
+          "cornerRadius": 14,
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            18,
+            18,
+            18,
+            18
+          ],
+          "children": [
+            {
+              "id": "chat-11-step-2-badge",
+              "type": "frame",
+              "name": "State badge",
+              "width": 158,
+              "height": 24,
+              "fill": "$nv-accent-soft",
+              "cornerRadius": 999,
+              "layout": "horizontal",
+              "padding": [
+                4,
+                10,
+                4,
+                10
+              ],
+              "children": [
+                {
+                  "id": "chat-11-step-2-badge-txt",
+                  "type": "text",
+                  "name": "State label",
+                  "content": "/chat/[id]",
+                  "fontSize": 11,
+                  "fontWeight": "600",
+                  "fontFamily": "Geist Mono",
+                  "fill": "$nv-accent"
+                }
+              ]
+            },
+            {
+              "id": "chat-11-step-2-body",
+              "type": "text",
+              "name": "State description",
+              "content": "Partial output remains intact above a calm v4 `RunStateCard` explaining what happened and offering the exact recovery button.",
+              "fontSize": 13,
+              "fontWeight": "400",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2"
+            },
+            {
+              "id": "chat-11-step-2-turn",
+              "type": "frame",
+              "name": "Crew reply turn",
+              "width": "fill_container",
+              "height": 82,
+              "fill": "$nv-surface-2",
+              "stroke": {
+                "fill": "$nv-border",
+                "thickness": 1
+              },
+              "cornerRadius": 10,
+              "layout": "vertical",
+              "gap": 4,
+              "padding": [
+                12,
+                14,
+                12,
+                14
+              ],
+              "children": [
+                {
+                  "id": "chat-11-step-2-turn-who",
+                  "type": "text",
+                  "name": "Crew sender",
+                  "content": "Koda · Reading src/routes/+page.svelte",
+                  "fontSize": 11,
+                  "fontWeight": "600",
+                  "fontFamily": "Geist Mono",
+                  "fill": "$nv-accent"
+                },
+                {
+                  "id": "chat-11-step-2-turn-msg",
+                  "type": "text",
+                  "name": "Crew reply",
+                  "content": "Kasir Warung Kopi Bu Siti siap dipakai dengan laporan Rp 249.000 hari ini.",
+                  "fontSize": 13,
+                  "fontWeight": "400",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text"
+                }
+              ]
+            },
+            {
+              "id": "chat-11-step-2-composer",
+              "type": "frame",
+              "name": "PromptComposer",
+              "width": "fill_container",
+              "height": 46,
+              "fill": "$nv-bg",
+              "stroke": {
+                "fill": "$nv-border-strong",
+                "thickness": 1
+              },
+              "cornerRadius": 12,
+              "layout": "horizontal",
+              "padding": [
+                12,
+                14,
+                12,
+                14
+              ],
+              "children": [
+                {
+                  "id": "chat-11-step-2-composer-ph",
+                  "type": "text",
+                  "name": "Composer input",
+                  "content": "Minta Nomi ubah atau bangun fitur…",
+                  "fontSize": 13,
+                  "fontWeight": "400",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text-3"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "chat-11-step-2-cta",
+          "type": "frame",
+          "name": "Primary CTA",
+          "width": "fill_container",
+          "height": 44,
+          "fill": "$nv-accent",
+          "cornerRadius": 8,
+          "layout": "horizontal",
+          "padding": [
+            12,
+            16,
+            12,
+            16
+          ],
+          "children": [
+            {
+              "id": "chat-11-step-2-cta-label",
+              "type": "text",
+              "name": "Primary CTA label",
+              "content": "Confirm",
+              "fontSize": 14,
+              "fontWeight": "600",
+              "fontFamily": "Geist",
+              "fill": "$nv-accent-ink"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chat-11-step-3",
+      "type": "frame",
+      "name": "CHAT-11 / 3 · Complete",
+      "x": 1006,
+      "y": 0,
+      "width": 393,
+      "height": 740,
+      "fill": "$nv-bg",
+      "stroke": {
+        "fill": "$nv-border-strong",
+        "thickness": 1
+      },
+      "cornerRadius": 36,
+      "layout": "vertical",
+      "gap": 16,
+      "padding": [
+        48,
+        20,
+        24,
+        20
+      ],
+      "children": [
+        {
+          "id": "chat-11-step-3-bar",
+          "type": "frame",
+          "name": "Top bar",
+          "width": "fill_container",
+          "height": 36,
+          "fill": "$nv-rail",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1
+          },
+          "cornerRadius": 10,
+          "layout": "horizontal",
+          "padding": [
+            8,
+            12,
+            8,
+            12
+          ],
+          "children": [
+            {
+              "id": "chat-11-step-3-eyebrow",
+              "type": "text",
+              "name": "Route label",
+              "content": "CHAT-11 · Populated",
+              "fontSize": 11,
+              "fontWeight": "600",
+              "fontFamily": "Geist Mono",
+              "fill": "$nv-text-3"
+            }
+          ]
+        },
+        {
+          "id": "chat-11-step-3-heading",
+          "type": "text",
+          "name": "Screen heading",
+          "content": "Done state",
+          "fontSize": 20,
+          "fontWeight": "600",
+          "fontFamily": "Geist",
+          "fill": "$nv-text"
+        },
+        {
+          "id": "chat-11-step-3-card",
+          "type": "frame",
+          "name": "Main surface card",
+          "width": "fill_container",
+          "height": 390,
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border-strong",
+            "thickness": 1
+          },
+          "cornerRadius": 14,
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            18,
+            18,
+            18,
+            18
+          ],
+          "children": [
+            {
+              "id": "chat-11-step-3-badge",
+              "type": "frame",
+              "name": "State badge",
+              "width": 158,
+              "height": 24,
+              "fill": "$nv-accent-soft",
+              "cornerRadius": 999,
+              "layout": "horizontal",
+              "padding": [
+                4,
+                10,
+                4,
+                10
+              ],
+              "children": [
+                {
+                  "id": "chat-11-step-3-badge-txt",
+                  "type": "text",
+                  "name": "State label",
+                  "content": "/chat/[id]",
+                  "fontSize": 11,
+                  "fontWeight": "600",
+                  "fontFamily": "Geist Mono",
+                  "fill": "$nv-accent"
+                }
+              ]
+            },
+            {
+              "id": "chat-11-step-3-body",
+              "type": "text",
+              "name": "State description",
+              "content": "Click `Retry` (or `Continue` / `Top up` / `Switch model`) to recover without losing context or composer draft.",
+              "fontSize": 13,
+              "fontWeight": "400",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2"
+            },
+            {
+              "id": "chat-11-step-3-turn",
+              "type": "frame",
+              "name": "Crew reply turn",
+              "width": "fill_container",
+              "height": 82,
+              "fill": "$nv-surface-2",
+              "stroke": {
+                "fill": "$nv-border",
+                "thickness": 1
+              },
+              "cornerRadius": 10,
+              "layout": "vertical",
+              "gap": 4,
+              "padding": [
+                12,
+                14,
+                12,
+                14
+              ],
+              "children": [
+                {
+                  "id": "chat-11-step-3-turn-who",
+                  "type": "text",
+                  "name": "Crew sender",
+                  "content": "Koda · Reading src/routes/+page.svelte",
+                  "fontSize": 11,
+                  "fontWeight": "600",
+                  "fontFamily": "Geist Mono",
+                  "fill": "$nv-accent"
+                },
+                {
+                  "id": "chat-11-step-3-turn-msg",
+                  "type": "text",
+                  "name": "Crew reply",
+                  "content": "Kasir Warung Kopi Bu Siti siap dipakai dengan laporan Rp 249.000 hari ini.",
+                  "fontSize": 13,
+                  "fontWeight": "400",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text"
+                }
+              ]
+            },
+            {
+              "id": "chat-11-step-3-composer",
+              "type": "frame",
+              "name": "PromptComposer",
+              "width": "fill_container",
+              "height": 46,
+              "fill": "$nv-bg",
+              "stroke": {
+                "fill": "$nv-border-strong",
+                "thickness": 1
+              },
+              "cornerRadius": 12,
+              "layout": "horizontal",
+              "padding": [
+                12,
+                14,
+                12,
+                14
+              ],
+              "children": [
+                {
+                  "id": "chat-11-step-3-composer-ph",
+                  "type": "text",
+                  "name": "Composer input",
+                  "content": "Minta Nomi ubah atau bangun fitur…",
+                  "fontSize": 13,
+                  "fontWeight": "400",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text-3"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "chat-11-step-3-cta",
+          "type": "frame",
+          "name": "Primary CTA",
+          "width": "fill_container",
+          "height": 44,
+          "fill": "$nv-accent",
+          "cornerRadius": 8,
+          "layout": "horizontal",
+          "padding": [
+            12,
+            16,
+            12,
+            16
+          ],
+          "children": [
+            {
+              "id": "chat-11-step-3-cta-label",
+              "type": "text",
+              "name": "Primary CTA label",
+              "content": "Open result",
+              "fontSize": 14,
+              "fontWeight": "600",
+              "fontFamily": "Geist",
+              "fill": "$nv-accent-ink"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chat-11-empty",
+      "type": "frame",
+      "name": "CHAT-11 / Empty",
+      "x": 0,
+      "y": 860,
+      "width": 393,
+      "height": 740,
+      "fill": "$nv-bg",
+      "stroke": {
+        "fill": "$nv-border-strong",
+        "thickness": 1
+      },
+      "cornerRadius": 36,
+      "layout": "vertical",
+      "gap": 16,
+      "padding": [
+        48,
+        20,
+        24,
+        20
+      ],
+      "children": [
+        {
+          "id": "chat-11-empty-bar",
+          "type": "frame",
+          "name": "Top bar",
+          "width": "fill_container",
+          "height": 36,
+          "fill": "$nv-rail",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1
+          },
+          "cornerRadius": 10,
+          "layout": "horizontal",
+          "padding": [
+            8,
+            12,
+            8,
+            12
+          ],
+          "children": [
+            {
+              "id": "chat-11-empty-eyebrow",
+              "type": "text",
+              "name": "Route label",
+              "content": "CHAT-11 · Empty",
+              "fontSize": 11,
+              "fontWeight": "600",
+              "fontFamily": "Geist Mono",
+              "fill": "$nv-text-3"
+            }
+          ]
+        },
+        {
+          "id": "chat-11-empty-heading",
+          "type": "text",
+          "name": "Screen heading",
+          "content": "Empty state",
+          "fontSize": 20,
+          "fontWeight": "600",
+          "fontFamily": "Geist",
+          "fill": "$nv-text"
+        },
+        {
+          "id": "chat-11-empty-card",
+          "type": "frame",
+          "name": "Main surface card",
+          "width": "fill_container",
+          "height": 390,
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border-strong",
+            "thickness": 1
+          },
+          "cornerRadius": 14,
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            18,
+            18,
+            18,
+            18
+          ],
+          "children": [
+            {
+              "id": "chat-11-empty-badge",
+              "type": "frame",
+              "name": "State badge",
+              "width": 158,
+              "height": 24,
+              "fill": "$nv-accent-soft",
+              "cornerRadius": 999,
+              "layout": "horizontal",
+              "padding": [
+                4,
+                10,
+                4,
+                10
+              ],
+              "children": [
+                {
+                  "id": "chat-11-empty-badge-txt",
+                  "type": "text",
+                  "name": "State label",
+                  "content": "Empty state",
+                  "fontSize": 11,
+                  "fontWeight": "600",
+                  "fontFamily": "Geist Mono",
+                  "fill": "$nv-accent"
+                }
+              ]
+            },
+            {
+              "id": "chat-11-empty-body",
+              "type": "text",
+              "name": "State description",
+              "content": "Healthy completed turns render zero error/recovery chrome.",
+              "fontSize": 13,
+              "fontWeight": "400",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2"
+            },
+            {
+              "id": "chat-11-empty-turn",
+              "type": "frame",
+              "name": "Crew reply turn",
+              "width": "fill_container",
+              "height": 82,
+              "fill": "$nv-surface-2",
+              "stroke": {
+                "fill": "$nv-border",
+                "thickness": 1
+              },
+              "cornerRadius": 10,
+              "layout": "vertical",
+              "gap": 4,
+              "padding": [
+                12,
+                14,
+                12,
+                14
+              ],
+              "children": [
+                {
+                  "id": "chat-11-empty-turn-who",
+                  "type": "text",
+                  "name": "Crew sender",
+                  "content": "Koda · Reading src/routes/+page.svelte",
+                  "fontSize": 11,
+                  "fontWeight": "600",
+                  "fontFamily": "Geist Mono",
+                  "fill": "$nv-accent"
+                },
+                {
+                  "id": "chat-11-empty-turn-msg",
+                  "type": "text",
+                  "name": "Crew reply",
+                  "content": "Kasir Warung Kopi Bu Siti siap dipakai dengan laporan Rp 249.000 hari ini.",
+                  "fontSize": 13,
+                  "fontWeight": "400",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text"
+                }
+              ]
+            },
+            {
+              "id": "chat-11-empty-composer",
+              "type": "frame",
+              "name": "PromptComposer",
+              "width": "fill_container",
+              "height": 46,
+              "fill": "$nv-bg",
+              "stroke": {
+                "fill": "$nv-border-strong",
+                "thickness": 1
+              },
+              "cornerRadius": 12,
+              "layout": "horizontal",
+              "padding": [
+                12,
+                14,
+                12,
+                14
+              ],
+              "children": [
+                {
+                  "id": "chat-11-empty-composer-ph",
+                  "type": "text",
+                  "name": "Composer input",
+                  "content": "Minta Nomi ubah atau bangun fitur…",
+                  "fontSize": 13,
+                  "fontWeight": "400",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text-3"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "chat-11-empty-cta",
+          "type": "frame",
+          "name": "Primary CTA",
+          "width": "fill_container",
+          "height": 44,
+          "fill": "$nv-accent",
+          "cornerRadius": 8,
+          "layout": "horizontal",
+          "padding": [
+            12,
+            16,
+            12,
+            16
+          ],
+          "children": [
+            {
+              "id": "chat-11-empty-cta-label",
+              "type": "text",
+              "name": "Primary CTA label",
+              "content": "Start now",
+              "fontSize": 14,
+              "fontWeight": "600",
+              "fontFamily": "Geist",
+              "fill": "$nv-accent-ink"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chat-11-error",
+      "type": "frame",
+      "name": "CHAT-11 / Error",
+      "x": 503,
+      "y": 860,
+      "width": 393,
+      "height": 740,
+      "fill": "$nv-bg",
+      "stroke": {
+        "fill": "$nv-border-strong",
+        "thickness": 1
+      },
+      "cornerRadius": 36,
+      "layout": "vertical",
+      "gap": 16,
+      "padding": [
+        48,
+        20,
+        24,
+        20
+      ],
+      "children": [
+        {
+          "id": "chat-11-error-bar",
+          "type": "frame",
+          "name": "Top bar",
+          "width": "fill_container",
+          "height": 36,
+          "fill": "$nv-rail",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1
+          },
+          "cornerRadius": 10,
+          "layout": "horizontal",
+          "padding": [
+            8,
+            12,
+            8,
+            12
+          ],
+          "children": [
+            {
+              "id": "chat-11-error-eyebrow",
+              "type": "text",
+              "name": "Route label",
+              "content": "CHAT-11 · Error",
+              "fontSize": 11,
+              "fontWeight": "600",
+              "fontFamily": "Geist Mono",
+              "fill": "$nv-text-3"
+            }
+          ]
+        },
+        {
+          "id": "chat-11-error-heading",
+          "type": "text",
+          "name": "Screen heading",
+          "content": "Recoverable error",
+          "fontSize": 20,
+          "fontWeight": "600",
+          "fontFamily": "Geist",
+          "fill": "$nv-text"
+        },
+        {
+          "id": "chat-11-error-card",
+          "type": "frame",
+          "name": "Main surface card",
+          "width": "fill_container",
+          "height": 390,
+          "fill": "$nv-danger-soft",
+          "stroke": {
+            "fill": "$nv-danger",
+            "thickness": 1
+          },
+          "cornerRadius": 14,
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            18,
+            18,
+            18,
+            18
+          ],
+          "children": [
+            {
+              "id": "chat-11-error-badge",
+              "type": "frame",
+              "name": "State badge",
+              "width": 158,
+              "height": 24,
+              "fill": "$nv-danger",
+              "cornerRadius": 999,
+              "layout": "horizontal",
+              "padding": [
+                4,
+                10,
+                4,
+                10
+              ],
+              "children": [
+                {
+                  "id": "chat-11-error-badge-txt",
+                  "type": "text",
+                  "name": "State label",
+                  "content": "Error recovery",
+                  "fontSize": 11,
+                  "fontWeight": "600",
+                  "fontFamily": "Geist Mono",
+                  "fill": "$nv-accent-ink"
+                }
+              ]
+            },
+            {
+              "id": "chat-11-error-body",
+              "type": "text",
+              "name": "State description",
+              "content": "`RunStateCard` (`failed`, `quota`, `boundary`, `stopped`) with plain human headline, concise detail, and primary recovery CTA — zero raw error codes.",
+              "fontSize": 13,
+              "fontWeight": "400",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2"
+            },
+            {
+              "id": "chat-11-error-err-banner",
+              "type": "frame",
+              "name": "Error StateBanner",
+              "width": "fill_container",
+              "height": 88,
+              "fill": "$nv-danger-soft",
+              "stroke": {
+                "fill": "$nv-danger",
+                "thickness": 1
+              },
+              "cornerRadius": 10,
+              "layout": "vertical",
+              "gap": 4,
+              "padding": [
+                12,
+                14,
+                12,
+                14
+              ],
+              "children": [
+                {
+                  "id": "chat-11-error-err-t",
+                  "type": "text",
+                  "name": "Error heading",
+                  "content": "Aksi belum berhasil",
+                  "fontSize": 13,
+                  "fontWeight": "600",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-danger"
+                },
+                {
+                  "id": "chat-11-error-err-d",
+                  "type": "text",
+                  "name": "Error detail",
+                  "content": "Periksa koneksi atau data yang dimasukkan, lalu coba lagi.",
+                  "fontSize": 12,
+                  "fontWeight": "400",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text-2"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "chat-11-error-cta",
+          "type": "frame",
+          "name": "Primary CTA",
+          "width": "fill_container",
+          "height": 44,
+          "fill": "$nv-accent",
+          "cornerRadius": 8,
+          "layout": "horizontal",
+          "padding": [
+            12,
+            16,
+            12,
+            16
+          ],
+          "children": [
+            {
+              "id": "chat-11-error-cta-label",
+              "type": "text",
+              "name": "Primary CTA label",
+              "content": "Try again",
+              "fontSize": 14,
+              "fontWeight": "600",
+              "fontFamily": "Geist",
+              "fill": "$nv-accent-ink"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "storyId": "CHAT-11",
+    "route": "/(app)/chat/[id]",
+    "sections": [
+      {
+        "id": "chat-11-happy",
+        "title": "Understand when a reply fails or stops",
+        "description": "As a builder, I want a partial error, a stop, a provider outage or running out of credits mid-reply to be explained in plain words with the next step, so that I never guess what happened.",
+        "frameIds": [
+          "chat-11-step-1",
+          "chat-11-step-2",
+          "chat-11-step-3"
+        ]
+      },
+      {
+        "id": "chat-11-states",
+        "title": "Empty & error recovery",
+        "frameIds": [
+          "chat-11-empty",
+          "chat-11-error"
+        ]
+      }
+    ],
+    "frames": {
+      "chat-11-step-1": {
+        "state": "populated",
+        "viewport": "mobile",
+        "theme": "dark",
+        "platform": "web",
+        "liveRoute": "/chat/[id]"
+      },
+      "chat-11-step-2": {
+        "state": "loading",
+        "viewport": "mobile",
+        "theme": "dark",
+        "platform": "web",
+        "liveRoute": "/chat/[id]"
+      },
+      "chat-11-step-3": {
+        "state": "populated",
+        "viewport": "mobile",
+        "theme": "dark",
+        "platform": "web",
+        "liveRoute": "/chat/[id]"
+      },
+      "chat-11-empty": {
+        "state": "empty",
+        "viewport": "mobile",
+        "theme": "dark",
+        "platform": "web",
+        "liveRoute": "/chat/[id]"
+      },
+      "chat-11-error": {
+        "state": "error",
+        "viewport": "mobile",
+        "theme": "dark",
+        "platform": "web",
+        "liveRoute": "/chat/[id]"
+      }
+    },
+    "edges": [
+      {
+        "id": "chat-11-e1",
+        "fromFrameId": "chat-11-step-1",
+        "fromNodeId": "chat-11-step-1-cta",
+        "toFrameId": "chat-11-step-2",
+        "fromSide": "right",
+        "toSide": "left",
+        "label": "Continue",
+        "kind": "happy"
+      },
+      {
+        "id": "chat-11-e2",
+        "fromFrameId": "chat-11-step-2",
+        "fromNodeId": "chat-11-step-2-cta",
+        "toFrameId": "chat-11-step-3",
+        "fromSide": "right",
+        "toSide": "left",
+        "label": "Confirm",
+        "kind": "happy"
+      },
+      {
+        "id": "chat-11-e3",
+        "fromFrameId": "chat-11-step-2",
+        "toFrameId": "chat-11-error",
+        "fromSide": "bottom",
+        "toSide": "top",
+        "label": "Request fails",
+        "kind": "error"
+      },
+      {
+        "id": "chat-11-e4",
+        "fromFrameId": "chat-11-error",
+        "toFrameId": "chat-11-step-2",
+        "fromSide": "left",
+        "toSide": "bottom",
+        "label": "Retry",
+        "kind": "branch"
+      },
+      {
+        "id": "chat-11-e5",
+        "fromFrameId": "chat-11-empty",
+        "toFrameId": "chat-11-step-1",
+        "fromSide": "top",
+        "toSide": "bottom",
+        "label": "First action",
+        "kind": "branch"
+      }
+    ]
+  }
+}

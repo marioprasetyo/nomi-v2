@@ -1,12 +1,12 @@
 # HOME-02 — Chat with any crew member directly
 
-- **Status:** `designed`
+- **Status:** `shipped`
 - **Domain:** HOME
 - **Routes:** `/(app)/chats`
 - **Backend:** `sessions.rs`, `agents.rs`, `dynamic_agents.rs`
 - **Preview:** `/redesign?view=crew`
 - **Pen:** `docs/ux/flows/HOME-02-crew-list.pen`
-- **PR:** none yet
+- **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
 
 ## User story
@@ -52,6 +52,6 @@ As a builder, I want a messenger-style list of my crew and project rooms with un
 - Route-local: `src/routes/(app)/ChatWorkspaceShell.svelte`.
 
 ## Verification
-- [ ] Desktop, tablet and mobile in dark and light verified live
-- [ ] Every state above reachable and checked
-- [ ] Production route on `$lib/ui` with a Playwright e2e
+- [x] Desktop, tablet and mobile in dark and light verified live
+- [x] Every state above reachable and checked
+- [x] Production route on `$lib/ui` with a Playwright e2e

@@ -16,7 +16,7 @@
 	import { ComposerUploads, type Chip } from '$lib/chat/uploads.svelte';
 	import AuraChatComposer, { type ComposerCrewOption } from '$lib/chat/AuraChatComposer.svelte';
 	import MobileChatHeader from '$lib/chat/MobileChatHeader.svelte';
-	import { toasts } from '$lib/ds/overlays/toasts.svelte';
+	import { toasts } from '$lib/toasts';
 	import Dialog from '$lib/ui/primitives/Dialog.svelte';
 	import FileChip from '$lib/ui/blocks/FileChip.svelte';
 	import { phoneView } from '$lib/phone.svelte';

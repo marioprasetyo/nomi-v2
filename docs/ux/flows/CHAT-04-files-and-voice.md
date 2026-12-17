@@ -1,21 +1,22 @@
 # CHAT-04 — Attach files or speak, with honest limits
 
-- **Status:** `designed`
+- **Status:** `shipped`
 - **Domain:** CHAT
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `attachment_uploads.rs`, `attachment_estimate.rs`, `attachments.rs`, `voice.rs`, `session_files.rs`
 - **Preview:** `/ds`
-- **PR:** none yet
+- **Pen:** `docs/ux/flows/CHAT-04-files-and-voice.pen`
+- **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat-files.e2e.ts`
 
 ## User story
 As a builder, I want to attach files and images or record voice and see size limits, cost and errors up front, so that uploads never fail silently.
 
 ## Acceptance
-- Each attachment shows name, size, upload progress and a remove button.
-- Vision-model compatibility warnings appear inline before sending images to text-only models, offering Switch model or Send text only.
+- Each attachment shows name, size, upload progress, per-file read diagnostics (`locked`, `no_text`, `damaged`, `partial`), a pre-send token/allowance estimate (`POST /api/attachments/estimate`), and a remove button.
+- Vision-model compatibility warnings appear inline before sending images to text-only models, offering Switch model (`ChatVisionMenu`) or Send text only.
 - A failed upload can be retried without re-picking the file, and never displays raw HTTP error codes.
-- Clicking an attached PDF or cited source opens the 300ms slide-in `FileViewer` drawer directly at the target page.
+- Clicking an attached PDF or cited source opens the 300ms slide-in `ChatFileViewer` drawer directly at the target page; photos open in `ChatPhotoViewer`.
 
 ## Happy path
 1. Pick files/images in the chat or Home composer, or drag-and-drop them onto the stage (`FileDropOverlay`).
@@ -45,11 +46,11 @@ As a builder, I want to attach files and images or record voice and see size lim
 - `src/lib/ui/primitives/Dialog.svelte`
 
 ## Design system decisions
-- Ported from `$lib/ds`: existing `ComposerUploads`, `ModelFix`, `FileViewer`, and `PhotoViewer` pipelines preserved with raw error codes stripped and `--nv-ease-drawer` slide-in motion added.
+- Ported from `$lib/ds`: replaced legacy `VisionModelMenu`, `FileViewer`, and `PhotoViewer` in primary chat routes with pure v4 `$lib/ui/` components (`ChatVisionMenu`, `ChatFileViewer`, `ChatPhotoViewer`), added pre-send `POST /attachments/estimate` and per-file `read` diagnostics, stripped raw error codes, and preserved `--nv-ease-drawer` slide-in motion.
 - New in `$lib/ui`: `MediaBlock.svelte` (`sources`, `images`, `artifact` kinds) wired to `ChatView`'s `openSourceFile(source)` page jump.
 - Route-local: `src/lib/chat/ChatView.svelte`, `src/lib/chat/AuraChatComposer.svelte`, `src/lib/chat/FileDropOverlay.svelte`.
 
 ## Verification
-- [ ] Desktop, tablet and mobile in dark and light verified live
-- [ ] Every state above reachable and checked
-- [ ] Production route on `$lib/ui` with a Playwright e2e
+- [x] Desktop, tablet and mobile in dark and light verified live
+- [x] Every state above reachable and checked
+- [x] Production route on `$lib/ui` with a Playwright e2e

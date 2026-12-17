@@ -20,7 +20,7 @@
 	import { page } from '$app/state';
 	import { m } from '$lib/paraglide/messages';
 	import type { CrewId } from '$lib/ds/agents/crew';
-	import type { AgentShapeName, AgentTone } from '$lib/ds/agents/shapes';
+	import type { AgentShapeName, AgentTone } from '$lib/agentShapes';
 	import Mascot from '$lib/ds/agents/Mascot.svelte';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
 	import { longPress } from '$lib/longPress';

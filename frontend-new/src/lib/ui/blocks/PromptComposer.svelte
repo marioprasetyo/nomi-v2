@@ -30,6 +30,7 @@
 		enterSends?: boolean;
 		clearOnSubmit?: boolean;
 		showVoice?: boolean;
+		voiceState?: 'idle' | 'listening';
 		attached?: string[];
 		models?: ModelOption[];
 		modelsLoading?: boolean;
@@ -39,8 +40,11 @@
 		modelLabels?: ModelPickerLabels;
 		textarea?: HTMLTextAreaElement;
 		header?: Snippet;
+		actions?: Snippet;
 		onattach?: () => void;
 		onvoice?: () => void;
+		oninput?: () => void;
+		onkeydown?: (event: KeyboardEvent) => void;
 		onManageKeys?: () => void;
 		onsubmit?: (payload: { text: string; mode: ComposerMode }) => void;
 	};
@@ -54,6 +58,7 @@
 		enterSends = true,
 		clearOnSubmit = true,
 		showVoice = true,
+		voiceState = 'idle',
 		attached = $bindable<string[]>([]),
 		models,
 		modelsLoading = false,
@@ -63,8 +68,11 @@
 		modelLabels,
 		textarea = $bindable<HTMLTextAreaElement | undefined>(),
 		header,
+		actions,
 		onattach,
 		onvoice,
+		oninput,
+		onkeydown: onKeyDownProp,
 		onManageKeys,
 		onsubmit,
 	}: Props = $props();
@@ -87,6 +95,8 @@
 	}
 
 	function onkeydown(event: KeyboardEvent) {
+		onKeyDownProp?.(event);
+		if (event.defaultPrevented) return;
 		if (event.key === 'Enter' && !event.shiftKey && (enterSends || event.metaKey || event.ctrlKey)) {
 			event.preventDefault();
 			handleSubmit();
@@ -125,6 +135,7 @@
 			bind:value
 			rows={compact ? 2 : 3}
 			enterkeyhint="send"
+			{oninput}
 			{onkeydown}
 			placeholder={labels.placeholder ?? 'Ask Nomi anything, attach receipts for Dana, or describe an app to build…'}
 			aria-label={labels.ariaLabel ?? 'Prompt'}
@@ -190,8 +201,18 @@
 					{onManageKeys}
 				/>
 				<div class="pc-actions">
+					{#if actions}
+						{@render actions()}
+					{/if}
 					{#if showVoice}
-						<button type="button" class="pc-mic" aria-label={labels.voiceAria ?? 'Voice input'} onclick={() => onvoice?.()}>
+						<button
+							type="button"
+							class="pc-mic"
+							data-listening={voiceState === 'listening' ? 'true' : undefined}
+							aria-pressed={voiceState === 'listening'}
+							aria-label={labels.voiceAria ?? 'Voice input'}
+							onclick={() => onvoice?.()}
+						>
 							<Icon icon={Mic} size={14} />
 						</button>
 					{/if}
@@ -394,6 +415,11 @@
 
 	.pc-mic:active {
 		transform: scale(0.95);
+	}
+
+	.pc-mic[data-listening='true'] {
+		background: var(--nv-accent-soft);
+		color: var(--nv-accent-text);
 	}
 
 	@media (hover: hover) and (pointer: fine) {

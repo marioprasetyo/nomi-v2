@@ -3,10 +3,10 @@
 	import { Check, History, RotateCcw, Shield, Trash2 } from '@lucide/svelte';
 	import { goto, invalidate } from '$app/navigation';
 	import type { CrewId } from '$lib/ds/agents/crew';
-	import type { AgentShapeName, AgentTone } from '$lib/ds/agents/shapes';
+	import type { AgentShapeName, AgentTone } from '$lib/agentShapes';
 	import Mascot from '$lib/ds/agents/Mascot.svelte';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
-	import { toasts } from '$lib/ds/overlays/toasts.svelte';
+	import { toasts } from '$lib/toasts';
 	import { forgetAgentDmKey, forgetAgentDmSession } from '$lib/chat/dmThreads';
 	import Badge from '$lib/ui/primitives/Badge.svelte';
 	import Button from '$lib/ui/primitives/Button.svelte';

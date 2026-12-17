@@ -1,20 +1,21 @@
 # CHAT-08 — Share a read-only chat link
 
-- **Status:** `designed`
+- **Status:** `shipped`
 - **Domain:** CHAT
 - **Routes:** `/(app)/chat/[id]`, `/shared/[token]`
 - **Backend:** `shares.rs`
 - **Preview:** `/ds`
-- **PR:** none yet
+- **Pen:** `docs/ux/flows/CHAT-08-share-a-chat.pen`
+- **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat-share.e2e.ts`
 
 ## User story
 As a builder, I want to share a read-only link to a chat and choose whether attached files are included, so that I can show work to a client safely.
 
 ## Acceptance
-- Sharing states who can view the link (`Anyone with link` or `Signed-in people`) and lets the owner copy or turn off the link immediately.
-- A revoked or expired link renders a clear recovery card on `/shared/[token]` without exposing raw HTTP status numbers.
-- The shared page renders cleanly on desktop and mobile with `[data-nv-root]` v4 tokens, read-only badge, crew mascots, and zero sign-in wall for public links.
+- Sharing (`ChatShareDialog`) states who can view the link (`Anyone with link` or `Signed-in people`), supports `Include files` (`files_open`, guarded off while `Hide amounts and names` is enabled), and lets the owner copy or turn off the link immediately from either the chat or the `/shared/[token]` owner banner (with view count).
+- A revoked or expired link renders a clear recovery card on `/shared/[token]` without exposing raw HTTP status numbers; viewers can also flag abuse via the v4 `"Report this page"` dialog (`POST /api/shared/:token/report`).
+- The shared page renders cleanly on desktop and mobile with `[data-nv-root]` v4 tokens, read-only badge, crew mascots, open or private file chips, and zero sign-in wall for public links.
 
 ## Happy path
 1. Click Share in the `/(app)/chat/[id]` desktop header or mobile Chat options sheet.
@@ -48,6 +49,6 @@ As a builder, I want to share a read-only link to a chat and choose whether atta
 - Route-local: `src/routes/shared/[token]/+page.svelte`.
 
 ## Verification
-- [ ] Desktop, tablet and mobile in dark and light verified live
-- [ ] Every state above reachable and checked
-- [ ] Production route on `$lib/ui` with a Playwright e2e
+- [x] Desktop, tablet and mobile in dark and light verified live
+- [x] Every state above reachable and checked
+- [x] Production route on `$lib/ui` with a Playwright e2e

@@ -19,7 +19,7 @@
 	} from '@lucide/svelte';
 	import { m } from '$lib/paraglide/messages';
 	import type { CrewId } from '$lib/ds/agents/crew';
-	import type { AgentShapeName, AgentTone } from '$lib/ds/agents/shapes';
+	import type { AgentShapeName, AgentTone } from '$lib/agentShapes';
 	import type { ChatAction } from '$lib/chat/header.svelte';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
 	import Mascot from '$lib/ds/agents/Mascot.svelte';

@@ -22,7 +22,7 @@
 	import type { ThinkingLevel } from '$lib/adapters/api';
 	import { mentionOptions, modelMenu, starters } from '$lib/adapters/chat';
 	import { CREW, type CrewId } from '$lib/ds/agents/crew';
-	import type { AgentShapeName, AgentTone } from '$lib/ds/agents/shapes';
+	import type { AgentShapeName, AgentTone } from '$lib/agentShapes';
 	import Mascot from '$lib/ds/agents/Mascot.svelte';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
 	import { chatList, isWorking, type ChatListRow as Row } from '$lib/chat/chatList';
@@ -48,7 +48,7 @@
 	import { blockedReason, composeMessage, extensionOf, formatBytes, kindLabel, progressParts } from '$lib/chat/attachments';
 	import { ComposerUploads, type Chip } from '$lib/chat/uploads.svelte';
 	import AuraChatComposer from '$lib/chat/AuraChatComposer.svelte';
-	import { toasts } from '$lib/ds/overlays/toasts.svelte';
+	import { toasts } from '$lib/toasts';
 	import { longPress } from '$lib/longPress';
 	import { phoneView } from '$lib/phone.svelte';
 	import Button from '$lib/ui/primitives/Button.svelte';

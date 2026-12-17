@@ -27,7 +27,7 @@
 	import { m } from '$lib/paraglide/messages';
 	import type { Recent } from '$lib/adapters/shell';
 	import type { CrewId } from '$lib/ds/agents/crew';
-	import type { AgentShapeName, AgentTone } from '$lib/ds/agents/shapes';
+	import type { AgentShapeName, AgentTone } from '$lib/agentShapes';
 	import { chatHeader } from '$lib/chat/header.svelte';
 	import {
 		GROUPS_CHANGED_EVENT,
@@ -41,8 +41,8 @@
 		togglePinnedAgent,
 		togglePinnedGroup,
 	} from '$lib/chat/dmThreads';
-	import { toasts } from '$lib/ds/overlays/toasts.svelte';
-	import { getThemeContext } from '$lib/ds/chrome/themeContext';
+	import { toasts } from '$lib/toasts';
+	import { getThemeContext } from '$lib/themeContext';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
 	import Mascot from '$lib/ds/agents/Mascot.svelte';
 	import { searchGroups, type SearchGroup, type SearchHit } from '$lib/search';

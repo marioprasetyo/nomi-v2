@@ -13,11 +13,13 @@
 		scope: 'reply' | 'chat';
 		mask: boolean;
 		anyone: boolean;
+		files_open?: boolean;
 	};
 
 	type Props = {
 		open: boolean;
 		canReply?: boolean;
+		hasFiles?: boolean;
 		phone?: boolean;
 		preview: { agent: CrewId; name: string; time: string; excerpt: string };
 		chatMessages: number;
@@ -33,6 +35,7 @@
 	let {
 		open = $bindable(false),
 		canReply = true,
+		hasFiles = false,
 		phone = false,
 		preview,
 		chatMessages,
@@ -96,9 +99,28 @@
 				<Switch
 					checked={settings.mask}
 					label={m.share_mask()}
-					onchange={(mask) => onchange({ ...settings, mask })}
+					onchange={(mask) => onchange({ ...settings, mask, files_open: mask ? false : Boolean(settings.files_open) })}
 				/>
 			</div>
+
+			{#if hasFiles}
+				<div class="csd-row">
+					<div class="csd-row-copy">
+						<span class="csd-row-title">Include files</span>
+						<span class="csd-row-sub">
+							{settings.mask
+								? 'Turn off Hide amounts and names to include files.'
+								: 'Viewers can open and download files in this chat.'}
+						</span>
+					</div>
+					<Switch
+						checked={Boolean(settings.files_open) && !settings.mask}
+						disabled={settings.mask}
+						label="Include files"
+						onchange={(files_open) => onchange({ ...settings, files_open: settings.mask ? false : files_open })}
+					/>
+				</div>
+			{/if}
 
 			<div class="csd-row">
 				<div class="csd-row-copy">
