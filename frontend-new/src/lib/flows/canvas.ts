@@ -120,12 +120,30 @@ function paintNode(
 		ctx.font = `${fontWeight} ${fontSize}px ${family}`;
 		ctx.fillStyle = fill ?? (theme === 'dark' ? '#F2F2F5' : '#1A1A1E');
 		ctx.textBaseline = 'top';
-		const availW = Math.max(40, maxRight - b.x);
-		const maxW = b.width > 12 ? Math.min(b.width, availW) : availW;
+		const availW = Math.max(8, maxRight - b.x);
+		const maxW = b.width > 1 ? Math.min(b.width, availW) : availW;
 		const lines = wrapTextLines(ctx, node.text || '', maxW);
 		const lineH = Math.round(fontSize * 1.42);
+		const totalH = Math.max(fontSize, (lines.length - 1) * lineH + fontSize);
+		const boxW = b.width > 1 ? b.width : maxW;
+		let drawX = b.x;
+		if (node.textAlignHorizontal === 'CENTER') {
+			ctx.textAlign = 'center';
+			drawX = b.x + boxW / 2;
+		} else if (node.textAlignHorizontal === 'RIGHT') {
+			ctx.textAlign = 'right';
+			drawX = b.x + boxW;
+		} else {
+			ctx.textAlign = 'left';
+		}
+		let startY = b.y;
+		if (node.textAlignVertical === 'CENTER' && b.height > totalH) {
+			startY = b.y + (b.height - totalH) / 2;
+		} else if (node.textAlignVertical === 'BOTTOM' && b.height > totalH) {
+			startY = b.y + (b.height - totalH);
+		}
 		for (let i = 0; i < lines.length; i++) {
-			ctx.fillText(lines[i], b.x, b.y + i * lineH);
+			ctx.fillText(lines[i], drawX, startY + i * lineH);
 		}
 		ctx.restore();
 		return;
@@ -181,7 +199,7 @@ function paintNode(
 			ctx.clip();
 		}
 
-		const padRight = typeof node.paddingRight === 'number' && node.paddingRight > 0 ? node.paddingRight : depth === 0 ? 20 : 14;
+		const padRight = typeof node.paddingRight === 'number' ? node.paddingRight : depth === 0 ? 20 : 0;
 		const childMaxRight = Math.min(maxRight, b.x + b.width - padRight);
 		for (const child of graph.getChildren(node.id)) {
 			paintNode(ctx, graph, child, depth + 1, theme, childMaxRight);

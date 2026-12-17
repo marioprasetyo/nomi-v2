@@ -68,1059 +68,2471 @@
   },
   "children": [
     {
-      "id": "auth-05-step-1",
+      "id": "auth05-d-out",
       "type": "frame",
-      "name": "AUTH-05 / 1 · Entry",
+      "name": "AUTH-05 / 1 · Invite (Signed out)",
       "x": 0,
       "y": 0,
-      "width": 393,
-      "height": 740,
+      "width": 1280,
+      "height": 800,
       "fill": "$nv-bg",
       "stroke": {
         "fill": "$nv-border-strong",
-        "thickness": 1
+        "thickness": 1,
+        "align": "inside"
       },
-      "cornerRadius": 36,
-      "layout": "vertical",
-      "gap": 16,
-      "padding": [
-        48,
-        20,
-        24,
-        20
-      ],
+      "cornerRadius": 16,
+      "layout": "none",
+      "clip": true,
       "children": [
         {
-          "id": "auth-05-step-1-bar",
-          "type": "frame",
-          "name": "Top bar",
-          "width": "fill_container",
-          "height": 36,
-          "fill": "$nv-rail",
-          "stroke": {
-            "fill": "$nv-border",
-            "thickness": 1
-          },
-          "cornerRadius": 10,
-          "layout": "horizontal",
-          "padding": [
-            8,
-            12,
-            8,
-            12
-          ],
-          "children": [
-            {
-              "id": "auth-05-step-1-eyebrow",
-              "type": "text",
-              "name": "Route label",
-              "content": "AUTH-05 · Entry",
-              "fontSize": 11,
-              "fontWeight": "600",
-              "fontFamily": "Geist Mono",
-              "fill": "$nv-text-3"
-            }
-          ]
+          "id": "auth05-d-out-n1",
+          "type": "ellipse",
+          "name": "Aura glow",
+          "x": 340,
+          "y": -140,
+          "width": 600,
+          "height": 360,
+          "fill": "$nv-accent-soft",
+          "opacity": 0.16
         },
         {
-          "id": "auth-05-step-1-heading",
-          "type": "text",
-          "name": "Screen heading",
-          "content": "Join a workspace from an invite",
-          "fontSize": 20,
-          "fontWeight": "600",
-          "fontFamily": "Geist",
-          "fill": "$nv-text"
-        },
-        {
-          "id": "auth-05-step-1-card",
+          "id": "auth05-d-out-n9",
           "type": "frame",
-          "name": "Main surface card",
-          "width": "fill_container",
-          "height": 390,
-          "fill": "$nv-surface",
-          "stroke": {
-            "fill": "$nv-border-strong",
-            "thickness": 1
-          },
-          "cornerRadius": 14,
-          "layout": "vertical",
-          "gap": 12,
-          "padding": [
-            18,
-            18,
-            18,
-            18
-          ],
+          "name": "Auth top bar",
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 56,
+          "layout": "none",
           "children": [
             {
-              "id": "auth-05-step-1-badge",
+              "id": "auth05-d-out-n5",
               "type": "frame",
-              "name": "State badge",
-              "width": 158,
-              "height": 24,
-              "fill": "$nv-accent-soft",
-              "cornerRadius": 999,
-              "layout": "horizontal",
-              "padding": [
-                4,
-                10,
-                4,
-                10
-              ],
+              "name": "Mascot Nomi",
+              "x": 24,
+              "y": 17,
+              "width": 22,
+              "height": 22,
+              "layout": "none",
               "children": [
                 {
-                  "id": "auth-05-step-1-badge-txt",
-                  "type": "text",
-                  "name": "State label",
-                  "content": "/invite/[code]",
-                  "fontSize": 11,
-                  "fontWeight": "600",
-                  "fontFamily": "Geist Mono",
-                  "fill": "$nv-accent"
+                  "id": "auth05-d-out-n4",
+                  "type": "frame",
+                  "name": "Nomi body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 22,
+                  "height": 22,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-out-n2",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 6,
+                      "y": 8,
+                      "width": 3,
+                      "height": 6,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-out-n3",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 13,
+                      "y": 8,
+                      "width": 3,
+                      "height": 6,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#4ADE80",
+                  "cornerRadius": 7
                 }
               ]
             },
             {
-              "id": "auth-05-step-1-body",
+              "id": "auth05-d-out-n6",
               "type": "text",
-              "name": "State description",
-              "content": "Open the invite link.",
+              "name": "Nomi",
+              "x": 54,
+              "y": 0,
+              "width": 80,
+              "height": 56,
+              "content": "Nomi",
+              "fontSize": 15,
+              "fontWeight": "600",
+              "fontFamily": "Geist",
+              "fill": "$nv-text",
+              "textAlign": "left",
+              "textAlignVertical": "center"
+            },
+            {
+              "id": "auth05-d-out-n8",
+              "type": "frame",
+              "name": "Pill EN",
+              "x": 1212,
+              "y": 14,
+              "width": 44,
+              "height": 28,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-out-n7",
+                  "type": "text",
+                  "name": "EN",
+                  "x": 6,
+                  "y": 0,
+                  "width": 32,
+                  "height": 28,
+                  "content": "EN",
+                  "fontSize": 11.5,
+                  "fontWeight": "500",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text-2",
+                  "textAlign": "center",
+                  "textAlignVertical": "center"
+                }
+              ],
+              "fill": "$nv-surface",
+              "stroke": {
+                "fill": "$nv-border",
+                "thickness": 1,
+                "align": "inside"
+              },
+              "cornerRadius": 999,
+              "clip": true
+            }
+          ]
+        },
+        {
+          "id": "auth05-d-out-n17",
+          "type": "frame",
+          "name": "AuthStep column",
+          "x": 450,
+          "y": 225,
+          "width": 380,
+          "height": 242,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-d-out-n13",
+              "type": "frame",
+              "name": "Mascot Nomi",
+              "x": 0,
+              "y": 0,
+              "width": 34,
+              "height": 34,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-out-n12",
+                  "type": "frame",
+                  "name": "Nomi body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 34,
+                  "height": 34,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-out-n10",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 11,
+                      "y": 12,
+                      "width": 4,
+                      "height": 9,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-out-n11",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 20,
+                      "y": 12,
+                      "width": 4,
+                      "height": 9,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#4ADE80",
+                  "cornerRadius": 12
+                }
+              ]
+            },
+            {
+              "id": "auth05-d-out-heading",
+              "type": "text",
+              "name": "Kamu diundang ke Nomi",
+              "x": 0,
+              "y": 48,
+              "width": 380,
+              "height": 28,
+              "content": "Kamu diundang ke Nomi",
+              "fontSize": 21,
+              "fontWeight": "600",
+              "fontFamily": "Geist",
+              "fill": "$nv-text",
+              "textAlign": "left",
+              "textAlignVertical": "top"
+            },
+            {
+              "id": "auth05-d-out-n14",
+              "type": "text",
+              "name": "Buat akun atau masuk dulu untuk ",
+              "x": 0,
+              "y": 78,
+              "width": 380,
+              "height": 38,
+              "content": "Buat akun atau masuk dulu untuk bergabung ke workspace yang mengundangmu.",
               "fontSize": 13,
               "fontWeight": "400",
               "fontFamily": "Geist",
-              "fill": "$nv-text-2"
+              "fill": "$nv-text-2",
+              "textAlign": "left",
+              "textAlignVertical": "top"
             },
             {
-              "id": "auth-05-step-1-google",
+              "id": "auth05-create",
               "type": "frame",
-              "name": "Google OAuth button",
-              "width": "fill_container",
+              "name": "Buat akun",
+              "x": 0,
+              "y": 122,
+              "width": 380,
               "height": 44,
-              "fill": "$nv-surface-2",
-              "stroke": {
-                "fill": "$nv-border-strong",
-                "thickness": 1
-              },
-              "cornerRadius": 8,
-              "layout": "horizontal",
-              "padding": [
-                12,
-                14,
-                12,
-                14
-              ],
+              "layout": "none",
               "children": [
                 {
-                  "id": "auth-05-step-1-google-txt",
+                  "id": "auth05-d-out-n15",
                   "type": "text",
-                  "name": "Google label",
-                  "content": "Lanjutkan dengan Google",
+                  "name": "Buat akun label",
+                  "x": 8,
+                  "y": 0,
+                  "width": 364,
+                  "height": 44,
+                  "content": "Buat akun",
                   "fontSize": 13,
                   "fontWeight": "600",
                   "fontFamily": "Geist",
-                  "fill": "$nv-text"
+                  "fill": "$nv-accent-ink",
+                  "textAlign": "center",
+                  "textAlignVertical": "center"
                 }
-              ]
+              ],
+              "fill": "$nv-accent",
+              "cornerRadius": 10,
+              "clip": true
             },
             {
-              "id": "auth-05-step-1-email",
+              "id": "auth05-signin",
               "type": "frame",
-              "name": "Email input",
-              "width": "fill_container",
+              "name": "Aku sudah punya akun",
+              "x": 0,
+              "y": 178,
+              "width": 380,
               "height": 44,
-              "fill": "$nv-bg",
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-out-n16",
+                  "type": "text",
+                  "name": "Aku sudah punya akun label",
+                  "x": 8,
+                  "y": 0,
+                  "width": 364,
+                  "height": 44,
+                  "content": "Aku sudah punya akun",
+                  "fontSize": 13,
+                  "fontWeight": "500",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text",
+                  "textAlign": "center",
+                  "textAlignVertical": "center"
+                }
+              ],
+              "fill": "$nv-surface",
               "stroke": {
                 "fill": "$nv-border-strong",
-                "thickness": 1
-              },
-              "cornerRadius": 8,
-              "layout": "horizontal",
-              "padding": [
-                12,
-                14,
-                12,
-                14
-              ],
-              "children": [
-                {
-                  "id": "auth-05-step-1-email-ph",
-                  "type": "text",
-                  "name": "Email value",
-                  "content": "budi@warungkopi.id",
-                  "fontSize": 13,
-                  "fontWeight": "400",
-                  "fontFamily": "Geist",
-                  "fill": "$nv-text-2"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "auth-05-step-1-cta",
-          "type": "frame",
-          "name": "Primary CTA",
-          "width": "fill_container",
-          "height": 44,
-          "fill": "$nv-accent",
-          "cornerRadius": 8,
-          "layout": "horizontal",
-          "padding": [
-            12,
-            16,
-            12,
-            16
-          ],
-          "children": [
-            {
-              "id": "auth-05-step-1-cta-label",
-              "type": "text",
-              "name": "Primary CTA label",
-              "content": "Lanjutkan dengan email",
-              "fontSize": 14,
-              "fontWeight": "600",
-              "fontFamily": "Geist",
-              "fill": "$nv-accent-ink"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "auth-05-step-2",
-      "type": "frame",
-      "name": "AUTH-05 / 2 · Active",
-      "x": 503,
-      "y": 0,
-      "width": 393,
-      "height": 740,
-      "fill": "$nv-bg",
-      "stroke": {
-        "fill": "$nv-border-strong",
-        "thickness": 1
-      },
-      "cornerRadius": 36,
-      "layout": "vertical",
-      "gap": 16,
-      "padding": [
-        48,
-        20,
-        24,
-        20
-      ],
-      "children": [
-        {
-          "id": "auth-05-step-2-bar",
-          "type": "frame",
-          "name": "Top bar",
-          "width": "fill_container",
-          "height": 36,
-          "fill": "$nv-rail",
-          "stroke": {
-            "fill": "$nv-border",
-            "thickness": 1
-          },
-          "cornerRadius": 10,
-          "layout": "horizontal",
-          "padding": [
-            8,
-            12,
-            8,
-            12
-          ],
-          "children": [
-            {
-              "id": "auth-05-step-2-eyebrow",
-              "type": "text",
-              "name": "Route label",
-              "content": "AUTH-05 · Verify",
-              "fontSize": 11,
-              "fontWeight": "600",
-              "fontFamily": "Geist Mono",
-              "fill": "$nv-text-3"
-            }
-          ]
-        },
-        {
-          "id": "auth-05-step-2-heading",
-          "type": "text",
-          "name": "Screen heading",
-          "content": "Verifikasi kode 6 digit",
-          "fontSize": 20,
-          "fontWeight": "600",
-          "fontFamily": "Geist",
-          "fill": "$nv-text"
-        },
-        {
-          "id": "auth-05-step-2-card",
-          "type": "frame",
-          "name": "Main surface card",
-          "width": "fill_container",
-          "height": 390,
-          "fill": "$nv-surface",
-          "stroke": {
-            "fill": "$nv-border-strong",
-            "thickness": 1
-          },
-          "cornerRadius": 14,
-          "layout": "vertical",
-          "gap": 12,
-          "padding": [
-            18,
-            18,
-            18,
-            18
-          ],
-          "children": [
-            {
-              "id": "auth-05-step-2-badge",
-              "type": "frame",
-              "name": "State badge",
-              "width": 158,
-              "height": 24,
-              "fill": "$nv-accent-soft",
-              "cornerRadius": 999,
-              "layout": "horizontal",
-              "padding": [
-                4,
-                10,
-                4,
-                10
-              ],
-              "children": [
-                {
-                  "id": "auth-05-step-2-badge-txt",
-                  "type": "text",
-                  "name": "State label",
-                  "content": "/invite/[code]",
-                  "fontSize": 11,
-                  "fontWeight": "600",
-                  "fontFamily": "Geist Mono",
-                  "fill": "$nv-accent"
-                }
-              ]
-            },
-            {
-              "id": "auth-05-step-2-body",
-              "type": "text",
-              "name": "State description",
-              "content": "Sign in or create an account if needed (AUTH-02, AUTH-03); the invite returns.",
-              "fontSize": 13,
-              "fontWeight": "400",
-              "fontFamily": "Geist",
-              "fill": "$nv-text-2"
-            },
-            {
-              "id": "auth-05-step-2-otp-row",
-              "type": "frame",
-              "name": "OtpInput (6 digits)",
-              "width": "fill_container",
-              "height": 54,
-              "fill": "$nv-bg",
-              "stroke": {
-                "fill": "$nv-accent",
-                "thickness": 1
+                "thickness": 1,
+                "align": "inside"
               },
               "cornerRadius": 10,
-              "layout": "horizontal",
-              "padding": [
-                14,
-                16,
-                14,
-                16
-              ],
+              "clip": true
+            }
+          ]
+        },
+        {
+          "id": "auth05-d-out-n23",
+          "type": "frame",
+          "name": "Crew pill nomi",
+          "x": 368,
+          "y": 710,
+          "width": 84,
+          "height": 30,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-d-out-n21",
+              "type": "frame",
+              "name": "Mascot Nomi",
+              "x": 7,
+              "y": 7,
+              "width": 16,
+              "height": 16,
+              "layout": "none",
               "children": [
                 {
-                  "id": "auth-05-step-2-otp-val",
-                  "type": "text",
-                  "name": "OTP digits",
-                  "content": "4   8   2   9   1   0",
-                  "fontSize": 18,
-                  "fontWeight": "600",
-                  "fontFamily": "Geist Mono",
-                  "fill": "$nv-text"
+                  "id": "auth05-d-out-n20",
+                  "type": "frame",
+                  "name": "Nomi body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-out-n18",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 5,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-out-n19",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 10,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#4ADE80",
+                  "cornerRadius": 5
                 }
               ]
             },
             {
-              "id": "auth-05-step-2-resend",
+              "id": "auth05-d-out-n22",
               "type": "text",
-              "name": "Resend countdown",
-              "content": "Kirim ulang dalam 45 detik · Ganti email",
+              "name": "Nomi",
+              "x": 28,
+              "y": 0,
+              "width": 50,
+              "height": 30,
+              "content": "Nomi",
               "fontSize": 12,
-              "fontWeight": "400",
-              "fontFamily": "Geist Mono",
-              "fill": "$nv-text-3"
+              "fontWeight": "500",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2",
+              "textAlign": "left",
+              "textAlignVertical": "center"
             }
-          ]
+          ],
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1,
+            "align": "inside"
+          },
+          "cornerRadius": 999
         },
         {
-          "id": "auth-05-step-2-cta",
+          "id": "auth05-d-out-n29",
           "type": "frame",
-          "name": "Primary CTA",
-          "width": "fill_container",
-          "height": 44,
-          "fill": "$nv-accent",
-          "cornerRadius": 8,
-          "layout": "horizontal",
-          "padding": [
-            12,
-            16,
-            12,
-            16
-          ],
+          "name": "Crew pill koda",
+          "x": 460,
+          "y": 710,
+          "width": 84,
+          "height": 30,
+          "layout": "none",
           "children": [
             {
-              "id": "auth-05-step-2-cta-label",
+              "id": "auth05-d-out-n27",
+              "type": "frame",
+              "name": "Mascot Koda",
+              "x": 7,
+              "y": 7,
+              "width": 16,
+              "height": 16,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-out-n26",
+                  "type": "frame",
+                  "name": "Koda body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-out-n24",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 5,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#082F49",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-out-n25",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 10,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#082F49",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#38BDF8",
+                  "cornerRadius": 5
+                }
+              ]
+            },
+            {
+              "id": "auth05-d-out-n28",
               "type": "text",
-              "name": "Primary CTA label",
-              "content": "Verifikasi kode",
-              "fontSize": 14,
-              "fontWeight": "600",
+              "name": "Koda",
+              "x": 28,
+              "y": 0,
+              "width": 50,
+              "height": 30,
+              "content": "Koda",
+              "fontSize": 12,
+              "fontWeight": "500",
               "fontFamily": "Geist",
-              "fill": "$nv-accent-ink"
+              "fill": "$nv-text-2",
+              "textAlign": "left",
+              "textAlignVertical": "center"
             }
-          ]
+          ],
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1,
+            "align": "inside"
+          },
+          "cornerRadius": 999
+        },
+        {
+          "id": "auth05-d-out-n35",
+          "type": "frame",
+          "name": "Crew pill dana",
+          "x": 552,
+          "y": 710,
+          "width": 84,
+          "height": 30,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-d-out-n33",
+              "type": "frame",
+              "name": "Mascot Dana",
+              "x": 7,
+              "y": 7,
+              "width": 16,
+              "height": 16,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-out-n32",
+                  "type": "frame",
+                  "name": "Dana body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-out-n30",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 5,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#431407",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-out-n31",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 10,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#431407",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#FB923C",
+                  "cornerRadius": 5
+                }
+              ]
+            },
+            {
+              "id": "auth05-d-out-n34",
+              "type": "text",
+              "name": "Dana",
+              "x": 28,
+              "y": 0,
+              "width": 50,
+              "height": 30,
+              "content": "Dana",
+              "fontSize": 12,
+              "fontWeight": "500",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2",
+              "textAlign": "left",
+              "textAlignVertical": "center"
+            }
+          ],
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1,
+            "align": "inside"
+          },
+          "cornerRadius": 999
+        },
+        {
+          "id": "auth05-d-out-n41",
+          "type": "frame",
+          "name": "Crew pill sora",
+          "x": 644,
+          "y": 710,
+          "width": 84,
+          "height": 30,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-d-out-n39",
+              "type": "frame",
+              "name": "Mascot Sora",
+              "x": 7,
+              "y": 7,
+              "width": 16,
+              "height": 16,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-out-n38",
+                  "type": "frame",
+                  "name": "Sora body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-out-n36",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 5,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#3B0764",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-out-n37",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 10,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#3B0764",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#C084FC",
+                  "cornerRadius": 5
+                }
+              ]
+            },
+            {
+              "id": "auth05-d-out-n40",
+              "type": "text",
+              "name": "Sora",
+              "x": 28,
+              "y": 0,
+              "width": 50,
+              "height": 30,
+              "content": "Sora",
+              "fontSize": 12,
+              "fontWeight": "500",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2",
+              "textAlign": "left",
+              "textAlignVertical": "center"
+            }
+          ],
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1,
+            "align": "inside"
+          },
+          "cornerRadius": 999
+        },
+        {
+          "id": "auth05-d-out-n47",
+          "type": "frame",
+          "name": "Crew pill kala",
+          "x": 736,
+          "y": 710,
+          "width": 84,
+          "height": 30,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-d-out-n45",
+              "type": "frame",
+              "name": "Mascot Kala",
+              "x": 7,
+              "y": 7,
+              "width": 16,
+              "height": 16,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-out-n44",
+                  "type": "frame",
+                  "name": "Kala body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-out-n42",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 5,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#422006",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-out-n43",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 10,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#422006",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#FACC15",
+                  "cornerRadius": 5
+                }
+              ]
+            },
+            {
+              "id": "auth05-d-out-n46",
+              "type": "text",
+              "name": "Kala",
+              "x": 28,
+              "y": 0,
+              "width": 50,
+              "height": 30,
+              "content": "Kala",
+              "fontSize": 12,
+              "fontWeight": "500",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2",
+              "textAlign": "left",
+              "textAlignVertical": "center"
+            }
+          ],
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1,
+            "align": "inside"
+          },
+          "cornerRadius": 999
+        },
+        {
+          "id": "auth05-d-out-n53",
+          "type": "frame",
+          "name": "Crew pill maya",
+          "x": 828,
+          "y": 710,
+          "width": 84,
+          "height": 30,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-d-out-n51",
+              "type": "frame",
+              "name": "Mascot Maya",
+              "x": 7,
+              "y": 7,
+              "width": 16,
+              "height": 16,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-out-n50",
+                  "type": "frame",
+                  "name": "Maya body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-out-n48",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 5,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#0F172A",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-out-n49",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 10,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#0F172A",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#94A3B8",
+                  "cornerRadius": 5
+                }
+              ]
+            },
+            {
+              "id": "auth05-d-out-n52",
+              "type": "text",
+              "name": "Maya",
+              "x": 28,
+              "y": 0,
+              "width": 50,
+              "height": 30,
+              "content": "Maya",
+              "fontSize": 12,
+              "fontWeight": "500",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2",
+              "textAlign": "left",
+              "textAlignVertical": "center"
+            }
+          ],
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1,
+            "align": "inside"
+          },
+          "cornerRadius": 999
+        },
+        {
+          "id": "auth05-d-out-n54",
+          "type": "text",
+          "name": "Dengan melanjutkan, kamu menyetu",
+          "x": 340,
+          "y": 754,
+          "width": 600,
+          "height": 22,
+          "content": "Dengan melanjutkan, kamu menyetujui Ketentuan Layanan & Kebijakan Privasi Nomi.",
+          "fontSize": 12,
+          "fontWeight": "400",
+          "fontFamily": "Geist",
+          "fill": "$nv-text-3",
+          "textAlign": "center",
+          "textAlignVertical": "top"
         }
       ]
     },
     {
-      "id": "auth-05-step-3",
+      "id": "auth05-d-open",
       "type": "frame",
-      "name": "AUTH-05 / 3 · Complete",
-      "x": 1006,
+      "name": "AUTH-05 / 2 · Accept workspace invite",
+      "x": 1460,
       "y": 0,
-      "width": 393,
-      "height": 740,
+      "width": 1280,
+      "height": 800,
       "fill": "$nv-bg",
       "stroke": {
         "fill": "$nv-border-strong",
-        "thickness": 1
+        "thickness": 1,
+        "align": "inside"
       },
-      "cornerRadius": 36,
-      "layout": "vertical",
-      "gap": 16,
-      "padding": [
-        48,
-        20,
-        24,
-        20
-      ],
+      "cornerRadius": 16,
+      "layout": "none",
+      "clip": true,
       "children": [
         {
-          "id": "auth-05-step-3-bar",
-          "type": "frame",
-          "name": "Top bar",
-          "width": "fill_container",
-          "height": 36,
-          "fill": "$nv-rail",
-          "stroke": {
-            "fill": "$nv-border",
-            "thickness": 1
-          },
-          "cornerRadius": 10,
-          "layout": "horizontal",
-          "padding": [
-            8,
-            12,
-            8,
-            12
-          ],
-          "children": [
-            {
-              "id": "auth-05-step-3-eyebrow",
-              "type": "text",
-              "name": "Route label",
-              "content": "AUTH-05 · Populated",
-              "fontSize": 11,
-              "fontWeight": "600",
-              "fontFamily": "Geist Mono",
-              "fill": "$nv-text-3"
-            }
-          ]
+          "id": "auth05-d-open-n1",
+          "type": "ellipse",
+          "name": "Aura glow",
+          "x": 340,
+          "y": -140,
+          "width": 600,
+          "height": 360,
+          "fill": "$nv-accent-soft",
+          "opacity": 0.16
         },
         {
-          "id": "auth-05-step-3-heading",
-          "type": "text",
-          "name": "Screen heading",
-          "content": "Akun siap digunakan",
-          "fontSize": 20,
-          "fontWeight": "600",
-          "fontFamily": "Geist",
-          "fill": "$nv-text"
-        },
-        {
-          "id": "auth-05-step-3-card",
+          "id": "auth05-d-open-n9",
           "type": "frame",
-          "name": "Main surface card",
-          "width": "fill_container",
-          "height": 390,
-          "fill": "$nv-surface",
-          "stroke": {
-            "fill": "$nv-border-strong",
-            "thickness": 1
-          },
-          "cornerRadius": 14,
-          "layout": "vertical",
-          "gap": 12,
-          "padding": [
-            18,
-            18,
-            18,
-            18
-          ],
+          "name": "Auth top bar",
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 56,
+          "layout": "none",
           "children": [
             {
-              "id": "auth-05-step-3-badge",
+              "id": "auth05-d-open-n5",
               "type": "frame",
-              "name": "State badge",
-              "width": 158,
-              "height": 24,
-              "fill": "$nv-accent-soft",
-              "cornerRadius": 999,
-              "layout": "horizontal",
-              "padding": [
-                4,
-                10,
-                4,
-                10
-              ],
+              "name": "Mascot Nomi",
+              "x": 24,
+              "y": 17,
+              "width": 22,
+              "height": 22,
+              "layout": "none",
               "children": [
                 {
-                  "id": "auth-05-step-3-badge-txt",
-                  "type": "text",
-                  "name": "State label",
-                  "content": "/invite/[code]",
-                  "fontSize": 11,
-                  "fontWeight": "600",
-                  "fontFamily": "Geist Mono",
-                  "fill": "$nv-accent"
+                  "id": "auth05-d-open-n4",
+                  "type": "frame",
+                  "name": "Nomi body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 22,
+                  "height": 22,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-open-n2",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 6,
+                      "y": 8,
+                      "width": 3,
+                      "height": 6,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-open-n3",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 13,
+                      "y": 8,
+                      "width": 3,
+                      "height": 6,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#4ADE80",
+                  "cornerRadius": 7
                 }
               ]
             },
             {
-              "id": "auth-05-step-3-body",
+              "id": "auth05-d-open-n6",
               "type": "text",
-              "name": "State description",
-              "content": "\"Gabung ke {org}\" (or \"Gabung dan buka {project}\") opens the workspace.",
+              "name": "Nomi",
+              "x": 54,
+              "y": 0,
+              "width": 80,
+              "height": 56,
+              "content": "Nomi",
+              "fontSize": 15,
+              "fontWeight": "600",
+              "fontFamily": "Geist",
+              "fill": "$nv-text",
+              "textAlign": "left",
+              "textAlignVertical": "center"
+            },
+            {
+              "id": "auth05-d-open-n8",
+              "type": "frame",
+              "name": "Pill EN",
+              "x": 1212,
+              "y": 14,
+              "width": 44,
+              "height": 28,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-open-n7",
+                  "type": "text",
+                  "name": "EN",
+                  "x": 6,
+                  "y": 0,
+                  "width": 32,
+                  "height": 28,
+                  "content": "EN",
+                  "fontSize": 11.5,
+                  "fontWeight": "500",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text-2",
+                  "textAlign": "center",
+                  "textAlignVertical": "center"
+                }
+              ],
+              "fill": "$nv-surface",
+              "stroke": {
+                "fill": "$nv-border",
+                "thickness": 1,
+                "align": "inside"
+              },
+              "cornerRadius": 999,
+              "clip": true
+            }
+          ]
+        },
+        {
+          "id": "auth05-d-open-n23",
+          "type": "frame",
+          "name": "AuthStep column",
+          "x": 450,
+          "y": 183,
+          "width": 380,
+          "height": 326,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-d-open-n13",
+              "type": "frame",
+              "name": "Mascot Nomi",
+              "x": 0,
+              "y": 0,
+              "width": 34,
+              "height": 34,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-open-n12",
+                  "type": "frame",
+                  "name": "Nomi body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 34,
+                  "height": 34,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-open-n10",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 11,
+                      "y": 12,
+                      "width": 4,
+                      "height": 9,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-open-n11",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 20,
+                      "y": 12,
+                      "width": 4,
+                      "height": 9,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#4ADE80",
+                  "cornerRadius": 12
+                }
+              ]
+            },
+            {
+              "id": "auth05-d-open-heading",
+              "type": "text",
+              "name": "Gabung ke Warung Kopi Team",
+              "x": 0,
+              "y": 48,
+              "width": 380,
+              "height": 28,
+              "content": "Gabung ke Warung Kopi Team",
+              "fontSize": 21,
+              "fontWeight": "600",
+              "fontFamily": "Geist",
+              "fill": "$nv-text",
+              "textAlign": "left",
+              "textAlignVertical": "top"
+            },
+            {
+              "id": "auth05-d-open-n14",
+              "type": "text",
+              "name": "Siti Rahma mengundangmu ke Warun",
+              "x": 0,
+              "y": 78,
+              "width": 380,
+              "height": 38,
+              "content": "Siti Rahma mengundangmu ke Warung Kopi Team sebagai Anggota.",
               "fontSize": 13,
               "fontWeight": "400",
               "fontFamily": "Geist",
-              "fill": "$nv-text-2"
+              "fill": "$nv-text-2",
+              "textAlign": "left",
+              "textAlignVertical": "top"
             },
             {
-              "id": "auth-05-step-3-google",
+              "id": "auth05-d-open-n19",
               "type": "frame",
-              "name": "Google OAuth button",
-              "width": "fill_container",
-              "height": 44,
-              "fill": "$nv-surface-2",
-              "stroke": {
-                "fill": "$nv-border-strong",
-                "thickness": 1
-              },
-              "cornerRadius": 8,
-              "layout": "horizontal",
-              "padding": [
-                12,
-                14,
-                12,
-                14
-              ],
+              "name": "Container",
+              "x": 0,
+              "y": 122,
+              "width": 380,
+              "height": 72,
+              "layout": "none",
               "children": [
                 {
-                  "id": "auth-05-step-3-google-txt",
-                  "type": "text",
-                  "name": "Google label",
-                  "content": "Lanjutkan dengan Google",
-                  "fontSize": 13,
-                  "fontWeight": "600",
-                  "fontFamily": "Geist",
-                  "fill": "$nv-text"
-                }
-              ]
-            },
-            {
-              "id": "auth-05-step-3-email",
-              "type": "frame",
-              "name": "Email input",
-              "width": "fill_container",
-              "height": 44,
-              "fill": "$nv-bg",
-              "stroke": {
-                "fill": "$nv-border-strong",
-                "thickness": 1
-              },
-              "cornerRadius": 8,
-              "layout": "horizontal",
-              "padding": [
-                12,
-                14,
-                12,
-                14
-              ],
-              "children": [
-                {
-                  "id": "auth-05-step-3-email-ph",
-                  "type": "text",
-                  "name": "Email value",
-                  "content": "budi@warungkopi.id",
-                  "fontSize": 13,
-                  "fontWeight": "400",
-                  "fontFamily": "Geist",
-                  "fill": "$nv-text-2"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "auth-05-step-3-cta",
-          "type": "frame",
-          "name": "Primary CTA",
-          "width": "fill_container",
-          "height": 44,
-          "fill": "$nv-accent",
-          "cornerRadius": 8,
-          "layout": "horizontal",
-          "padding": [
-            12,
-            16,
-            12,
-            16
-          ],
-          "children": [
-            {
-              "id": "auth-05-step-3-cta-label",
-              "type": "text",
-              "name": "Primary CTA label",
-              "content": "Open result",
-              "fontSize": 14,
-              "fontWeight": "600",
-              "fontFamily": "Geist",
-              "fill": "$nv-accent-ink"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "auth-05-empty",
-      "type": "frame",
-      "name": "AUTH-05 / Empty",
-      "x": 0,
-      "y": 860,
-      "width": 393,
-      "height": 740,
-      "fill": "$nv-bg",
-      "stroke": {
-        "fill": "$nv-border-strong",
-        "thickness": 1
-      },
-      "cornerRadius": 36,
-      "layout": "vertical",
-      "gap": 16,
-      "padding": [
-        48,
-        20,
-        24,
-        20
-      ],
-      "children": [
-        {
-          "id": "auth-05-empty-bar",
-          "type": "frame",
-          "name": "Top bar",
-          "width": "fill_container",
-          "height": 36,
-          "fill": "$nv-rail",
-          "stroke": {
-            "fill": "$nv-border",
-            "thickness": 1
-          },
-          "cornerRadius": 10,
-          "layout": "horizontal",
-          "padding": [
-            8,
-            12,
-            8,
-            12
-          ],
-          "children": [
-            {
-              "id": "auth-05-empty-eyebrow",
-              "type": "text",
-              "name": "Route label",
-              "content": "AUTH-05 · Empty",
-              "fontSize": 11,
-              "fontWeight": "600",
-              "fontFamily": "Geist Mono",
-              "fill": "$nv-text-3"
-            }
-          ]
-        },
-        {
-          "id": "auth-05-empty-heading",
-          "type": "text",
-          "name": "Screen heading",
-          "content": "Empty state",
-          "fontSize": 20,
-          "fontWeight": "600",
-          "fontFamily": "Geist",
-          "fill": "$nv-text"
-        },
-        {
-          "id": "auth-05-empty-card",
-          "type": "frame",
-          "name": "Main surface card",
-          "width": "fill_container",
-          "height": 390,
-          "fill": "$nv-surface",
-          "stroke": {
-            "fill": "$nv-border-strong",
-            "thickness": 1
-          },
-          "cornerRadius": 14,
-          "layout": "vertical",
-          "gap": 12,
-          "padding": [
-            18,
-            18,
-            18,
-            18
-          ],
-          "children": [
-            {
-              "id": "auth-05-empty-badge",
-              "type": "frame",
-              "name": "State badge",
-              "width": 158,
-              "height": 24,
-              "fill": "$nv-accent-soft",
-              "cornerRadius": 999,
-              "layout": "horizontal",
-              "padding": [
-                4,
-                10,
-                4,
-                10
-              ],
-              "children": [
-                {
-                  "id": "auth-05-empty-badge-txt",
-                  "type": "text",
-                  "name": "State label",
-                  "content": "Empty state",
-                  "fontSize": 11,
-                  "fontWeight": "600",
-                  "fontFamily": "Geist Mono",
-                  "fill": "$nv-accent"
-                }
-              ]
-            },
-            {
-              "id": "auth-05-empty-body",
-              "type": "text",
-              "name": "State description",
-              "content": "Signed out: \"Kamu diundang ke Nomi\" with \"Buat akun\" and \"Aku sudah punya akun\".",
-              "fontSize": 13,
-              "fontWeight": "400",
-              "fontFamily": "Geist",
-              "fill": "$nv-text-2"
-            },
-            {
-              "id": "auth-05-empty-google",
-              "type": "frame",
-              "name": "Google OAuth button",
-              "width": "fill_container",
-              "height": 44,
-              "fill": "$nv-surface-2",
-              "stroke": {
-                "fill": "$nv-border-strong",
-                "thickness": 1
-              },
-              "cornerRadius": 8,
-              "layout": "horizontal",
-              "padding": [
-                12,
-                14,
-                12,
-                14
-              ],
-              "children": [
-                {
-                  "id": "auth-05-empty-google-txt",
-                  "type": "text",
-                  "name": "Google label",
-                  "content": "Lanjutkan dengan Google",
-                  "fontSize": 13,
-                  "fontWeight": "600",
-                  "fontFamily": "Geist",
-                  "fill": "$nv-text"
-                }
-              ]
-            },
-            {
-              "id": "auth-05-empty-email",
-              "type": "frame",
-              "name": "Email input",
-              "width": "fill_container",
-              "height": 44,
-              "fill": "$nv-bg",
-              "stroke": {
-                "fill": "$nv-border-strong",
-                "thickness": 1
-              },
-              "cornerRadius": 8,
-              "layout": "horizontal",
-              "padding": [
-                12,
-                14,
-                12,
-                14
-              ],
-              "children": [
-                {
-                  "id": "auth-05-empty-email-ph",
-                  "type": "text",
-                  "name": "Email value",
-                  "content": "budi@warungkopi.id",
-                  "fontSize": 13,
-                  "fontWeight": "400",
-                  "fontFamily": "Geist",
-                  "fill": "$nv-text-2"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "auth-05-empty-cta",
-          "type": "frame",
-          "name": "Primary CTA",
-          "width": "fill_container",
-          "height": 44,
-          "fill": "$nv-accent",
-          "cornerRadius": 8,
-          "layout": "horizontal",
-          "padding": [
-            12,
-            16,
-            12,
-            16
-          ],
-          "children": [
-            {
-              "id": "auth-05-empty-cta-label",
-              "type": "text",
-              "name": "Primary CTA label",
-              "content": "Start now",
-              "fontSize": 14,
-              "fontWeight": "600",
-              "fontFamily": "Geist",
-              "fill": "$nv-accent-ink"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "auth-05-error",
-      "type": "frame",
-      "name": "AUTH-05 / Error",
-      "x": 503,
-      "y": 860,
-      "width": 393,
-      "height": 740,
-      "fill": "$nv-bg",
-      "stroke": {
-        "fill": "$nv-border-strong",
-        "thickness": 1
-      },
-      "cornerRadius": 36,
-      "layout": "vertical",
-      "gap": 16,
-      "padding": [
-        48,
-        20,
-        24,
-        20
-      ],
-      "children": [
-        {
-          "id": "auth-05-error-bar",
-          "type": "frame",
-          "name": "Top bar",
-          "width": "fill_container",
-          "height": 36,
-          "fill": "$nv-rail",
-          "stroke": {
-            "fill": "$nv-border",
-            "thickness": 1
-          },
-          "cornerRadius": 10,
-          "layout": "horizontal",
-          "padding": [
-            8,
-            12,
-            8,
-            12
-          ],
-          "children": [
-            {
-              "id": "auth-05-error-eyebrow",
-              "type": "text",
-              "name": "Route label",
-              "content": "AUTH-05 · Error",
-              "fontSize": 11,
-              "fontWeight": "600",
-              "fontFamily": "Geist Mono",
-              "fill": "$nv-text-3"
-            }
-          ]
-        },
-        {
-          "id": "auth-05-error-heading",
-          "type": "text",
-          "name": "Screen heading",
-          "content": "Recoverable error",
-          "fontSize": 20,
-          "fontWeight": "600",
-          "fontFamily": "Geist",
-          "fill": "$nv-text"
-        },
-        {
-          "id": "auth-05-error-card",
-          "type": "frame",
-          "name": "Main surface card",
-          "width": "fill_container",
-          "height": 390,
-          "fill": "$nv-danger-soft",
-          "stroke": {
-            "fill": "$nv-danger",
-            "thickness": 1
-          },
-          "cornerRadius": 14,
-          "layout": "vertical",
-          "gap": 12,
-          "padding": [
-            18,
-            18,
-            18,
-            18
-          ],
-          "children": [
-            {
-              "id": "auth-05-error-badge",
-              "type": "frame",
-              "name": "State badge",
-              "width": 158,
-              "height": 24,
-              "fill": "$nv-danger",
-              "cornerRadius": 999,
-              "layout": "horizontal",
-              "padding": [
-                4,
-                10,
-                4,
-                10
-              ],
-              "children": [
-                {
-                  "id": "auth-05-error-badge-txt",
-                  "type": "text",
-                  "name": "State label",
-                  "content": "Error recovery",
-                  "fontSize": 11,
-                  "fontWeight": "600",
-                  "fontFamily": "Geist Mono",
-                  "fill": "$nv-accent-ink"
-                }
-              ]
-            },
-            {
-              "id": "auth-05-error-body",
-              "type": "text",
-              "name": "State description",
-              "content": "\"Undangan ini sudah kedaluwarsa\", \"sudah dipakai\", \"untuk email lain\" with \"Masuk dengan akun lain\", \"tidak ditemukan\", and \"Gagal menerima undangan. Coba lagi.\"",
-              "fontSize": 13,
-              "fontWeight": "400",
-              "fontFamily": "Geist",
-              "fill": "$nv-text-2"
-            },
-            {
-              "id": "auth-05-error-err-banner",
-              "type": "frame",
-              "name": "Error StateBanner",
-              "width": "fill_container",
-              "height": 88,
-              "fill": "$nv-danger-soft",
-              "stroke": {
-                "fill": "$nv-danger",
-                "thickness": 1
-              },
-              "cornerRadius": 10,
-              "layout": "vertical",
-              "gap": 4,
-              "padding": [
-                12,
-                14,
-                12,
-                14
-              ],
-              "children": [
-                {
-                  "id": "auth-05-error-err-t",
-                  "type": "text",
-                  "name": "Error heading",
-                  "content": "Aksi belum berhasil",
-                  "fontSize": 13,
-                  "fontWeight": "600",
-                  "fontFamily": "Geist",
-                  "fill": "$nv-danger"
+                  "id": "auth05-d-open-n16",
+                  "type": "frame",
+                  "name": "Container",
+                  "x": 14,
+                  "y": 18,
+                  "width": 36,
+                  "height": 36,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-open-n15",
+                      "type": "text",
+                      "name": "W",
+                      "x": 0,
+                      "y": 0,
+                      "width": 36,
+                      "height": 36,
+                      "content": "W",
+                      "fontSize": 15,
+                      "fontWeight": "700",
+                      "fontFamily": "Geist",
+                      "fill": "$nv-accent-ink",
+                      "textAlign": "center",
+                      "textAlignVertical": "center"
+                    }
+                  ],
+                  "fill": "$nv-accent",
+                  "cornerRadius": 9
                 },
                 {
-                  "id": "auth-05-error-err-d",
+                  "id": "auth05-d-open-n17",
                   "type": "text",
-                  "name": "Error detail",
-                  "content": "Periksa koneksi atau data yang dimasukkan, lalu coba lagi.",
+                  "name": "Warung Kopi Team",
+                  "x": 62,
+                  "y": 16,
+                  "width": 290,
+                  "height": 18,
+                  "content": "Warung Kopi Team",
+                  "fontSize": 14,
+                  "fontWeight": "600",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text",
+                  "textAlign": "left",
+                  "textAlignVertical": "top"
+                },
+                {
+                  "id": "auth05-d-open-n18",
+                  "type": "text",
+                  "name": "3 anggota · 4 aplikasi · Peran: ",
+                  "x": 62,
+                  "y": 36,
+                  "width": 290,
+                  "height": 18,
+                  "content": "3 anggota · 4 aplikasi · Peran: Anggota",
                   "fontSize": 12,
                   "fontWeight": "400",
                   "fontFamily": "Geist",
-                  "fill": "$nv-text-2"
+                  "fill": "$nv-text-3",
+                  "textAlign": "left",
+                  "textAlignVertical": "top"
                 }
-              ]
+              ],
+              "fill": "$nv-surface",
+              "stroke": {
+                "fill": "$nv-border",
+                "thickness": 1,
+                "align": "inside"
+              },
+              "cornerRadius": 12
+            },
+            {
+              "id": "auth05-join",
+              "type": "frame",
+              "name": "Gabung ke Warung Kopi Team",
+              "x": 0,
+              "y": 210,
+              "width": 380,
+              "height": 44,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-open-n20",
+                  "type": "text",
+                  "name": "Gabung ke Warung Kopi Team label",
+                  "x": 8,
+                  "y": 0,
+                  "width": 364,
+                  "height": 44,
+                  "content": "Gabung ke Warung Kopi Team",
+                  "fontSize": 13,
+                  "fontWeight": "600",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-accent-ink",
+                  "textAlign": "center",
+                  "textAlignVertical": "center"
+                }
+              ],
+              "fill": "$nv-accent",
+              "cornerRadius": 10,
+              "clip": true
+            },
+            {
+              "id": "auth05-d-open-n22",
+              "type": "frame",
+              "name": "Nanti saja",
+              "x": 0,
+              "y": 264,
+              "width": 380,
+              "height": 44,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-open-n21",
+                  "type": "text",
+                  "name": "Nanti saja label",
+                  "x": 8,
+                  "y": 0,
+                  "width": 364,
+                  "height": 44,
+                  "content": "Nanti saja",
+                  "fontSize": 13,
+                  "fontWeight": "500",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text",
+                  "textAlign": "center",
+                  "textAlignVertical": "center"
+                }
+              ],
+              "fill": "$nv-surface",
+              "stroke": {
+                "fill": "$nv-border-strong",
+                "thickness": 1,
+                "align": "inside"
+              },
+              "cornerRadius": 10,
+              "clip": true
             }
           ]
         },
         {
-          "id": "auth-05-error-cta",
+          "id": "auth05-d-open-n29",
           "type": "frame",
-          "name": "Primary CTA",
-          "width": "fill_container",
-          "height": 44,
-          "fill": "$nv-accent",
-          "cornerRadius": 8,
-          "layout": "horizontal",
-          "padding": [
-            12,
-            16,
-            12,
-            16
-          ],
+          "name": "Crew pill nomi",
+          "x": 368,
+          "y": 710,
+          "width": 84,
+          "height": 30,
+          "layout": "none",
           "children": [
             {
-              "id": "auth-05-error-cta-label",
+              "id": "auth05-d-open-n27",
+              "type": "frame",
+              "name": "Mascot Nomi",
+              "x": 7,
+              "y": 7,
+              "width": 16,
+              "height": 16,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-open-n26",
+                  "type": "frame",
+                  "name": "Nomi body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-open-n24",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 5,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-open-n25",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 10,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#4ADE80",
+                  "cornerRadius": 5
+                }
+              ]
+            },
+            {
+              "id": "auth05-d-open-n28",
               "type": "text",
-              "name": "Primary CTA label",
-              "content": "Try again",
-              "fontSize": 14,
+              "name": "Nomi",
+              "x": 28,
+              "y": 0,
+              "width": 50,
+              "height": 30,
+              "content": "Nomi",
+              "fontSize": 12,
+              "fontWeight": "500",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2",
+              "textAlign": "left",
+              "textAlignVertical": "center"
+            }
+          ],
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1,
+            "align": "inside"
+          },
+          "cornerRadius": 999
+        },
+        {
+          "id": "auth05-d-open-n35",
+          "type": "frame",
+          "name": "Crew pill koda",
+          "x": 460,
+          "y": 710,
+          "width": 84,
+          "height": 30,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-d-open-n33",
+              "type": "frame",
+              "name": "Mascot Koda",
+              "x": 7,
+              "y": 7,
+              "width": 16,
+              "height": 16,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-open-n32",
+                  "type": "frame",
+                  "name": "Koda body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-open-n30",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 5,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#082F49",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-open-n31",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 10,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#082F49",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#38BDF8",
+                  "cornerRadius": 5
+                }
+              ]
+            },
+            {
+              "id": "auth05-d-open-n34",
+              "type": "text",
+              "name": "Koda",
+              "x": 28,
+              "y": 0,
+              "width": 50,
+              "height": 30,
+              "content": "Koda",
+              "fontSize": 12,
+              "fontWeight": "500",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2",
+              "textAlign": "left",
+              "textAlignVertical": "center"
+            }
+          ],
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1,
+            "align": "inside"
+          },
+          "cornerRadius": 999
+        },
+        {
+          "id": "auth05-d-open-n41",
+          "type": "frame",
+          "name": "Crew pill dana",
+          "x": 552,
+          "y": 710,
+          "width": 84,
+          "height": 30,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-d-open-n39",
+              "type": "frame",
+              "name": "Mascot Dana",
+              "x": 7,
+              "y": 7,
+              "width": 16,
+              "height": 16,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-open-n38",
+                  "type": "frame",
+                  "name": "Dana body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-open-n36",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 5,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#431407",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-open-n37",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 10,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#431407",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#FB923C",
+                  "cornerRadius": 5
+                }
+              ]
+            },
+            {
+              "id": "auth05-d-open-n40",
+              "type": "text",
+              "name": "Dana",
+              "x": 28,
+              "y": 0,
+              "width": 50,
+              "height": 30,
+              "content": "Dana",
+              "fontSize": 12,
+              "fontWeight": "500",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2",
+              "textAlign": "left",
+              "textAlignVertical": "center"
+            }
+          ],
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1,
+            "align": "inside"
+          },
+          "cornerRadius": 999
+        },
+        {
+          "id": "auth05-d-open-n47",
+          "type": "frame",
+          "name": "Crew pill sora",
+          "x": 644,
+          "y": 710,
+          "width": 84,
+          "height": 30,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-d-open-n45",
+              "type": "frame",
+              "name": "Mascot Sora",
+              "x": 7,
+              "y": 7,
+              "width": 16,
+              "height": 16,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-open-n44",
+                  "type": "frame",
+                  "name": "Sora body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-open-n42",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 5,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#3B0764",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-open-n43",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 10,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#3B0764",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#C084FC",
+                  "cornerRadius": 5
+                }
+              ]
+            },
+            {
+              "id": "auth05-d-open-n46",
+              "type": "text",
+              "name": "Sora",
+              "x": 28,
+              "y": 0,
+              "width": 50,
+              "height": 30,
+              "content": "Sora",
+              "fontSize": 12,
+              "fontWeight": "500",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2",
+              "textAlign": "left",
+              "textAlignVertical": "center"
+            }
+          ],
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1,
+            "align": "inside"
+          },
+          "cornerRadius": 999
+        },
+        {
+          "id": "auth05-d-open-n53",
+          "type": "frame",
+          "name": "Crew pill kala",
+          "x": 736,
+          "y": 710,
+          "width": 84,
+          "height": 30,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-d-open-n51",
+              "type": "frame",
+              "name": "Mascot Kala",
+              "x": 7,
+              "y": 7,
+              "width": 16,
+              "height": 16,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-open-n50",
+                  "type": "frame",
+                  "name": "Kala body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-open-n48",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 5,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#422006",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-open-n49",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 10,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#422006",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#FACC15",
+                  "cornerRadius": 5
+                }
+              ]
+            },
+            {
+              "id": "auth05-d-open-n52",
+              "type": "text",
+              "name": "Kala",
+              "x": 28,
+              "y": 0,
+              "width": 50,
+              "height": 30,
+              "content": "Kala",
+              "fontSize": 12,
+              "fontWeight": "500",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2",
+              "textAlign": "left",
+              "textAlignVertical": "center"
+            }
+          ],
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1,
+            "align": "inside"
+          },
+          "cornerRadius": 999
+        },
+        {
+          "id": "auth05-d-open-n59",
+          "type": "frame",
+          "name": "Crew pill maya",
+          "x": 828,
+          "y": 710,
+          "width": 84,
+          "height": 30,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-d-open-n57",
+              "type": "frame",
+              "name": "Mascot Maya",
+              "x": 7,
+              "y": 7,
+              "width": 16,
+              "height": 16,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-open-n56",
+                  "type": "frame",
+                  "name": "Maya body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-open-n54",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 5,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#0F172A",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-open-n55",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 10,
+                      "y": 6,
+                      "width": 2,
+                      "height": 4,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#0F172A",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#94A3B8",
+                  "cornerRadius": 5
+                }
+              ]
+            },
+            {
+              "id": "auth05-d-open-n58",
+              "type": "text",
+              "name": "Maya",
+              "x": 28,
+              "y": 0,
+              "width": 50,
+              "height": 30,
+              "content": "Maya",
+              "fontSize": 12,
+              "fontWeight": "500",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2",
+              "textAlign": "left",
+              "textAlignVertical": "center"
+            }
+          ],
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border",
+            "thickness": 1,
+            "align": "inside"
+          },
+          "cornerRadius": 999
+        },
+        {
+          "id": "auth05-d-open-n60",
+          "type": "text",
+          "name": "Dengan melanjutkan, kamu menyetu",
+          "x": 340,
+          "y": 754,
+          "width": 600,
+          "height": 22,
+          "content": "Dengan melanjutkan, kamu menyetujui Ketentuan Layanan & Kebijakan Privasi Nomi.",
+          "fontSize": 12,
+          "fontWeight": "400",
+          "fontFamily": "Geist",
+          "fill": "$nv-text-3",
+          "textAlign": "center",
+          "textAlignVertical": "top"
+        }
+      ]
+    },
+    {
+      "id": "auth05-d-err",
+      "type": "frame",
+      "name": "AUTH-05 / 3 · Wrong account / Expired",
+      "x": 2920,
+      "y": 0,
+      "width": 1280,
+      "height": 800,
+      "fill": "$nv-bg",
+      "stroke": {
+        "fill": "$nv-border-strong",
+        "thickness": 1,
+        "align": "inside"
+      },
+      "cornerRadius": 16,
+      "layout": "none",
+      "clip": true,
+      "children": [
+        {
+          "id": "auth05-d-err-n1",
+          "type": "ellipse",
+          "name": "Aura glow",
+          "x": 340,
+          "y": -140,
+          "width": 600,
+          "height": 360,
+          "fill": "$nv-accent-soft",
+          "opacity": 0.16
+        },
+        {
+          "id": "auth05-d-err-n9",
+          "type": "frame",
+          "name": "Auth top bar",
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 56,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-d-err-n5",
+              "type": "frame",
+              "name": "Mascot Nomi",
+              "x": 24,
+              "y": 17,
+              "width": 22,
+              "height": 22,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-err-n4",
+                  "type": "frame",
+                  "name": "Nomi body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 22,
+                  "height": 22,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-err-n2",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 6,
+                      "y": 8,
+                      "width": 3,
+                      "height": 6,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-err-n3",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 13,
+                      "y": 8,
+                      "width": 3,
+                      "height": 6,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#4ADE80",
+                  "cornerRadius": 7
+                }
+              ]
+            },
+            {
+              "id": "auth05-d-err-n6",
+              "type": "text",
+              "name": "Nomi",
+              "x": 54,
+              "y": 0,
+              "width": 80,
+              "height": 56,
+              "content": "Nomi",
+              "fontSize": 15,
               "fontWeight": "600",
               "fontFamily": "Geist",
-              "fill": "$nv-accent-ink"
+              "fill": "$nv-text",
+              "textAlign": "left",
+              "textAlignVertical": "center"
+            },
+            {
+              "id": "auth05-d-err-n8",
+              "type": "frame",
+              "name": "Pill EN",
+              "x": 1212,
+              "y": 14,
+              "width": 44,
+              "height": 28,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-err-n7",
+                  "type": "text",
+                  "name": "EN",
+                  "x": 6,
+                  "y": 0,
+                  "width": 32,
+                  "height": 28,
+                  "content": "EN",
+                  "fontSize": 11.5,
+                  "fontWeight": "500",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text-2",
+                  "textAlign": "center",
+                  "textAlignVertical": "center"
+                }
+              ],
+              "fill": "$nv-surface",
+              "stroke": {
+                "fill": "$nv-border",
+                "thickness": 1,
+                "align": "inside"
+              },
+              "cornerRadius": 999,
+              "clip": true
             }
           ]
+        },
+        {
+          "id": "auth05-d-err-n22",
+          "type": "frame",
+          "name": "AuthStep column",
+          "x": 450,
+          "y": 187,
+          "width": 380,
+          "height": 318,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-d-err-n13",
+              "type": "frame",
+              "name": "Mascot Nomi",
+              "x": 0,
+              "y": 0,
+              "width": 34,
+              "height": 34,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-err-n12",
+                  "type": "frame",
+                  "name": "Nomi body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 34,
+                  "height": 34,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-d-err-n10",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 11,
+                      "y": 12,
+                      "width": 4,
+                      "height": 9,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-d-err-n11",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 20,
+                      "y": 12,
+                      "width": 4,
+                      "height": 9,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#4ADE80",
+                  "cornerRadius": 12
+                }
+              ]
+            },
+            {
+              "id": "auth05-d-err-heading",
+              "type": "text",
+              "name": "Undangan untuk akun lain",
+              "x": 0,
+              "y": 48,
+              "width": 380,
+              "height": 28,
+              "content": "Undangan untuk akun lain",
+              "fontSize": 21,
+              "fontWeight": "600",
+              "fontFamily": "Geist",
+              "fill": "$nv-text",
+              "textAlign": "left",
+              "textAlignVertical": "top"
+            },
+            {
+              "id": "auth05-d-err-n14",
+              "type": "text",
+              "name": "Undangan ini dikirim ke budi@war",
+              "x": 0,
+              "y": 78,
+              "width": 380,
+              "height": 38,
+              "content": "Undangan ini dikirim ke budi@warungkopi.id. Kamu masuk dengan akun lain.",
+              "fontSize": 13,
+              "fontWeight": "400",
+              "fontFamily": "Geist",
+              "fill": "$nv-text-2",
+              "textAlign": "left",
+              "textAlignVertical": "top"
+            },
+            {
+              "id": "auth05-d-err-n17",
+              "type": "frame",
+              "name": "Banner error",
+              "x": 0,
+              "y": 122,
+              "width": 380,
+              "height": 66,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-err-n15",
+                  "type": "text",
+                  "name": "Beralih akun untuk menerima unda",
+                  "x": 14,
+                  "y": 12,
+                  "width": 352,
+                  "height": 20,
+                  "content": "Beralih akun untuk menerima undangan ini.",
+                  "fontSize": 12.5,
+                  "fontWeight": "600",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-danger",
+                  "textAlign": "left",
+                  "textAlignVertical": "top"
+                },
+                {
+                  "id": "auth05-d-err-n16",
+                  "type": "text",
+                  "name": "Keluar lalu masuk dengan budi@wa",
+                  "x": 14,
+                  "y": 34,
+                  "width": 352,
+                  "height": 32,
+                  "content": "Keluar lalu masuk dengan budi@warungkopi.id agar langsung terhubung.",
+                  "fontSize": 11.5,
+                  "fontWeight": "400",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text-2",
+                  "textAlign": "left",
+                  "textAlignVertical": "top"
+                }
+              ],
+              "fill": "$nv-danger-soft",
+              "stroke": {
+                "fill": "$nv-danger",
+                "thickness": 1,
+                "align": "inside"
+              },
+              "cornerRadius": 10,
+              "clip": true
+            },
+            {
+              "id": "auth05-d-err-n19",
+              "type": "frame",
+              "name": "Masuk dengan akun lain",
+              "x": 0,
+              "y": 202,
+              "width": 380,
+              "height": 44,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-err-n18",
+                  "type": "text",
+                  "name": "Masuk dengan akun lain label",
+                  "x": 8,
+                  "y": 0,
+                  "width": 364,
+                  "height": 44,
+                  "content": "Masuk dengan akun lain",
+                  "fontSize": 13,
+                  "fontWeight": "600",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-accent-ink",
+                  "textAlign": "center",
+                  "textAlignVertical": "center"
+                }
+              ],
+              "fill": "$nv-accent",
+              "cornerRadius": 10,
+              "clip": true
+            },
+            {
+              "id": "auth05-d-err-n21",
+              "type": "frame",
+              "name": "Kembali ke Home",
+              "x": 0,
+              "y": 256,
+              "width": 380,
+              "height": 44,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-d-err-n20",
+                  "type": "text",
+                  "name": "Kembali ke Home label",
+                  "x": 8,
+                  "y": 0,
+                  "width": 364,
+                  "height": 44,
+                  "content": "Kembali ke Home",
+                  "fontSize": 13,
+                  "fontWeight": "500",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text",
+                  "textAlign": "center",
+                  "textAlignVertical": "center"
+                }
+              ],
+              "fill": "$nv-surface",
+              "stroke": {
+                "fill": "$nv-border-strong",
+                "thickness": 1,
+                "align": "inside"
+              },
+              "cornerRadius": 10,
+              "clip": true
+            }
+          ]
+        },
+        {
+          "id": "auth05-d-err-n23",
+          "type": "text",
+          "name": "Dengan melanjutkan, kamu menyetu",
+          "x": 340,
+          "y": 754,
+          "width": 600,
+          "height": 22,
+          "content": "Dengan melanjutkan, kamu menyetujui Ketentuan Layanan & Kebijakan Privasi Nomi.",
+          "fontSize": 12,
+          "fontWeight": "400",
+          "fontFamily": "Geist",
+          "fill": "$nv-text-3",
+          "textAlign": "center",
+          "textAlignVertical": "top"
+        }
+      ]
+    },
+    {
+      "id": "auth05-m-open",
+      "type": "frame",
+      "name": "AUTH-05 / Mobile · Join workspace",
+      "x": 0,
+      "y": 1000,
+      "width": 393,
+      "height": 852,
+      "fill": "$nv-bg",
+      "stroke": {
+        "fill": "$nv-border-strong",
+        "thickness": 1,
+        "align": "inside"
+      },
+      "cornerRadius": 36,
+      "layout": "none",
+      "clip": true,
+      "children": [
+        {
+          "id": "auth05-m-open-n1",
+          "type": "ellipse",
+          "name": "Aura glow",
+          "x": 16,
+          "y": -80,
+          "width": 360,
+          "height": 240,
+          "fill": "$nv-accent-soft",
+          "opacity": 0.16
+        },
+        {
+          "id": "auth05-m-open-n9",
+          "type": "frame",
+          "name": "Mobile top bar",
+          "x": 0,
+          "y": 44,
+          "width": 393,
+          "height": 48,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-m-open-n5",
+              "type": "frame",
+              "name": "Mascot Nomi",
+              "x": 20,
+              "y": 13,
+              "width": 22,
+              "height": 22,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-m-open-n4",
+                  "type": "frame",
+                  "name": "Nomi body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 22,
+                  "height": 22,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "id": "auth05-m-open-n2",
+                      "type": "frame",
+                      "name": "Left eye",
+                      "x": 6,
+                      "y": 8,
+                      "width": 3,
+                      "height": 6,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    },
+                    {
+                      "id": "auth05-m-open-n3",
+                      "type": "frame",
+                      "name": "Right eye",
+                      "x": 13,
+                      "y": 8,
+                      "width": 3,
+                      "height": 6,
+                      "layout": "none",
+                      "children": [],
+                      "fill": "#052E16",
+                      "cornerRadius": 999
+                    }
+                  ],
+                  "fill": "#4ADE80",
+                  "cornerRadius": 7
+                }
+              ]
+            },
+            {
+              "id": "auth05-m-open-n6",
+              "type": "text",
+              "name": "Nomi",
+              "x": 50,
+              "y": 0,
+              "width": 80,
+              "height": 48,
+              "content": "Nomi",
+              "fontSize": 15,
+              "fontWeight": "600",
+              "fontFamily": "Geist",
+              "fill": "$nv-text",
+              "textAlign": "left",
+              "textAlignVertical": "center"
+            },
+            {
+              "id": "auth05-m-open-n8",
+              "type": "frame",
+              "name": "Pill EN",
+              "x": 331,
+              "y": 10,
+              "width": 42,
+              "height": 28,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-m-open-n7",
+                  "type": "text",
+                  "name": "EN",
+                  "x": 6,
+                  "y": 0,
+                  "width": 30,
+                  "height": 28,
+                  "content": "EN",
+                  "fontSize": 11,
+                  "fontWeight": "500",
+                  "fontFamily": "Geist",
+                  "fill": "$nv-text-2",
+                  "textAlign": "center",
+                  "textAlignVertical": "center"
+                }
+              ],
+              "fill": "$nv-surface",
+              "stroke": {
+                "fill": "$nv-border",
+                "thickness": 1,
+                "align": "inside"
+              },
+              "cornerRadius": 999,
+              "clip": true
+            }
+          ]
+        },
+        {
+          "id": "auth05-m-open-n13",
+          "type": "frame",
+          "name": "Mascot Nomi",
+          "x": 20,
+          "y": 112,
+          "width": 32,
+          "height": 32,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-m-open-n12",
+              "type": "frame",
+              "name": "Nomi body",
+              "x": 0,
+              "y": 0,
+              "width": 32,
+              "height": 32,
+              "layout": "none",
+              "children": [
+                {
+                  "id": "auth05-m-open-n10",
+                  "type": "frame",
+                  "name": "Left eye",
+                  "x": 10,
+                  "y": 12,
+                  "width": 4,
+                  "height": 8,
+                  "layout": "none",
+                  "children": [],
+                  "fill": "#052E16",
+                  "cornerRadius": 999
+                },
+                {
+                  "id": "auth05-m-open-n11",
+                  "type": "frame",
+                  "name": "Right eye",
+                  "x": 19,
+                  "y": 12,
+                  "width": 4,
+                  "height": 8,
+                  "layout": "none",
+                  "children": [],
+                  "fill": "#052E16",
+                  "cornerRadius": 999
+                }
+              ],
+              "fill": "#4ADE80",
+              "cornerRadius": 11
+            }
+          ]
+        },
+        {
+          "id": "auth05-m-open-heading",
+          "type": "text",
+          "name": "Gabung ke Warung Kopi Team",
+          "x": 20,
+          "y": 156,
+          "width": 353,
+          "height": 28,
+          "content": "Gabung ke Warung Kopi Team",
+          "fontSize": 20,
+          "fontWeight": "600",
+          "fontFamily": "Geist",
+          "fill": "$nv-text",
+          "textAlign": "left",
+          "textAlignVertical": "top"
+        },
+        {
+          "id": "auth05-m-open-n14",
+          "type": "text",
+          "name": "Siti Rahma mengundangmu sebagai ",
+          "x": 20,
+          "y": 186,
+          "width": 353,
+          "height": 40,
+          "content": "Siti Rahma mengundangmu sebagai Anggota.",
+          "fontSize": 13,
+          "fontWeight": "400",
+          "fontFamily": "Geist",
+          "fill": "$nv-text-2",
+          "textAlign": "left",
+          "textAlignVertical": "top"
+        },
+        {
+          "id": "auth05-m-open-n16",
+          "type": "frame",
+          "name": "Gabung ke Warung Kopi Team",
+          "x": 20,
+          "y": 238,
+          "width": 353,
+          "height": 46,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-m-open-n15",
+              "type": "text",
+              "name": "Gabung ke Warung Kopi Team label",
+              "x": 8,
+              "y": 0,
+              "width": 337,
+              "height": 46,
+              "content": "Gabung ke Warung Kopi Team",
+              "fontSize": 13,
+              "fontWeight": "600",
+              "fontFamily": "Geist",
+              "fill": "$nv-accent-ink",
+              "textAlign": "center",
+              "textAlignVertical": "center"
+            }
+          ],
+          "fill": "$nv-accent",
+          "cornerRadius": 10,
+          "clip": true
+        },
+        {
+          "id": "auth05-m-open-n18",
+          "type": "frame",
+          "name": "Nanti saja",
+          "x": 20,
+          "y": 294,
+          "width": 353,
+          "height": 46,
+          "layout": "none",
+          "children": [
+            {
+              "id": "auth05-m-open-n17",
+              "type": "text",
+              "name": "Nanti saja label",
+              "x": 8,
+              "y": 0,
+              "width": 337,
+              "height": 46,
+              "content": "Nanti saja",
+              "fontSize": 13,
+              "fontWeight": "500",
+              "fontFamily": "Geist",
+              "fill": "$nv-text",
+              "textAlign": "center",
+              "textAlignVertical": "center"
+            }
+          ],
+          "fill": "$nv-surface",
+          "stroke": {
+            "fill": "$nv-border-strong",
+            "thickness": 1,
+            "align": "inside"
+          },
+          "cornerRadius": 10,
+          "clip": true
+        },
+        {
+          "id": "auth05-m-open-n19",
+          "type": "text",
+          "name": "Dengan melanjutkan, kamu menyetu",
+          "x": 20,
+          "y": 796,
+          "width": 353,
+          "height": 32,
+          "content": "Dengan melanjutkan, kamu menyetujui Ketentuan & Privasi.",
+          "fontSize": 11,
+          "fontWeight": "400",
+          "fontFamily": "Geist",
+          "fill": "$nv-text-3",
+          "textAlign": "center",
+          "textAlignVertical": "top"
         }
       ]
     }
@@ -1128,110 +2540,73 @@
   "flow": {
     "storyId": "AUTH-05",
     "route": "/(auth)/invite/[code]",
+    "previewUrl": "/redesign?view=auth",
     "sections": [
       {
-        "id": "auth-05-happy",
-        "title": "Join a workspace from an invite",
-        "description": "As an invited teammate, I want to open an invite link and land in the shared workspace, so that I can start working with the team.",
+        "id": "sec-desktop",
+        "title": "Desktop · 1280×800 — Invite acceptance flow",
         "frameIds": [
-          "auth-05-step-1",
-          "auth-05-step-2",
-          "auth-05-step-3"
+          "auth05-d-out",
+          "auth05-d-open",
+          "auth05-d-err"
         ]
       },
       {
-        "id": "auth-05-states",
-        "title": "Empty & error recovery",
+        "id": "sec-mobile",
+        "title": "Mobile · 393×852 — Full-width stacked actions",
         "frameIds": [
-          "auth-05-empty",
-          "auth-05-error"
+          "auth05-m-open"
         ]
       }
     ],
     "frames": {
-      "auth-05-step-1": {
-        "state": "populated",
-        "viewport": "mobile",
-        "theme": "dark",
-        "platform": "web",
-        "liveRoute": "/invite/[code]"
-      },
-      "auth-05-step-2": {
-        "state": "loading",
-        "viewport": "mobile",
-        "theme": "dark",
-        "platform": "web",
-        "liveRoute": "/invite/[code]"
-      },
-      "auth-05-step-3": {
-        "state": "populated",
-        "viewport": "mobile",
-        "theme": "dark",
-        "platform": "web",
-        "liveRoute": "/invite/[code]"
-      },
-      "auth-05-empty": {
+      "auth05-d-out": {
         "state": "empty",
-        "viewport": "mobile",
-        "theme": "dark",
+        "viewport": "desktop",
         "platform": "web",
-        "liveRoute": "/invite/[code]"
+        "theme": "dark",
+        "liveRoute": "/invite/demo"
       },
-      "auth-05-error": {
-        "state": "error",
-        "viewport": "mobile",
-        "theme": "dark",
+      "auth05-d-open": {
+        "state": "populated",
+        "viewport": "desktop",
         "platform": "web",
-        "liveRoute": "/invite/[code]"
+        "theme": "dark",
+        "liveRoute": "/invite/demo"
+      },
+      "auth05-d-err": {
+        "state": "error",
+        "viewport": "desktop",
+        "platform": "web",
+        "theme": "dark",
+        "liveRoute": "/invite/demo"
+      },
+      "auth05-m-open": {
+        "state": "mobile",
+        "viewport": "mobile",
+        "platform": "web",
+        "theme": "dark",
+        "liveRoute": "/invite/demo"
       }
     },
     "edges": [
       {
-        "id": "auth-05-e1",
-        "fromFrameId": "auth-05-step-1",
-        "fromNodeId": "auth-05-step-1-cta",
-        "toFrameId": "auth-05-step-2",
+        "id": "e1",
+        "fromFrameId": "auth05-d-out",
+        "toFrameId": "auth05-d-open",
         "fromSide": "right",
         "toSide": "left",
-        "label": "Continue",
+        "label": "Signed in",
         "kind": "happy"
       },
       {
-        "id": "auth-05-e2",
-        "fromFrameId": "auth-05-step-2",
-        "fromNodeId": "auth-05-step-2-cta",
-        "toFrameId": "auth-05-step-3",
+        "id": "e2",
+        "fromFrameId": "auth05-d-open",
+        "toFrameId": "auth05-d-err",
         "fromSide": "right",
         "toSide": "left",
-        "label": "Confirm",
-        "kind": "happy"
-      },
-      {
-        "id": "auth-05-e3",
-        "fromFrameId": "auth-05-step-2",
-        "toFrameId": "auth-05-error",
-        "fromSide": "bottom",
-        "toSide": "top",
-        "label": "Request fails",
+        "label": "Wrong email / expired",
         "kind": "error"
-      },
-      {
-        "id": "auth-05-e4",
-        "fromFrameId": "auth-05-error",
-        "toFrameId": "auth-05-step-2",
-        "fromSide": "left",
-        "toSide": "bottom",
-        "label": "Retry",
-        "kind": "branch"
-      },
-      {
-        "id": "auth-05-e5",
-        "fromFrameId": "auth-05-empty",
-        "toFrameId": "auth-05-step-1",
-        "fromSide": "top",
-        "toSide": "bottom",
-        "label": "First action",
-        "kind": "branch"
       }
     ]
   }

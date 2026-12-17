@@ -752,10 +752,12 @@
 			</nav>
 
 			{#if !canWriteDisk && !hostConfig.serverGitHubConfigured}
-				<Button variant="ghost" size="sm" onclick={() => (githubDialogOpen = true)}>
-					<Icon icon={KeyRound} size={13} />
-					<span>{userGitHubToken ? 'GitHub connected' : 'Connect GitHub'}</span>
-				</Button>
+				<div class="fl-seg-hide-sm">
+					<Button variant="ghost" size="sm" onclick={() => (githubDialogOpen = true)}>
+						<Icon icon={KeyRound} size={13} />
+						<span>{userGitHubToken ? 'GitHub connected' : 'Connect GitHub'}</span>
+					</Button>
+				</div>
 			{/if}
 
 			<div class="fl-seg-hide-sm">
@@ -1492,6 +1494,11 @@
 	}
 
 	@media (max-width: 640px) {
+		.fl-topbar {
+			gap: 6px;
+			padding: 0 8px;
+		}
+
 		.fl-brand-name,
 		.fl-seg-hide-sm {
 			display: none;
