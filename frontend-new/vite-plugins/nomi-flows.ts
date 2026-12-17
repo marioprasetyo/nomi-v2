@@ -308,7 +308,8 @@ export function nomiFlows(): Plugin {
 				const storyId = loadId.slice(RESOLVED_CAPTURES_STORY_PREFIX.length);
 				const catalog = loadFlowCatalog(repoRoot);
 				const story = catalog.stories.find((s) => s.id === storyId);
-				const map: Record<string, string> = {};
+				const images: Record<string, string> = {};
+				const inspect: Record<string, unknown[]> = {};
 				if (story) {
 					if (story.flowPath) this.addWatchFile(join(repoRoot, story.flowPath));
 					for (const rel of collectCapturePathsFromFlowJson(story.flowJson)) {
@@ -316,11 +317,22 @@ export function nomiFlows(): Plugin {
 						if (existsSync(abs)) {
 							this.addWatchFile(abs);
 							const uri = encodeCaptureDataUri(abs);
-							if (uri) map[rel] = uri;
+							if (uri) images[rel] = uri;
+						}
+						const inspectRel = rel.replace(/\.webp$/, '.inspect.json');
+						const inspectAbs = join(repoRoot, inspectRel);
+						if (existsSync(inspectAbs)) {
+							this.addWatchFile(inspectAbs);
+							try {
+								const parsed = JSON.parse(readFileSync(inspectAbs, 'utf8'));
+								if (Array.isArray(parsed)) inspect[rel] = parsed;
+							} catch {
+								/* ignore malformed inspect map */
+							}
 						}
 					}
 				}
-				return `export default ${JSON.stringify(map)};\n`;
+				return `export default ${JSON.stringify({ images, inspect })};\n`;
 			}
 		},
 		hotUpdate({ file }) {

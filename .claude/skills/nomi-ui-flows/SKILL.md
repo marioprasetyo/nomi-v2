@@ -16,7 +16,7 @@ Every user story in Nomi pairs its markdown spec with a lightweight `.flow.json`
   ```bash
   cd frontend-new && npm run build && npm run flows:snap
   ```
-  (Or `npm run flows:snap -- --story <ID>` for one story.) This launches Playwright Chromium against the built `frontend-new` app, captures real Dark & Light WebP screenshots (`1280×800` desktop + `390×844` mobile) into `docs/ux/flows/captures/<STORY_ID>/`, and updates `<ID>-<slug>.flow.json`.
+  (Or `npm run flows:snap -- --story <ID>` for one story.) This launches Playwright Chromium against the built `frontend-new` app, captures real Dark & Light WebP screenshots (`1280×800` desktop + `390×844` mobile) plus `.inspect.json` DOM/token metadata into `docs/ux/flows/captures/<STORY_ID>/`, and updates `<ID>-<slug>.flow.json`.
 
 ## `.flow.json` schema (`version: 1`)
 

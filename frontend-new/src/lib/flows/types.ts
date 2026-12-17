@@ -28,6 +28,42 @@ export interface FlowFrameCaptures {
 	light?: string;
 }
 
+export interface FlowInspectStyles {
+	bg?: string;
+	bgToken?: string;
+	color?: string;
+	colorToken?: string;
+	border?: string;
+	borderToken?: string;
+	font?: string;
+	size?: string;
+	weight?: string;
+	lineHeight?: string;
+	radius?: string;
+	padding?: string;
+	gap?: string;
+}
+
+export interface FlowInspectElement {
+	id: string;
+	tag: string;
+	role?: string;
+	component?: string;
+	componentPath?: string;
+	props?: Record<string, string>;
+	label: string;
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+	styles: FlowInspectStyles;
+}
+
+export interface FlowStoryCapturesPayload {
+	images: Record<string, string>;
+	inspect: Record<string, FlowInspectElement[]>;
+}
+
 export interface FlowFrame {
 	id: string;
 	name: string;

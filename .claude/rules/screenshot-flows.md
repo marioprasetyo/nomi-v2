@@ -10,6 +10,6 @@ Nomi Flows (`/flows`) documents real production UI using **Playwright-captured D
    ```bash
    cd frontend-new && npm run build && npm run flows:snap
    ```
-   (Use `npm run flows:snap -- --story <ID>` to refresh one story quickly.) Commit the updated WebP captures under `docs/ux/flows/captures/<STORY_ID>/` alongside the updated `<ID>-<slug>.flow.json` in the same PR.
+   (Use `npm run flows:snap -- --story <ID>` to refresh one story quickly.) Each capture writes both `<frame>-{dark,light}.webp` and its paired `<frame>-{dark,light}.inspect.json` DOM/token map for `/flows` Dev Mode inspection. Commit them under `docs/ux/flows/captures/<STORY_ID>/` alongside the updated `<ID>-<slug>.flow.json` in the same PR.
 5. **Keep captures lean & static-gallery safe:** Store captures strictly under `docs/ux/flows/captures/` as compressed WebP (`quality: 0.80`, `1280×800` desktop / `390×844` mobile) — never under `frontend-new/static/`, so `build-gallery` stays strictly within its 511-file limit via `virtual:nomi-flow-captures`.
 6. **Verify visually in `/flows`:** Open `/flows?story=<ID>` in Dark and Light modes at Desktop (`1280×800`) and Mobile (`390×844`) and confirm real screenshots render cleanly with accurate flow arrows and zero broken images.

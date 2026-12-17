@@ -32,7 +32,7 @@ cd nomi-v2
 cd frontend-new
 npm run dev
 ```
-- **Screenshot-Captured Flow Book:** `http://localhost:5175/flows` — inspect every user story's live-captured Dark & Light screenshots, connected orthogonal flow arrows, live iframe sync, staging/production deploy history, and edit/save `.flow.json` manifests directly back to `docs/ux/flows/`. Refresh captures anytime with `cd frontend-new && npm run build && npm run flows:snap`.
+- **Screenshot-Captured Flow Book:** `http://localhost:5175/flows` — inspect every user story's live-captured Dark & Light screenshots, click elements in **Dev Mode** for `$lib/ui` component specs, `--nv-*` color tokens, and Figma-style spacing redlines, trace connected orthogonal flow arrows, compare live routes via iframe sync, and edit/save `.flow.json` manifests directly back to `docs/ux/flows/`. Refresh captures anytime with `cd frontend-new && npm run build && npm run flows:snap`.
 - **Design System Portal:** `http://localhost:5175/ds` — inspect all primitives, UI blocks, and shells interactively with a live `Desktop | Tablet | Mobile` viewport frame switcher, `Dark / Light / System` toggle, `Search ⌘K`, and `Show code` / `Copy code`.
 
 ### 4. Zero-setup for any new AI agent

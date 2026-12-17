@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { browser, dev } from '$app/environment';
+	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import {
 		ArrowUpRight,
@@ -36,6 +37,7 @@
 		moveFrame,
 		parseNomiFlow,
 		resizeFrame,
+		resolveFrameCapturePath,
 		routeToLivePath,
 		updateEdge,
 		updateFrame,
@@ -47,7 +49,9 @@
 		type FlowEdge,
 		type FlowEdgeSide,
 		type FlowFrame,
+		type FlowInspectElement,
 		type FlowPlatform,
+		type FlowStoryCapturesPayload,
 		type FlowStoryRecord,
 		type FlowTheme,
 		type NomiFlowDocument,
@@ -99,6 +103,7 @@
 	let inspectorOpen = $state(false);
 	let selectedFrameId = $state<string | null>(null);
 	let selectedEdgeId = $state<string | null>(null);
+	let selectedInspect = $state<{ frameId: string; elementId: string } | null>(null);
 	let liveFrameIds = $state<string[]>([]);
 	let paletteOpen = $state(false);
 	let saving = $state(false);
@@ -114,7 +119,7 @@
 
 	let canvasRef = $state<FlowCanvas>();
 	let docsByStory = $state<Record<string, NomiFlowDocument>>({});
-	let capturesByStory = $state<Record<string, Record<string, string>>>({});
+	let capturesByStory = $state<Record<string, FlowStoryCapturesPayload>>({});
 	let loadingCapturesFor = $state<string | null>(null);
 	let dirtyByStory = $state<Record<string, boolean>>({});
 	let undoByStory = $state<Record<string, NomiFlowDocument[]>>({});
@@ -221,7 +226,11 @@
 	});
 
 	const activeStory = $derived(activeStoryId ? stories.find((s) => s.id === activeStoryId) ?? null : null);
-	const activeCaptures = $derived(activeStoryId ? capturesByStory[activeStoryId] ?? {} : {});
+	const activePayload = $derived<FlowStoryCapturesPayload>(
+		activeStoryId ? capturesByStory[activeStoryId] ?? { images: {}, inspect: {} } : { images: {}, inspect: {} },
+	);
+	const activeCaptures = $derived(activePayload.images);
+	const activeInspectByCapture = $derived(activePayload.inspect);
 	const capturesLoading = $derived(activeStoryId !== null && loadingCapturesFor === activeStoryId);
 
 	const presetOptions = $derived([
@@ -261,6 +270,15 @@
 	});
 
 	const activeScene = $derived(activeRawJson ? parseNomiFlow(activeRawJson) : null);
+	const selectedInspectFrame = $derived(
+		activeScene && selectedInspect ? activeScene.frames.find((f) => f.id === selectedInspect!.frameId) ?? null : null,
+	);
+	const selectedInspectElement = $derived.by<FlowInspectElement | null>(() => {
+		if (!selectedInspectFrame || !selectedInspect) return null;
+		const rel = resolveFrameCapturePath(selectedInspectFrame, theme);
+		if (!rel) return null;
+		return (activeInspectByCapture[rel] ?? []).find((el) => el.id === selectedInspect!.elementId) ?? null;
+	});
 	const isDirty = $derived(activeStory ? !!dirtyByStory[activeStory.id] : false);
 	const canUndo = $derived(activeStory ? (undoByStory[activeStory.id]?.length ?? 0) > 0 : false);
 	const canRedo = $derived(activeStory ? (redoByStory[activeStory.id]?.length ?? 0) > 0 : false);
@@ -316,6 +334,7 @@
 		activeStoryId = storyId;
 		selectedFrameId = null;
 		selectedEdgeId = null;
+		selectedInspect = null;
 		liveFrameIds = [];
 		mobileDrawerOpen = false;
 		if (browser) {
@@ -636,12 +655,46 @@
 		queued?.();
 	}
 
+	async function copyTextToClipboard(text: string): Promise<boolean> {
+		try {
+			if (navigator.clipboard?.writeText) {
+				await navigator.clipboard.writeText(text);
+				return true;
+			}
+		} catch {
+			void 0;
+		}
+		try {
+			const ta = document.createElement('textarea');
+			ta.value = text;
+			ta.style.position = 'fixed';
+			ta.style.opacity = '0';
+			ta.style.pointerEvents = 'none';
+			document.body.appendChild(ta);
+			ta.select();
+			const ok = document.execCommand('copy');
+			ta.remove();
+			return ok;
+		} catch {
+			return false;
+		}
+	}
+
+	async function handleCopySnippet(title: string, text: string) {
+		const ok = await copyTextToClipboard(text);
+		if (ok) {
+			pushToast(title, text.split('\n')[0]);
+		} else {
+			pushToast('Clipboard unavailable', 'Copy from the inspector instead.', 'warn');
+		}
+	}
+
 	async function handleCopyFlowJson() {
 		if (!activeScene) return;
-		try {
-			await navigator.clipboard.writeText(`${JSON.stringify(activeScene.doc, null, 2)}\n`);
+		const ok = await copyTextToClipboard(`${JSON.stringify(activeScene.doc, null, 2)}\n`);
+		if (ok) {
 			pushToast('Copied .flow.json', 'Paste into docs/ux/flows/<ID>-<slug>.flow.json.');
-		} catch {
+		} else {
 			pushToast('Clipboard unavailable', 'Use Download .flow.json instead.', 'warn');
 		}
 	}
@@ -830,19 +883,24 @@
 					<DevSidebar
 						story={activeStory}
 						scene={activeScene}
+						{theme}
+						inspectByCapture={activeInspectByCapture}
 						{selectedFrameId}
-						{selectedEdgeId}
+						{selectedInspect}
 						{allLive}
 						onselectFrame={(id) => {
 							selectedEdgeId = null;
+							selectedInspect = null;
 							selectedFrameId = id;
-							inspectorOpen = true;
 							canvasRef?.focusFrame(id);
 						}}
-						onselectEdge={(id) => {
-							selectedFrameId = null;
-							selectedEdgeId = id;
+						onselectInspect={(frameId, el) => {
+							selectedEdgeId = null;
+							selectedFrameId = frameId;
+							selectedInspect = { frameId, elementId: el.id };
 							inspectorOpen = true;
+							mobileDrawerOpen = false;
+							void tick().then(() => canvasRef?.focusInspectElement(frameId, el));
 						}}
 						ondownloadFlow={() => activeStory && activeScene && downloadFlowFile(activeStory, activeScene.doc)}
 						onimportFlow={handleImportFlow}
@@ -944,6 +1002,7 @@
 						scene={activeScene}
 						{theme}
 						captures={activeCaptures}
+						inspectByCapture={activeInspectByCapture}
 						{capturesLoading}
 						presetKey={presetId}
 						devMode={sidebarMode === 'dev'}
@@ -955,6 +1014,7 @@
 						landingOrigin={hostConfig.landingOrigin}
 						{selectedFrameId}
 						{selectedEdgeId}
+						{selectedInspect}
 						{liveFrameIds}
 						{canUndo}
 						{canRedo}
@@ -967,6 +1027,10 @@
 							selectedEdgeId = id;
 							if (id) inspectorOpen = true;
 						}}
+						onselectInspect={(sel) => {
+							selectedInspect = sel;
+							if (sel) inspectorOpen = true;
+						}}
 						onbeginGesture={recordUndoPoint}
 						onmoveFrame={handleMoveFrame}
 						onresizeFrame={handleResizeFrame}
@@ -975,7 +1039,10 @@
 						ondeleteSelected={handleDeleteSelected}
 						ontoggleEdit={() => {
 							editMode = !editMode;
-							if (editMode) inspectorOpen = true;
+							if (editMode) {
+								selectedInspect = null;
+								inspectorOpen = true;
+							}
 						}}
 						ontoggleInspector={() => (inspectorOpen = !inspectorOpen)}
 						ontoggleLiveFrame={toggleLiveFrame}
@@ -991,6 +1058,8 @@
 							{editMode}
 							{selectedFrameId}
 							{selectedEdgeId}
+							{selectedInspectElement}
+							selectedInspectFrameName={selectedInspectFrame?.name ?? null}
 							{liveFrameIds}
 							onclose={() => (inspectorOpen = false)}
 							onupdateFrame={handleUpdateFrame}
@@ -1000,6 +1069,7 @@
 							ontoggleLiveFrame={toggleLiveFrame}
 							ondownloadFlow={() => activeStory && activeScene && downloadFlowFile(activeStory, activeScene.doc)}
 							oncopyFlow={() => void handleCopyFlowJson()}
+							oncopySnippet={(title, text) => void handleCopySnippet(title, text)}
 						/>
 					{/if}
 				</div>

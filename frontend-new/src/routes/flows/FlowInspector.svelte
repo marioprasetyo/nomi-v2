@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Camera, Copy, Download, ExternalLink, Eye, Trash2, X } from '@lucide/svelte';
+	import { Camera, Code2, Copy, Download, ExternalLink, Eye, Trash2, X } from '@lucide/svelte';
 	import Icon from '$lib/ds/foundations/Icon.svelte';
 	import Badge from '$lib/ui/primitives/Badge.svelte';
 	import Button from '$lib/ui/primitives/Button.svelte';
@@ -8,12 +8,14 @@
 	import Select from '$lib/ui/primitives/Select.svelte';
 	import Textarea from '$lib/ui/primitives/Textarea.svelte';
 	import type { ParsedFlowScene } from '$lib/flows/document';
+	import { buildCssSnippet, buildSvelteSnippet } from '$lib/flows/inspect';
 	import type {
 		FlowEdge,
 		FlowEdgeKind,
 		FlowEdgeSide,
 		FlowFrame,
 		FlowFrameState,
+		FlowInspectElement,
 		FlowStoryRecord,
 		FlowViewport,
 	} from '$lib/flows/types';
@@ -24,6 +26,8 @@
 		editMode: boolean;
 		selectedFrameId: string | null;
 		selectedEdgeId: string | null;
+		selectedInspectElement: FlowInspectElement | null;
+		selectedInspectFrameName: string | null;
 		liveFrameIds: string[];
 		onclose: () => void;
 		onupdateFrame: (frameId: string, patch: Partial<FlowFrame>) => void;
@@ -33,6 +37,7 @@
 		ontoggleLiveFrame: (frameId: string) => void;
 		ondownloadFlow: () => void;
 		oncopyFlow: () => void;
+		oncopySnippet: (title: string, text: string) => void;
 	};
 
 	let {
@@ -41,6 +46,8 @@
 		editMode,
 		selectedFrameId,
 		selectedEdgeId,
+		selectedInspectElement,
+		selectedInspectFrameName,
 		liveFrameIds,
 		onclose,
 		onupdateFrame,
@@ -50,6 +57,7 @@
 		ontoggleLiveFrame,
 		ondownloadFlow,
 		oncopyFlow,
+		oncopySnippet,
 	}: Props = $props();
 
 	let tab = $state<'inspect' | 'story' | 'captures'>('inspect');
@@ -57,6 +65,10 @@
 	const selectedEdge = $derived(selectedEdgeId ? scene.edges.find((e) => e.id === selectedEdgeId) ?? null : null);
 	const selectedFrame = $derived(selectedFrameId ? scene.frames.find((f) => f.id === selectedFrameId) ?? null : null);
 	const isLiveFrame = $derived(selectedFrame ? liveFrameIds.includes(selectedFrame.id) : false);
+
+	$effect(() => {
+		if (selectedInspectElement) tab = 'inspect';
+	});
 
 	const SIDE_OPTIONS: { value: FlowEdgeSide; label: string }[] = [
 		{ value: 'right', label: 'Right' },
@@ -78,6 +90,20 @@
 		{ value: 'tablet', label: 'Tablet' },
 		{ value: 'mobile', label: 'Mobile' },
 	];
+
+	const inspectSwatches = $derived.by(() => {
+		if (!selectedInspectElement) return [];
+		const s = selectedInspectElement.styles;
+		const rows: { role: string; token?: string; raw: string }[] = [];
+		if (s.bg) rows.push({ role: 'Background', token: s.bgToken, raw: s.bg });
+		if (s.color) rows.push({ role: 'Text', token: s.colorToken, raw: s.color });
+		if (s.border) rows.push({ role: 'Border', token: s.borderToken, raw: s.border });
+		return rows;
+	});
+
+	const inspectProps = $derived(
+		selectedInspectElement?.props ? Object.entries(selectedInspectElement.props).filter(([, v]) => v !== '') : [],
+	);
 
 	function numericField(val: unknown): string {
 		return typeof val === 'number' ? String(Math.round(val)) : '';
@@ -103,7 +129,118 @@
 
 	<div class="fi-body" data-nv-scroll>
 		{#if tab === 'inspect'}
-			{#if selectedEdge}
+			{#if selectedInspectElement}
+				<div class="fi-section">
+					<div class="fi-title-row">
+						<span class="fi-kicker">{selectedInspectElement.component ? '$LIB/UI COMPONENT' : 'DOM ELEMENT'}</span>
+						<Badge tone={selectedInspectElement.component ? 'accent' : 'neutral'}>
+							{selectedInspectElement.w}×{selectedInspectElement.h}
+						</Badge>
+					</div>
+
+					<div class="fi-el-head">
+						<h3 class="fi-story-h">{selectedInspectElement.component ?? `<${selectedInspectElement.tag}>`}</h3>
+						<p class="fi-el-sub">{selectedInspectElement.label}</p>
+						{#if selectedInspectFrameName}
+							<span class="fi-el-frame">{selectedInspectFrameName}</span>
+						{/if}
+					</div>
+
+					{#if selectedInspectElement.componentPath}
+						<div class="fi-comp-link-row">
+							<code class="fi-code-chip fi-path-chip" title={selectedInspectElement.componentPath}>
+								{selectedInspectElement.componentPath.replace(/^src\/lib\/ui\//, '$lib/ui/')}
+							</code>
+							<a href="/ds" class="fi-ds-link">
+								<span>/ds</span>
+								<Icon icon={ExternalLink} size={12} />
+							</a>
+						</div>
+					{/if}
+
+					{#if inspectProps.length > 0}
+						<div class="fi-chips">
+							{#each inspectProps as [key, val] (key)}
+								<code class="fi-code-chip">{key}="{val}"</code>
+							{/each}
+						</div>
+					{/if}
+
+					<div class="fi-grid-2">
+						<Button
+							variant="secondary"
+							size="sm"
+							width="full"
+							onclick={() => oncopySnippet('Copied Svelte snippet', buildSvelteSnippet(selectedInspectElement))}
+						>
+							<Icon icon={Code2} size={13} />
+							<span>Copy Svelte</span>
+						</Button>
+						<Button
+							variant="secondary"
+							size="sm"
+							width="full"
+							onclick={() => oncopySnippet('Copied CSS tokens', buildCssSnippet(selectedInspectElement))}
+						>
+							<Icon icon={Copy} size={13} />
+							<span>Copy CSS</span>
+						</Button>
+					</div>
+
+					<div class="fi-divider"></div>
+					<span class="fi-kicker">BOX MODEL</span>
+					<div class="fi-meta-box">
+						<div><span>Position</span><code>X {selectedInspectElement.x} · Y {selectedInspectElement.y}</code></div>
+						<div><span>Size</span><code>{selectedInspectElement.w}px × {selectedInspectElement.h}px</code></div>
+						{#if selectedInspectElement.styles.padding}
+							<div><span>Padding</span><code>{selectedInspectElement.styles.padding}</code></div>
+						{/if}
+						{#if selectedInspectElement.styles.radius}
+							<div><span>Radius</span><code>{selectedInspectElement.styles.radius}</code></div>
+						{/if}
+						{#if selectedInspectElement.styles.gap}
+							<div><span>Gap</span><code>{selectedInspectElement.styles.gap}</code></div>
+						{/if}
+					</div>
+
+					{#if selectedInspectElement.styles.font || selectedInspectElement.styles.size}
+						<span class="fi-kicker">TYPOGRAPHY</span>
+						<div class="fi-meta-box">
+							{#if selectedInspectElement.styles.font}
+								<div><span>Font</span><code>{selectedInspectElement.styles.font}</code></div>
+							{/if}
+							{#if selectedInspectElement.styles.size}
+								<div>
+									<span>Scale</span>
+									<code>{selectedInspectElement.styles.size}{selectedInspectElement.styles.lineHeight ? ` / ${selectedInspectElement.styles.lineHeight}` : ''}</code>
+								</div>
+							{/if}
+							{#if selectedInspectElement.styles.weight}
+								<div><span>Weight</span><code>{selectedInspectElement.styles.weight}</code></div>
+							{/if}
+						</div>
+					{/if}
+
+					{#if inspectSwatches.length > 0}
+						<span class="fi-kicker">NOMI V4 TOKENS</span>
+						<div class="fi-swatches">
+							{#each inspectSwatches as sw (sw.role)}
+								<div class="fi-swatch-row">
+									<span class="fi-swatch-dot" style={`background: ${sw.raw};`}></span>
+									<div class="fi-swatch-meta">
+										<span class="fi-swatch-role">{sw.role}</span>
+										{#if sw.token}
+											<code class="fi-swatch-tok">var({sw.token})</code>
+										{:else}
+											<code class="fi-swatch-raw">{sw.raw}</code>
+										{/if}
+									</div>
+								</div>
+							{/each}
+						</div>
+					{/if}
+				</div>
+			{:else if selectedEdge}
 				<div class="fi-section">
 					<div class="fi-title-row">
 						<span class="fi-kicker">FLOW ARROW</span>
@@ -288,7 +425,7 @@
 				<div class="fi-section">
 					<span class="fi-kicker">FLOW SUMMARY</span>
 					<p class="fi-hint">
-						Click any screen or flow arrow on the canvas to inspect it. Turn on <strong>Edit flow</strong> to reposition screens or wire new arrows.
+						Switch the left sidebar to <strong>Dev</strong> to hover &amp; click any UI element on a screenshot for box dimensions, redlines, and <code>--nv-*</code> tokens.
 					</p>
 					<div class="fi-meta-box">
 						<div><span>Story</span><code>{story.id}</code></div>
@@ -378,7 +515,7 @@
 					</Badge>
 				</div>
 				<p class="fi-hint">
-					Screenshots are captured directly from the live v4 app via <code>npm run flows:snap</code> and committed under <code>docs/ux/flows/captures/</code>.
+					Screenshots and DOM element maps are captured directly from the live v4 app via <code>npm run flows:snap</code>.
 				</p>
 				<div class="fi-captures">
 					{#each scene.frames as frame (frame.id)}
@@ -459,6 +596,108 @@
 		font-family: var(--font-mono, monospace);
 		font-size: 11px;
 		color: var(--nv-text-2);
+	}
+
+	.fi-el-head {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+	}
+
+	.fi-el-sub {
+		margin: 0;
+		font-size: 12.5px;
+		color: var(--nv-text-2);
+		overflow-wrap: anywhere;
+	}
+
+	.fi-el-frame {
+		font-family: var(--font-mono, monospace);
+		font-size: 10.5px;
+		color: var(--nv-text-3);
+	}
+
+	.fi-comp-link-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px;
+		min-width: 0;
+	}
+
+	.fi-path-chip {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.fi-ds-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+		flex-shrink: 0;
+		padding: 3px 7px;
+		border-radius: var(--nv-r-xs);
+		background: var(--nv-accent-soft);
+		color: var(--nv-accent-text);
+		font-family: var(--font-mono, monospace);
+		font-size: 11px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.fi-swatches {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	.fi-swatch-row {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		padding: 7px 10px;
+		border-radius: var(--nv-r-sm);
+		border: 1px solid var(--nv-border);
+		background: var(--nv-surface);
+	}
+
+	.fi-swatch-dot {
+		width: 18px;
+		height: 18px;
+		flex-shrink: 0;
+		border-radius: var(--nv-r-xs);
+		border: 1px solid var(--nv-border-strong);
+	}
+
+	.fi-swatch-meta {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		min-width: 0;
+	}
+
+	.fi-swatch-role {
+		font-size: 11px;
+		color: var(--nv-text-3);
+	}
+
+	.fi-swatch-tok {
+		font-family: var(--font-mono, monospace);
+		font-size: 11.5px;
+		font-weight: 600;
+		color: var(--nv-accent-text);
+	}
+
+	.fi-swatch-raw {
+		font-family: var(--font-mono, monospace);
+		font-size: 11px;
+		color: var(--nv-text-2);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.fi-field {

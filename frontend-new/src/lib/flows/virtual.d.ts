@@ -5,5 +5,6 @@ declare module 'virtual:nomi-flows' {
 }
 
 declare module 'virtual:nomi-flow-captures' {
-	export const storyCaptureLoaders: Record<string, () => Promise<{ default: Record<string, string> }>>;
+	import type { FlowStoryCapturesPayload } from '$lib/flows/types';
+	export const storyCaptureLoaders: Record<string, () => Promise<{ default: FlowStoryCapturesPayload }>>;
 }

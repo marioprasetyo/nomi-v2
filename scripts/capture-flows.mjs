@@ -440,6 +440,205 @@ function startWebServer() {
 	});
 }
 
+async function captureInspectElements(page, viewportW, viewportH) {
+	return page.evaluate(({ vw, vh }) => {
+		const TOKENS = [
+			'--nv-bg',
+			'--nv-rail',
+			'--nv-surface',
+			'--nv-surface-2',
+			'--nv-elevated',
+			'--nv-surface-hover',
+			'--nv-border',
+			'--nv-border-strong',
+			'--nv-text',
+			'--nv-text-2',
+			'--nv-text-3',
+			'--nv-accent',
+			'--nv-accent-ink',
+			'--nv-accent-soft',
+			'--nv-accent-text',
+			'--nv-danger',
+			'--nv-danger-soft',
+			'--nv-warn',
+			'--nv-info',
+			'--nv-violet',
+		];
+
+		const root = document.querySelector('[data-nv-root]') || document.documentElement;
+		const probe = document.createElement('span');
+		probe.style.position = 'fixed';
+		probe.style.pointerEvents = 'none';
+		probe.style.opacity = '0';
+		root.appendChild(probe);
+
+		const colorToToken = new Map();
+		for (const tok of TOKENS) {
+			probe.style.color = '';
+			probe.style.color = `var(${tok})`;
+			const resolved = getComputedStyle(probe).color;
+			if (resolved && !colorToToken.has(resolved)) {
+				colorToToken.set(resolved, tok);
+			}
+		}
+		probe.remove();
+
+		const isTransparent = (val) => !val || val === 'transparent' || val === 'rgba(0, 0, 0, 0)' || val.endsWith('/ 0)');
+		const cleanFont = (val) => (val || '').split(',')[0].replace(/['"]/g, '').trim();
+
+		const detectComponent = (el) => {
+			const cls = typeof el.className === 'string' ? el.className : '';
+			const tag = el.tagName.toLowerCase();
+			const role = el.getAttribute('role') || '';
+			const props = {};
+			if (el.dataset.variant) props.variant = el.dataset.variant;
+			if (el.dataset.size) props.size = el.dataset.size;
+			if (el.dataset.tone) props.tone = el.dataset.tone;
+			if (el.dataset.width) props.width = el.dataset.width;
+			if (tag === 'input' && el.getAttribute('type')) props.type = el.getAttribute('type');
+
+			if (cls.includes('nv-btn')) return { component: 'Button', componentPath: 'src/lib/ui/primitives/Button.svelte', props };
+			if (cls.includes('nv-input')) return { component: 'Input', componentPath: 'src/lib/ui/primitives/Input.svelte', props };
+			if (cls.includes('nv-textarea')) return { component: 'Textarea', componentPath: 'src/lib/ui/primitives/Textarea.svelte', props };
+			if (cls.includes('nv-select')) return { component: 'Select', componentPath: 'src/lib/ui/primitives/Select.svelte', props };
+			if (cls.includes('nv-seg')) return { component: 'Segmented', componentPath: 'src/lib/ui/primitives/Segmented.svelte', props };
+			if (cls.includes('nv-badge')) return { component: 'Badge', componentPath: 'src/lib/ui/primitives/Badge.svelte', props };
+			if (cls.includes('nv-card')) return { component: 'Card', componentPath: 'src/lib/ui/primitives/Card.svelte', props };
+			if (cls.includes('nv-switch') || role === 'switch') return { component: 'Switch', componentPath: 'src/lib/ui/primitives/Switch.svelte', props };
+			if (cls.includes('nv-check')) return { component: 'Checkbox', componentPath: 'src/lib/ui/primitives/Checkbox.svelte', props };
+			if (cls.includes('nv-dlg') || role === 'dialog' || tag === 'dialog') return { component: 'Dialog', componentPath: 'src/lib/ui/primitives/Dialog.svelte', props };
+			if (cls.includes('nv-banner') || role === 'alert') return { component: 'StateBanner', componentPath: 'src/lib/ui/blocks/StateBanner.svelte', props };
+			if (cls.includes('otp') || el.getAttribute('inputmode') === 'numeric') return { component: 'OtpInput', componentPath: 'src/lib/ui/blocks/OtpInput.svelte', props };
+			if (cls.includes('pc-box') || cls.includes('pc-shell') || cls.includes('pc-card')) return { component: 'PromptComposer', componentPath: 'src/lib/ui/blocks/PromptComposer.svelte', props };
+			if (cls.includes('mascot') || el.hasAttribute('data-mascot') || el.closest?.('[data-mascot]')) {
+				return { component: 'Mascot', componentPath: 'src/lib/ds/agents/Mascot.svelte', props };
+			}
+			return { component: undefined, componentPath: undefined, props };
+		};
+
+		const openDialogs = [...document.querySelectorAll('[role="dialog"], dialog[open]')].filter((d) => {
+			const r = d.getBoundingClientRect();
+			const s = getComputedStyle(d);
+			return r.width > 40 && r.height > 40 && s.display !== 'none' && s.visibility !== 'hidden';
+		});
+		const scopeRoot = openDialogs.length > 0 ? openDialogs[openDialogs.length - 1] : document.body;
+
+		const selector = [
+			'button',
+			'a[href]',
+			'input:not([type="hidden"])',
+			'textarea',
+			'select',
+			'h1',
+			'h2',
+			'h3',
+			'[role="dialog"]',
+			'dialog[open]',
+			'[role="alert"]',
+			'[role="switch"]',
+			'[role="tab"]',
+			'[role="menuitem"]',
+			'[class*="nv-btn"]',
+			'[class*="nv-input"]',
+			'[class*="nv-badge"]',
+			'[class*="nv-card"]',
+			'[class*="nv-seg"]',
+			'[class*="nv-banner"]',
+			'[class*="pc-box"]',
+			'[class*="pc-shell"]',
+			'[class*="mascot"]',
+			'[data-mascot]',
+		].join(',');
+
+		const rawNodes = scopeRoot === document.body
+			? [...document.querySelectorAll(selector)]
+			: [scopeRoot, ...scopeRoot.querySelectorAll(selector)];
+
+		const items = [];
+		const seenBoxes = new Map();
+
+		for (const node of rawNodes) {
+			if (!(node instanceof Element)) continue;
+			const cs = getComputedStyle(node);
+			if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) < 0.05) continue;
+			const rect = node.getBoundingClientRect();
+			const x = Math.max(0, Math.round(rect.left));
+			const y = Math.max(0, Math.round(rect.top));
+			const right = Math.min(vw, Math.round(rect.right));
+			const bottom = Math.min(vh, Math.round(rect.bottom));
+			const w = right - x;
+			const h = bottom - y;
+			if (w < 12 || h < 12) continue;
+			if (w >= vw * 0.96 && h >= vh * 0.96) continue;
+
+			const detected = detectComponent(node);
+			const tag = node.tagName.toLowerCase();
+			const role = node.getAttribute('role') || undefined;
+			const rawLabel =
+				node.getAttribute('aria-label') ||
+				node.getAttribute('placeholder') ||
+				node.getAttribute('title') ||
+				(node.textContent || '').replace(/\s+/g, ' ').trim();
+			const label = (rawLabel || detected.component || tag).slice(0, 52);
+
+			const boxKey = `${Math.round(x / 4)}:${Math.round(y / 4)}:${Math.round(w / 4)}:${Math.round(h / 4)}`;
+			const specificity = (detected.component ? 4 : 0) + (['button', 'input', 'textarea', 'a', 'h1', 'h2'].includes(tag) ? 2 : 0);
+			const prev = seenBoxes.get(boxKey);
+			if (prev && prev.specificity >= specificity) continue;
+
+			const bg = !isTransparent(cs.backgroundColor) ? cs.backgroundColor : undefined;
+			const color = !isTransparent(cs.color) ? cs.color : undefined;
+			const borderW = parseFloat(cs.borderTopWidth || '0');
+			const border = borderW > 0 && !isTransparent(cs.borderTopColor) ? cs.borderTopColor : undefined;
+			const padding = cs.padding && cs.padding !== '0px' ? cs.padding : undefined;
+			const radius = cs.borderRadius && cs.borderRadius !== '0px' ? cs.borderRadius : undefined;
+			const gap = cs.gap && cs.gap !== 'normal' && cs.gap !== '0px' ? cs.gap : undefined;
+
+			const styles = {
+				...(bg ? { bg } : {}),
+				...(bg && colorToToken.has(bg) ? { bgToken: colorToToken.get(bg) } : {}),
+				...(color ? { color } : {}),
+				...(color && colorToToken.has(color) ? { colorToken: colorToToken.get(color) } : {}),
+				...(border ? { border } : {}),
+				...(border && colorToToken.has(border) ? { borderToken: colorToToken.get(border) } : {}),
+				...(cleanFont(cs.fontFamily) ? { font: cleanFont(cs.fontFamily) } : {}),
+				...(cs.fontSize ? { size: cs.fontSize } : {}),
+				...(cs.fontWeight ? { weight: cs.fontWeight } : {}),
+				...(cs.lineHeight && cs.lineHeight !== 'normal' ? { lineHeight: cs.lineHeight } : {}),
+				...(radius ? { radius } : {}),
+				...(padding ? { padding } : {}),
+				...(gap ? { gap } : {}),
+			};
+
+			const entry = {
+				id: `el-${items.length}`,
+				tag,
+				...(role ? { role } : {}),
+				...(detected.component ? { component: detected.component } : {}),
+				...(detected.componentPath ? { componentPath: detected.componentPath } : {}),
+				...(Object.keys(detected.props).length > 0 ? { props: detected.props } : {}),
+				label,
+				x,
+				y,
+				w,
+				h,
+				styles,
+			};
+
+			if (prev) {
+				items[prev.index] = entry;
+				seenBoxes.set(boxKey, { index: prev.index, specificity });
+			} else {
+				seenBoxes.set(boxKey, { index: items.length, specificity });
+				items.push(entry);
+			}
+		}
+
+		items.sort((a, b) => a.y - b.y || a.x - b.x || a.w * a.h - b.w * b.h);
+		return items.slice(0, 65).map((item, idx) => ({ ...item, id: `el-${idx}` }));
+	}, { vw: viewportW, vh: viewportH });
+}
+
 async function saveWebpScreenshot(page, outAbsPath) {
 	mkdirSync(dirname(outAbsPath), { recursive: true });
 	const pngBuffer = await page.screenshot({ type: 'png' });
@@ -1332,9 +1531,12 @@ async function main() {
 					await page.goto(`${WEB_ORIGIN}${spec.path}`, { waitUntil: 'networkidle' });
 					await page.waitForTimeout(320);
 					if (spec.act) await spec.act(page, context);
+					const inspectItems = await captureInspectElements(page, spec.width, spec.height);
 					const outPath = join(capturesRoot, `${spec.key}-${theme}.webp`);
+					const inspectPath = join(capturesRoot, `${spec.key}-${theme}.inspect.json`);
 					await saveWebpScreenshot(page, outPath);
-					console.log(`Captured ${spec.key}-${theme}.webp`);
+					writeFileSync(inspectPath, `${JSON.stringify(inspectItems)}\n`);
+					console.log(`Captured ${spec.key}-${theme}.webp (${inspectItems.length} inspect elements)`);
 				} finally {
 					await context.close();
 					spec.after?.();

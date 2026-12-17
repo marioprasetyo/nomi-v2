@@ -586,7 +586,7 @@ export const LOCAL_DEV_COMMANDS: CommandStep[] = [
 	{
 		title: 'Capture fresh Dark & Light screenshots for /flows',
 		command: 'cd frontend-new && npm run build && npm run flows:snap',
-		detail: 'Launches Playwright against the built app, captures real Desktop (1280×800) & Mobile (390×844) WebP screenshots into docs/ux/flows/captures/, and updates .flow.json manifests.',
+		detail: 'Launches Playwright against the built app, captures real Desktop (1280×800) & Mobile (390×844) WebP screenshots plus .inspect.json DOM/token maps for /flows Dev Mode into docs/ux/flows/captures/, and updates .flow.json manifests.',
 	},
 	{
 		title: 'Run Nomi Desk (portal.nomi.build locally)',
