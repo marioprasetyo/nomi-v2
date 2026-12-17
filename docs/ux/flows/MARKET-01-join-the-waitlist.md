@@ -17,6 +17,7 @@ As a UMKM owner, small business or small company that wants its own app or inter
 - The page says what Nomi builds, for whom, and the launch date, before asking for anything.
 - On environments with the launch video enabled (`PUBLIC_WAITLIST_VIDEO_URL` or `PUBLIC_WAITLIST_VIDEO_STAGE=1`), the launch video stage sits right after "How it works" in the second `AuraStage`, and the build workspace screenshot moves to the bottom right before the closing waitlist CTA email.
 - The launch video uses a click-to-play poster facade so zero third-party requests, cookies, or browser storage entries are added on page load.
+- The public header hides the "Try the demo" (`/play`) link by default until `PUBLIC_SHOW_DEMO=1` is enabled for the demo announcement.
 - Joining needs only an email; business type and "what do you want to build" are optional.
 - Joining twice with the same email gives the same calm confirmation and never reveals whether the address was already on the list.
 - After joining, `/waitlist/joined` confirms the email, offers an .ics and Google Calendar link for launch day, and a way to fix a typo.

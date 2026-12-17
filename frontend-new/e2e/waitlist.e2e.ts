@@ -13,6 +13,7 @@ test('a visitor at the front door gets the waiting list while the public beta is
 	await page.goto('/', { waitUntil: 'networkidle' });
 	await expect(page).toHaveURL('/waitlist');
 	await expect(page.getByRole('heading', { level: 1, name: 'Aplikasi buat usahamu, dibikin bareng Kru Nomi.' })).toBeVisible();
+	await expect(page.getByRole('link', { name: /Coba demo|Try the demo/i })).toHaveCount(0);
 	const hero = page.locator('.wl-hero');
 	await expect(hero.getByText(/Nomi rilis 7 Feb 2027/)).toBeVisible();
 	await hero.getByLabel('Email').fill('sari@mailinator.com');
