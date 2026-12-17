@@ -2273,28 +2273,59 @@
 								{#if !pane}
 									{@const tiles = madeTiles(images)}
 									{@const making = entry.latest && working ? makingImage(images.length) : undefined}
-									<div class="cv-v4-images">
-										<div class="cv-v4-img-grid" data-single={tiles.length === 1 && !making ? 'true' : undefined}>
+									<figure class="cv-v4-images">
+										<div
+											class="cv-v4-img-grid"
+											data-phone={phone ? 'true' : undefined}
+											data-single={!phone && tiles.length === 1 && !making ? 'true' : undefined}
+										>
 											{#each tiles as tile, idx (tile.src)}
-												<button
-													type="button"
-													class="cv-v4-img-tile"
-													onclick={(event) => (made = { images, index: idx, trigger: event.currentTarget, by: speakerName })}
-												>
-													<img src={tile.src} alt={tile.alt} loading="lazy" />
-												</button>
+												{#if phone}
+													<button
+														type="button"
+														data-image-tile
+														data-hero={idx === 0 ? 'true' : undefined}
+														aria-label={m.chat_image_open({ index: String(idx + 1) })}
+														class="cv-v4-img-tile cv-v4-img-btn"
+														onclick={(event) => (made = { images, index: idx, trigger: event.currentTarget, by: speakerName })}
+													>
+														<img src={tile.src} alt={tile.alt} />
+													</button>
+												{:else}
+													<div data-image-tile class="cv-v4-img-tile">
+														<img src={tile.src} alt={tile.alt} />
+														<div class="cv-v4-img-actions">
+															<button
+																type="button"
+																class="cv-v4-img-act"
+																aria-label={m.chat_image_open({ index: String(idx + 1) })}
+																onclick={(event) => (made = { images, index: idx, trigger: event.currentTarget, by: speakerName })}
+															>
+																<Icon icon={Maximize2} size={14} />
+															</button>
+															<a
+																href={tile.downloadHref}
+																download
+																class="cv-v4-img-act"
+																aria-label={m.chat_image_download({ index: String(idx + 1) })}
+															>
+																<Icon icon={Download} size={14} />
+															</a>
+														</div>
+													</div>
+												{/if}
 											{/each}
 											{#if making}
-												<div class="cv-v4-img-making" role="status">
+												<div data-image-tile class="cv-v4-img-making" role="status">
 													<span>{making.label}</span>
 													<span class="cv-v4-step-time">{making.elapsed}</span>
 												</div>
 											{/if}
 										</div>
 										{#if imagesLine(images)}
-											<p class="cv-v4-img-meta">{imagesLine(images)}</p>
+											<figcaption class="cv-v4-img-meta">{imagesLine(images)}</figcaption>
 										{/if}
-									</div>
+									</figure>
 								{:else}
 									<ChatImages images={madeTiles(images)} meta={imagesLine(images)} {phone} making={entry.latest && working ? makingImage(images.length) : undefined} onopen={(index, trigger) => (made = { images, index, trigger, by: speakerName })} />
 								{/if}
@@ -4071,6 +4102,7 @@
 	}
 
 	.cv-v4-images {
+		margin: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
@@ -4082,24 +4114,81 @@
 		gap: 8px;
 	}
 
+	.cv-v4-img-grid[data-phone='true'] {
+		gap: 6px;
+	}
+
 	.cv-v4-img-grid[data-single='true'] {
-		grid-template-columns: minmax(0, 320px);
+		grid-template-columns: minmax(0, 356px);
 	}
 
 	.cv-v4-img-tile {
+		position: relative;
+		box-sizing: border-box;
+		height: 200px;
 		padding: 0;
 		border: 1px solid var(--nv-border);
 		border-radius: 14px;
 		overflow: hidden;
-		background: var(--nv-surface);
+		background: var(--nv-surface-2);
+	}
+
+	.cv-v4-img-btn {
+		display: block;
+		width: 100%;
 		cursor: pointer;
+	}
+
+	.cv-v4-img-tile[data-hero='true'] {
+		grid-column: 1 / -1;
+		height: 200px;
+	}
+
+	.cv-v4-img-grid[data-phone='true'] .cv-v4-img-tile:not([data-hero='true']) {
+		height: 140px;
 	}
 
 	.cv-v4-img-tile img {
 		display: block;
 		width: 100%;
-		height: auto;
+		height: 100%;
 		object-fit: cover;
+	}
+
+	.cv-v4-img-actions {
+		position: absolute;
+		top: 10px;
+		right: 10px;
+		display: flex;
+		gap: 6px;
+		opacity: 0;
+		transition: opacity var(--nv-dur-fast) ease;
+	}
+
+	.cv-v4-img-tile:hover .cv-v4-img-actions,
+	.cv-v4-img-tile:focus-within .cv-v4-img-actions {
+		opacity: 1;
+	}
+
+	.cv-v4-img-act {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+		border-radius: 8px;
+		border: 1px solid var(--nv-border-strong);
+		background: var(--nv-bg);
+		color: var(--nv-text);
+		cursor: pointer;
+		text-decoration: none;
+		transition: background var(--nv-dur-fast) ease;
+	}
+
+	@media (hover: hover) {
+		.cv-v4-img-act:hover {
+			background: var(--nv-surface-2);
+		}
 	}
 
 	.cv-v4-img-making {
@@ -4108,7 +4197,7 @@
 		align-items: center;
 		justify-content: center;
 		gap: 4px;
-		min-height: 140px;
+		height: 200px;
 		border-radius: 14px;
 		border: 1px dashed var(--nv-border-strong);
 		background: var(--nv-surface);
@@ -4118,6 +4207,7 @@
 
 	.cv-v4-img-meta {
 		margin: 0;
+		font-family: var(--nv-font-mono);
 		font-size: 11.5px;
 		color: var(--nv-text-3);
 	}

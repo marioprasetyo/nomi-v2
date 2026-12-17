@@ -629,7 +629,7 @@
 									<article aria-label={card.name} class="mp-card">
 									<div class="mp-card-top">
 										<h3 class="mp-card-h3">
-											<button type="button" class="mp-card-head-btn" onclick={() => select(card)}>
+											<button type="button" class="mp-card-head-btn" aria-label={card.name} onclick={() => select(card)}>
 												<span class="mp-card-kind" aria-hidden="true">
 													<Icon icon={kindGlyph} size={16} />
 												</span>
@@ -781,13 +781,13 @@
 		{ label: m.projects_part_members(), value: parts.members },
 	]}
 	{@const chats = projectChats(data.chats, card, now)}
-	<div class="mp-root">
+	<section class="mp-root" aria-label={card.name}>
 		<header class="mp-head">
 			<button type="button" class="mp-glass" aria-label={m.nav_projects()} onclick={closePanel}>
 				<Icon icon={ArrowLeft} size={18} />
 			</button>
 			<div class="mp-det-pill">
-				<span class="mp-det-name">{card.name}</span>
+				<h1 class="mp-det-name">{card.name}</h1>
 				<span class="mp-det-sub">{detailLine(card, read, now)}</span>
 			</div>
 			<button
@@ -827,7 +827,7 @@
 
 			<div class="mp-det-actions">
 				<V4Button variant="primary" href={card.href}>
-					<span>{m.projects_action_open()}</span>
+					<span>{m.projects_menu_open()}</span>
 					<Icon icon={ArrowUpRight} size={15} />
 				</V4Button>
 				{#if card.liveUrl}
@@ -838,13 +838,16 @@
 				{/if}
 			</div>
 
-			<section class="mp-det-card">
-				{#each partRows as part (part.label)}
-					<div class="mp-det-row">
-						<span class="mp-det-k">{part.label}</span>
-						<span class="mp-det-v">{part.value}</span>
-					</div>
-				{/each}
+			<section class="mp-det-sec">
+				<h2 class="mp-det-head">{m.projects_detail_parts()}</h2>
+				<div class="mp-det-card">
+					{#each partRows as part (part.label)}
+						<div class="mp-det-row">
+							<span class="mp-det-k">{part.label}</span>
+							<span class="mp-det-v">{part.value}</span>
+						</div>
+					{/each}
+				</div>
 			</section>
 
 			{#if chats.length > 0}
@@ -886,7 +889,7 @@
 				</button>
 			</div>
 		</form>
-	</div>
+	</section>
 {/snippet}
 
 {#snippet phoneSheets()}
@@ -983,7 +986,7 @@
 				}}
 			>
 				<span class="mp-sheet-ic"><Icon icon={Download} size={18} /></span>
-				<span class="mp-sheet-label">Export</span>
+				<span class="mp-sheet-label">{m.projects_menu_export()}</span>
 			</button>
 			<button
 				type="button"
@@ -1773,6 +1776,7 @@
 	}
 
 	.mp-det-name {
+		margin: 0;
 		max-width: 100%;
 		overflow: hidden;
 		text-overflow: ellipsis;
