@@ -377,14 +377,14 @@ export const WORKSPACES: WorkspaceDoc[] = [
 	{
 		path: 'desk/',
 		name: 'Nomi Desk (portal.nomi.build)',
-		stack: 'SvelteKit 2.70 · Svelte 5 runes · Tailwind v4 · Postgres · $ds shared · Cloudflare Workers',
-		port: '5180 (prod 3000 / CF Workers)',
-		deployTarget: 'Cloudflare Workers + Hyperdrive/TCP Postgres (nomi-desk via desk-release.yml)',
+		stack: 'SvelteKit 2.70 · Svelte 5 runes · Tailwind v4 · Postgres · $ds shared · Node 22',
+		port: '5180 (prod 3000)',
+		deployTarget: 'Shipyard Docker (desk/Dockerfile via desk-release.yml)',
 		summary: 'Unified internal team portal for GTM content calendar, Launch Plan, GitHub Branches & Releases, Ask Nomi (⌘K), Team management, and Source Brain.',
 		highlights: [
 			'Restricted to @nomi.build accounts with scrypt password hashing and SHA-256 session cookies.',
 			'Borrows Nomi’s exact design system directly from ../frontend-new/src/lib/ds via link-ds.mjs.',
-			'Workers-ready DB layer: SQL migrations bundle via Vite import.meta.glob, Smart Placement is enabled, and hooks.server.ts scopes each request Postgres connection via AsyncLocalStorage (runWithRequestDb) closed in waitUntil.',
+			'Deploys to Shipyard via Docker (`desk/Dockerfile`) with direct private Postgres access and automatic SQL migrations on startup.',
 			'Controls platform and native release tags with 2-approval production gating and live GitHub Actions pipeline polling.',
 			'Hosts Source Brain (/brain) and read-only agent context APIs (/api/brain/llms.txt, llms-full.txt, context.json).',
 		],

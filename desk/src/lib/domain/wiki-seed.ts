@@ -360,7 +360,7 @@ Nomi runs as a modular monorepo with five core workspaces: backend services and 
 ### 4. \`desk/\` (\`portal.nomi.build\`)
 
 - SvelteKit 2 + Svelte 5 + Postgres workspace reusing \`../frontend-new/src/lib/ds\`. Hosts GTM ops, Launch Plan, Branches, Releases, Ask Nomi, Source Brain (\`/brain\`), and this Wiki (\`/wiki\`).
-- Deploys to Cloudflare Workers (\`npm run build:cf\`, \`desk/wrangler.jsonc\` with Smart Placement and optional Hyperdrive or direct \`DATABASE_URL\`) as well as Docker/Shipyard (\`npm run build\`). SQL migrations bundle at build time via \`import.meta.glob\`, and \`hooks.server.ts\` scopes each request's Postgres connection via \`AsyncLocalStorage\` (\`runWithRequestDb\`).
+- Deploys to Shipyard via Docker (\`desk/Dockerfile\`, \`npm run build\`) triggered from \`desk-v*\` tags in \`.github/workflows/desk-release.yml\`, connecting directly to the VPS Postgres database.
 
 ### 5. \`native/\` & \`rust/crates/nomi-sdk\`
 
