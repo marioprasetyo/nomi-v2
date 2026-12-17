@@ -23,6 +23,14 @@ const YOUTUBE_VIDEO: LaunchVideo = {
 	duration: '1:30',
 };
 
+const HLS_VIDEO: LaunchVideo = {
+	kind: 'hls',
+	src: 'http://127.0.0.1:1/unreachable/master.m3u8',
+	poster: '/waitlist/home-desktop-light-id.webp',
+	duration: '1:30',
+	captions: [{ lang: 'id', label: 'Bahasa Indonesia', src: '/waitlist/id.vtt' }],
+};
+
 const FILE_VIDEO: LaunchVideo = {
 	kind: 'file',
 	src: 'https://media.nomi.build/waitlist/launch.mp4',
@@ -31,7 +39,6 @@ const FILE_VIDEO: LaunchVideo = {
 	poster: '/waitlist/home-desktop-light-id.webp',
 	duration: '1:45',
 	captions: [{ lang: 'id', label: 'Bahasa Indonesia', src: 'https://media.nomi.build/waitlist/id.vtt' }],
-	watchUrl: 'https://media.nomi.build/waitlist/launch.mp4',
 };
 
 describe('LaunchVideoStage', () => {
@@ -66,7 +73,29 @@ describe('LaunchVideoStage', () => {
 		host.remove();
 	});
 
-	it('renders a file video with WebM + MP4 sources and recovers cleanly on error with plain copy', async () => {
+	it('streams HLS lazily with preload="none" and nodownload controls, and recovers cleanly on fatal stream error without a download link', async () => {
+		await page.viewport(1280, 800);
+		const host = mountHost(1280, 'dark');
+		const onPlay = vi.fn();
+		await render(LaunchVideoStage, { target: host, props: { video: HLS_VIDEO, onPlay } });
+
+		expect(host.querySelector('video')).toBeNull();
+		await page.getByRole('button').click();
+		expect(onPlay).toHaveBeenCalledTimes(1);
+
+		await expect.poll(() => host.querySelector('video')).not.toBeNull();
+		const videoEl = host.querySelector('video');
+		expect(videoEl?.getAttribute('preload')).toBe('none');
+		expect(videoEl?.getAttribute('controlslist')).toBe('nodownload');
+
+		await expect.poll(() => host.querySelector('.vs-frame')?.getAttribute('data-state'), { timeout: 5000 }).toBe('error');
+		expect(host.querySelector('[role="alert"] a')).toBeNull();
+		const alertText = host.querySelector('[role="alert"]')?.textContent ?? '';
+		expect(alertText).not.toMatch(/\b[45]\d{2}\b|ERR_|MEDIA_ERR/);
+		host.remove();
+	});
+
+	it('renders a file video with preload="none", nodownload controls, WebM + MP4 sources, and plain error recovery', async () => {
 		await page.viewport(1280, 800);
 		const host = mountHost(1280, 'light');
 		await render(LaunchVideoStage, { target: host, props: { video: FILE_VIDEO } });
@@ -78,6 +107,10 @@ describe('LaunchVideoStage', () => {
 		await page.getByRole('button').click();
 		await expect.poll(() => host.querySelector('video')).not.toBeNull();
 
+		const videoEl = host.querySelector('video');
+		expect(videoEl?.getAttribute('preload')).toBe('none');
+		expect(videoEl?.getAttribute('controlslist')).toBe('nodownload');
+
 		const sources = [...host.querySelectorAll('video source')].map((el) => ({
 			src: el.getAttribute('src'),
 			type: el.getAttribute('type'),
@@ -87,9 +120,10 @@ describe('LaunchVideoStage', () => {
 			{ src: FILE_VIDEO.src, type: 'video/mp4' },
 		]);
 
-		host.querySelector('video')?.dispatchEvent(new Event('error'));
+		videoEl?.dispatchEvent(new Event('error'));
 		await expect.poll(() => host.querySelector('.vs-frame')?.getAttribute('data-state')).toBe('error');
 
+		expect(host.querySelector('[role="alert"] a')).toBeNull();
 		const alertText = host.querySelector('[role="alert"]')?.textContent ?? '';
 		expect(alertText).not.toMatch(/\b[45]\d{2}\b|ERR_|MEDIA_ERR/);
 		const retryBtn = host.querySelector<HTMLButtonElement>('[role="alert"] button');

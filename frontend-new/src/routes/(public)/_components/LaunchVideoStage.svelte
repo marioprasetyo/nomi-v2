@@ -27,6 +27,7 @@
 	const locale = $derived(getLocale() === 'en' ? 'en' : 'id');
 	const hasPoster = $derived(Boolean(video?.poster));
 	const effectiveState = $derived(video ? stage : 'empty');
+	const activeMedia = $derived(effectiveState === 'loading' || effectiveState === 'playing');
 	const isCardLayout = $derived(
 		effectiveState === 'empty' || effectiveState === 'error' || (effectiveState === 'idle' && !hasPoster),
 	);
@@ -61,6 +62,15 @@
 		}
 	}
 
+	function tryPlay(el: HTMLVideoElement) {
+		const playAttempt = el.play?.();
+		if (playAttempt && typeof playAttempt.catch === 'function') {
+			playAttempt.catch(() => {
+				if (stage === 'loading') stage = 'playing';
+			});
+		}
+	}
+
 	$effect(() => {
 		if (!video) {
 			stage = 'idle';
@@ -68,17 +78,87 @@
 	});
 
 	$effect(() => {
-		if (stage === 'loading' && video?.kind === 'file' && videoEl) {
-			if (videoEl.readyState >= 2) {
-				stage = 'playing';
-			}
-			const playAttempt = videoEl.play?.();
-			if (playAttempt && typeof playAttempt.catch === 'function') {
-				playAttempt.catch(() => {
-					if (stage === 'loading') stage = 'playing';
-				});
-			}
+		const currentAttempt = attempt;
+		if (!activeMedia || !videoEl || !video || currentAttempt === 0) return;
+
+		if (video.kind === 'file') {
+			if (videoEl.readyState >= 2) handleReady();
+			tryPlay(videoEl);
+			return;
 		}
+
+		if (video.kind !== 'hls') return;
+
+		const el = videoEl;
+		const streamSrc = video.src;
+		const fallbackSrc = video.fallbackSrc;
+		let cancelled = false;
+		let destroyHls: (() => void) | null = null;
+
+		import('hls.js')
+			.then(({ default: Hls }) => {
+				if (cancelled) return;
+				if (Hls.isSupported()) {
+					const hls = new Hls({
+						enableWorker: true,
+						lowLatencyMode: false,
+						maxBufferLength: 12,
+						maxMaxBufferLength: 24,
+						backBufferLength: 30,
+						startLevel: -1,
+					});
+					let mediaRecovered = false;
+					destroyHls = () => hls.destroy();
+					hls.on(Hls.Events.MANIFEST_PARSED, () => {
+						if (cancelled) return;
+						handleReady();
+						tryPlay(el);
+					});
+					hls.on(Hls.Events.ERROR, (_event, data) => {
+						if (cancelled || !data.fatal) return;
+						if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !mediaRecovered) {
+							mediaRecovered = true;
+							hls.recoverMediaError();
+							return;
+						}
+						hls.destroy();
+						destroyHls = null;
+						handleError();
+					});
+					hls.loadSource(streamSrc);
+					hls.attachMedia(el);
+					return;
+				}
+				if (el.canPlayType('application/vnd.apple.mpegurl') !== '') {
+					el.src = streamSrc;
+					tryPlay(el);
+					return;
+				}
+				if (fallbackSrc) {
+					el.src = fallbackSrc;
+					tryPlay(el);
+					return;
+				}
+				handleError();
+			})
+			.catch(() => {
+				if (cancelled) return;
+				if (el.canPlayType('application/vnd.apple.mpegurl') !== '') {
+					el.src = streamSrc;
+					tryPlay(el);
+					return;
+				}
+				handleError();
+			});
+
+		return () => {
+			cancelled = true;
+			destroyHls?.();
+			destroyHls = null;
+			el.pause();
+			el.removeAttribute('src');
+			el.load();
+		};
 	});
 </script>
 
@@ -162,14 +242,41 @@
 			</div>
 		{:else if video}
 			{#key attempt}
-				{#if video.kind === 'file'}
+				{#if video.kind === 'hls'}
 					<video
 						bind:this={videoEl}
 						class="vs-media"
 						controls
+						controlslist="nodownload"
+						playsinline
+						preload="none"
+						poster={video.poster}
+						aria-label={m.waitlist_video_region()}
+						onloadedmetadata={handleReady}
+						onloadeddata={handleReady}
+						oncanplay={handleReady}
+						onplaying={handleReady}
+						onerror={handleError}
+					>
+						{#each video.captions as track (track.lang)}
+							<track
+								kind="captions"
+								src={track.src}
+								srclang={track.lang}
+								label={track.label}
+								default={track.lang === locale}
+							/>
+						{/each}
+					</video>
+				{:else if video.kind === 'file'}
+					<video
+						bind:this={videoEl}
+						class="vs-media"
+						controls
+						controlslist="nodownload"
 						autoplay
 						playsinline
-						preload="metadata"
+						preload="none"
 						poster={video.poster}
 						aria-label={m.waitlist_video_region()}
 						onloadedmetadata={handleReady}

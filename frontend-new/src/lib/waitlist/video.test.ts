@@ -2,7 +2,44 @@ import { describe, expect, it } from 'vitest';
 import { launchVideoFromEnv, parseLaunchVideo } from './video';
 
 describe('parseLaunchVideo', () => {
-	it('parses an R2 MP4 URL with optional WebM, poster, duration, and captions', () => {
+	it('parses an HLS .m3u8 stream on Cloudflare R2 with optional MP4 fallback, poster, duration, and captions', () => {
+		const video = parseLaunchVideo({
+			url: 'https://media.nomi.build/waitlist/launch/master.m3u8',
+			fallbackUrl: 'https://media.nomi.build/waitlist/launch-2027.mp4',
+			posterUrl: 'https://media.nomi.build/waitlist/launch-2027-poster.webp',
+			duration: '1:30',
+			captionIdUrl: 'https://media.nomi.build/waitlist/launch-2027-id.vtt',
+			captionEnUrl: 'https://media.nomi.build/waitlist/launch-2027-en.vtt',
+		});
+
+		expect(video).toEqual({
+			kind: 'hls',
+			src: 'https://media.nomi.build/waitlist/launch/master.m3u8',
+			fallbackSrc: 'https://media.nomi.build/waitlist/launch-2027.mp4',
+			poster: 'https://media.nomi.build/waitlist/launch-2027-poster.webp',
+			duration: '1:30',
+			captions: [
+				{ lang: 'id', label: 'Bahasa Indonesia', src: 'https://media.nomi.build/waitlist/launch-2027-id.vtt' },
+				{ lang: 'en', label: 'English', src: 'https://media.nomi.build/waitlist/launch-2027-en.vtt' },
+			],
+		});
+	});
+
+	it('parses Cloudflare Stream HLS manifests and local .m3u8 streams as HLS', () => {
+		expect(parseLaunchVideo({ url: 'https://customer-abc123.cloudflarestream.com/deadbeef12345678/manifest/video.m3u8' })).toEqual({
+			kind: 'hls',
+			src: 'https://customer-abc123.cloudflarestream.com/deadbeef12345678/manifest/video.m3u8',
+			captions: [],
+		});
+
+		expect(parseLaunchVideo({ url: 'http://127.0.0.1:4191/hls/master.m3u8' })).toEqual({
+			kind: 'hls',
+			src: 'http://127.0.0.1:4191/hls/master.m3u8',
+			captions: [],
+		});
+	});
+
+	it('parses an R2 MP4 URL with optional WebM, poster, duration, and captions without exposing a raw download watchUrl', () => {
 		const video = parseLaunchVideo({
 			url: 'https://media.nomi.build/waitlist/launch-2027.mp4',
 			webmUrl: 'https://media.nomi.build/waitlist/launch-2027.webm',
@@ -23,7 +60,6 @@ describe('parseLaunchVideo', () => {
 				{ lang: 'id', label: 'Bahasa Indonesia', src: 'https://media.nomi.build/waitlist/launch-2027-id.vtt' },
 				{ lang: 'en', label: 'English', src: 'https://media.nomi.build/waitlist/launch-2027-en.vtt' },
 			],
-			watchUrl: 'https://media.nomi.build/waitlist/launch-2027.mp4',
 		});
 	});
 
@@ -34,7 +70,6 @@ describe('parseLaunchVideo', () => {
 			mime: 'video/mp4',
 			poster: '/waitlist/poster.webp',
 			captions: [],
-			watchUrl: '/waitlist/launch.mp4',
 		});
 
 		expect(parseLaunchVideo({ url: 'http://127.0.0.1:4180/waitlist/launch.webm' })).toEqual({
@@ -42,7 +77,6 @@ describe('parseLaunchVideo', () => {
 			src: 'http://127.0.0.1:4180/waitlist/launch.webm',
 			mime: 'video/webm',
 			captions: [],
-			watchUrl: 'http://127.0.0.1:4180/waitlist/launch.webm',
 		});
 	});
 
@@ -63,7 +97,7 @@ describe('parseLaunchVideo', () => {
 		}
 	});
 
-	it('parses Cloudflare Stream and Vimeo URLs into iframe embeds', () => {
+	it('parses Cloudflare Stream iframe and Vimeo URLs into iframe embeds', () => {
 		expect(parseLaunchVideo({ url: 'https://customer-abc123.cloudflarestream.com/deadbeef12345678/iframe' })).toEqual({
 			kind: 'iframe',
 			embedUrl: 'https://customer-abc123.cloudflarestream.com/deadbeef12345678/iframe?autoplay=true',
@@ -80,27 +114,26 @@ describe('parseLaunchVideo', () => {
 	it('rejects empty, non-HTTPS remote, protocol-relative, and untrusted URLs', () => {
 		expect(parseLaunchVideo({ url: '' })).toBeNull();
 		expect(parseLaunchVideo({ url: 'javascript:alert(1)' })).toBeNull();
-		expect(parseLaunchVideo({ url: '//evil.example/launch.mp4' })).toBeNull();
+		expect(parseLaunchVideo({ url: '//evil.example/launch.m3u8' })).toBeNull();
+		expect(parseLaunchVideo({ url: 'http://media.nomi.build/launch.m3u8' })).toBeNull();
 		expect(parseLaunchVideo({ url: 'http://media.nomi.build/launch.mp4' })).toBeNull();
 		expect(parseLaunchVideo({ url: 'https://example.com/not-a-video' })).toBeNull();
 		expect(parseLaunchVideo({ url: 'https://media.nomi.build/launch.mov' })).toBeNull();
 	});
 
-	it('ignores unsafe optional poster, webm, caption, and overly long duration values', () => {
+	it('ignores unsafe optional fallback, poster, webm, caption, and overly long duration values', () => {
 		const video = parseLaunchVideo({
-			url: 'https://media.nomi.build/waitlist/launch.mp4',
-			webmUrl: 'javascript:alert(1)',
+			url: 'https://media.nomi.build/waitlist/launch/master.m3u8',
+			fallbackUrl: 'javascript:alert(1)',
 			posterUrl: 'http://insecure.example/poster.webp',
 			duration: 'not-a-valid-duration-string-at-all',
 			captionIdUrl: '//evil.example/id.vtt',
 		});
 
 		expect(video).toEqual({
-			kind: 'file',
-			src: 'https://media.nomi.build/waitlist/launch.mp4',
-			mime: 'video/mp4',
+			kind: 'hls',
+			src: 'https://media.nomi.build/waitlist/launch/master.m3u8',
 			captions: [],
-			watchUrl: 'https://media.nomi.build/waitlist/launch.mp4',
 		});
 	});
 });
@@ -114,13 +147,14 @@ describe('launchVideoFromEnv', () => {
 		expect(launchVideoFromEnv({ PUBLIC_WAITLIST_VIDEO_STAGE: '1' })).toEqual({ video: null, showStage: true });
 	});
 
-	it('shows the playable video stage whenever PUBLIC_WAITLIST_VIDEO_URL is valid', () => {
+	it('shows the HLS streaming stage when PUBLIC_WAITLIST_VIDEO_URL points to an .m3u8 manifest', () => {
 		const resolved = launchVideoFromEnv({
-			PUBLIC_WAITLIST_VIDEO_URL: 'https://media.nomi.build/waitlist/launch.mp4',
+			PUBLIC_WAITLIST_VIDEO_URL: 'https://media.nomi.build/waitlist/launch/master.m3u8',
+			PUBLIC_WAITLIST_VIDEO_FALLBACK_URL: 'https://media.nomi.build/waitlist/launch.mp4',
 			PUBLIC_WAITLIST_VIDEO_DURATION: '1:45',
 		});
 		expect(resolved.showStage).toBe(true);
-		expect(resolved.video?.kind).toBe('file');
+		expect(resolved.video?.kind).toBe('hls');
 		expect(resolved.video?.duration).toBe('1:45');
 	});
 });

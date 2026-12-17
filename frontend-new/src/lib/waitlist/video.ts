@@ -6,6 +6,15 @@ export type LaunchVideoCaption = {
 
 export type LaunchVideo =
 	| {
+			kind: 'hls';
+			src: string;
+			fallbackSrc?: string;
+			poster?: string;
+			duration?: string;
+			captions: LaunchVideoCaption[];
+			watchUrl?: string;
+	  }
+	| {
 			kind: 'file';
 			src: string;
 			mime: 'video/mp4' | 'video/webm';
@@ -13,7 +22,7 @@ export type LaunchVideo =
 			poster?: string;
 			duration?: string;
 			captions: LaunchVideoCaption[];
-			watchUrl: string;
+			watchUrl?: string;
 	  }
 	| {
 			kind: 'youtube';
@@ -34,6 +43,7 @@ export type LaunchVideo =
 export type LaunchVideoInput = {
 	url?: string;
 	webmUrl?: string;
+	fallbackUrl?: string;
 	posterUrl?: string;
 	duration?: string;
 	captionIdUrl?: string;
@@ -71,8 +81,16 @@ function parseSafeUrl(raw: string | undefined, allowLocalHttp: boolean): { raw: 
 	return null;
 }
 
+function cleanPath(path: string): string {
+	return path.split('?')[0].split('#')[0].toLowerCase();
+}
+
+function isHlsPath(path: string): boolean {
+	return cleanPath(path).endsWith('.m3u8');
+}
+
 function videoMime(path: string): 'video/mp4' | 'video/webm' | null {
-	const clean = path.split('?')[0].split('#')[0].toLowerCase();
+	const clean = cleanPath(path);
 	if (clean.endsWith('.mp4')) return 'video/mp4';
 	if (clean.endsWith('.webm')) return 'video/webm';
 	return null;
@@ -92,7 +110,16 @@ function safeCaption(raw: string | undefined): string | undefined {
 	const asset = parseSafeUrl(raw, true);
 	if (!asset) return undefined;
 	const pathname = asset.parsed ? asset.parsed.pathname : asset.raw;
-	return pathname.split('?')[0].split('#')[0].toLowerCase().endsWith('.vtt') ? asset.raw : undefined;
+	return cleanPath(pathname).endsWith('.vtt') ? asset.raw : undefined;
+}
+
+function buildCaptions(captionIdUrl?: string, captionEnUrl?: string): LaunchVideoCaption[] {
+	const captions: LaunchVideoCaption[] = [];
+	const idCaption = safeCaption(captionIdUrl);
+	const enCaption = safeCaption(captionEnUrl);
+	if (idCaption) captions.push({ lang: 'id', label: 'Bahasa Indonesia', src: idCaption });
+	if (enCaption) captions.push({ lang: 'en', label: 'English', src: enCaption });
+	return captions;
 }
 
 function youtubeIdFrom(url: URL): string | null {
@@ -137,18 +164,27 @@ export function parseLaunchVideo(input: LaunchVideoInput): LaunchVideo | null {
 	const poster = safePoster(input.posterUrl);
 	const duration = safeDuration(input.duration);
 	const pathname = source.parsed ? source.parsed.pathname : source.raw;
+
+	if (isHlsPath(pathname)) {
+		const fallbackCandidate = parseSafeUrl(input.fallbackUrl, true);
+		const fallbackPath = fallbackCandidate ? (fallbackCandidate.parsed ? fallbackCandidate.parsed.pathname : fallbackCandidate.raw) : '';
+		const fallbackSrc = fallbackCandidate && videoMime(fallbackPath) ? fallbackCandidate.raw : undefined;
+		return {
+			kind: 'hls',
+			src: source.raw,
+			...(fallbackSrc ? { fallbackSrc } : {}),
+			...(poster ? { poster } : {}),
+			...(duration ? { duration } : {}),
+			captions: buildCaptions(input.captionIdUrl, input.captionEnUrl),
+		};
+	}
+
 	const mime = videoMime(pathname);
 
 	if (mime) {
 		const webmCandidate = parseSafeUrl(input.webmUrl, true);
 		const webmPath = webmCandidate ? (webmCandidate.parsed ? webmCandidate.parsed.pathname : webmCandidate.raw) : '';
 		const webmSrc = mime === 'video/mp4' && webmCandidate && videoMime(webmPath) === 'video/webm' ? webmCandidate.raw : undefined;
-
-		const captions: LaunchVideoCaption[] = [];
-		const idCaption = safeCaption(input.captionIdUrl);
-		const enCaption = safeCaption(input.captionEnUrl);
-		if (idCaption) captions.push({ lang: 'id', label: 'Bahasa Indonesia', src: idCaption });
-		if (enCaption) captions.push({ lang: 'en', label: 'English', src: enCaption });
 
 		return {
 			kind: 'file',
@@ -157,8 +193,7 @@ export function parseLaunchVideo(input: LaunchVideoInput): LaunchVideo | null {
 			...(webmSrc ? { webmSrc } : {}),
 			...(poster ? { poster } : {}),
 			...(duration ? { duration } : {}),
-			captions,
-			watchUrl: source.raw,
+			captions: buildCaptions(input.captionIdUrl, input.captionEnUrl),
 		};
 	}
 
@@ -211,6 +246,7 @@ export function launchVideoFromEnv(env: Record<string, string | undefined>): Lau
 	const video = parseLaunchVideo({
 		url: env.PUBLIC_WAITLIST_VIDEO_URL,
 		webmUrl: env.PUBLIC_WAITLIST_VIDEO_WEBM_URL,
+		fallbackUrl: env.PUBLIC_WAITLIST_VIDEO_FALLBACK_URL,
 		posterUrl: env.PUBLIC_WAITLIST_VIDEO_POSTER_URL,
 		duration: env.PUBLIC_WAITLIST_VIDEO_DURATION,
 		captionIdUrl: env.PUBLIC_WAITLIST_VIDEO_CAPTION_ID_URL,

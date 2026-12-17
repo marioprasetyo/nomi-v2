@@ -35,7 +35,7 @@ As a UMKM owner, small business or small company that wants its own app or inter
 | **Empty** | Form idle with the email field focused on demand; the helper line says launch news only. When the video stage is enabled without a video URL yet, `LaunchVideoStage` shows a calm coming-soon title card with no dead play button. |
 | **Loading** | Submit button reads "Joining…" and is disabled; the form keeps its height. Clicking play on the launch video locks the 16:9 frame and shows a calm loading state until media is ready. |
 | **Error** | Inline alert under the form: not saved, try again; rate limit and offline get their own plain messages. The typed values stay. Video load or offline failures show a plain recovery card with Retry and optional external link (no raw error codes). |
-| **Populated** | Redirect to `/waitlist/joined` with the crew notes; closed list shows the closed note instead of the form. When a launch video URL is configured, clicking play plays the R2 MP4/WebM (with captions) or click-loaded privacy-enhanced embed, and the build screenshot sits above the closing CTA email. |
+| **Populated** | Redirect to `/waitlist/joined` with the crew notes; closed list shows the closed note instead of the form. When a launch video URL is configured, clicking play streams adaptive HLS `.m3u8` chunks (`hls.js` / native Safari HLS, `preload="none"`, `nodownload`) or byte-range media with captions, and the build screenshot sits above the closing CTA email. |
 | **Mobile** | Single column, form full width, the product stages and 16:9 launch video stack cleanly with 44px touch targets; 320 reflows without horizontal scroll. |
 
 ## Viewports
