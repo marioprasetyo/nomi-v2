@@ -42,11 +42,11 @@ describe('the code view’s highlighting', () => {
 		expect(await highlightLines(big, 'big.ts')).toEqual([[{ text: big }]]);
 	});
 
-	it('still highlights a line when cold grammar compilation exceeds 500ms', async () => {
-		let now = 1_000;
-		const spy = vi.spyOn(Date, 'now').mockImplementation(() => {
-			now += 600;
-			return now;
+	it('still highlights when cold grammar regex compilation takes longer than Shiki’s 500ms default', async () => {
+		let calls = 0;
+		const now = vi.spyOn(Date, 'now').mockImplementation(() => {
+			calls += 1;
+			return calls === 1 ? 1_000 : 1_750;
 		});
 		try {
 			const lines = await highlightLines('const price = 249000;', 'src/lib/total.ts');
@@ -54,7 +54,7 @@ describe('the code view’s highlighting', () => {
 			expect(tokens.find((token) => token.text === 'const')?.kind).toBe('keyword');
 			expect(tokens.find((token) => token.text === '249000')?.kind).toBe('number');
 		} finally {
-			spy.mockRestore();
+			now.mockRestore();
 		}
 	});
 });
