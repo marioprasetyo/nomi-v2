@@ -4,6 +4,7 @@ import githubDark from 'shiki/themes/github-dark.mjs';
 import githubLight from 'shiki/themes/github-light.mjs';
 
 export const SHIKI_THEMES = { light: 'github-light', dark: 'github-dark' } as const;
+export const SHIKI_TOKENIZE_TIME_LIMIT = 5_000;
 
 const LANG_LOADERS = {
 	javascript: () => import('shiki/langs/javascript.mjs'),
