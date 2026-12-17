@@ -5,7 +5,7 @@
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `plan_run.rs`, `approval_actions.rs`
 - **Preview:** `/ds`
-- **Pen:** `docs/ux/flows/CHAT-02-approve-a-plan.pen`
+- **Flow:** `docs/ux/flows/CHAT-02-approve-a-plan.flow.json`
 - **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/plan-run.e2e.ts`
 

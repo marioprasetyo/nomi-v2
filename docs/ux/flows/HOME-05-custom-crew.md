@@ -5,7 +5,7 @@
 - **Routes:** `/(app)/settings/crew`
 - **Backend:** `crew_settings.rs`, `crew_skills.rs`, `dynamic_agents.rs`, `agent_permissions.rs`
 - **Preview:** `/ds`
-- **Pen:** `docs/ux/flows/HOME-05-custom-crew.pen`
+- **Flow:** `docs/ux/flows/HOME-05-custom-crew.flow.json`
 - **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/settings-crew.e2e.ts`
 

@@ -5,7 +5,7 @@
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `reminders.rs`, `money.rs`, `connections.rs`, `project_activity.rs`
 - **Preview:** `/ds`
-- **Pen:** `docs/ux/flows/CHAT-09-specialist-cards.pen`
+- **Flow:** `docs/ux/flows/CHAT-09-specialist-cards.flow.json`
 - **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat-rich.e2e.ts`
 

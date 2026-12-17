@@ -5,7 +5,7 @@
 - **Routes:** `/(app)/projects`
 - **Backend:** `projects.rs`
 - **Preview:** `/redesign?view=apps`
-- **Pen:** `docs/ux/flows/APPS-01-apps-list.pen`
+- **Flow:** `docs/ux/flows/APPS-01-apps-list.flow.json`
 - **PR:** none yet
 - **E2E:** none yet
 

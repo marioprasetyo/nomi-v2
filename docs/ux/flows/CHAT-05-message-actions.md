@@ -5,7 +5,7 @@
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `message_retry.rs`, `message_rerun.rs`, `message_delete.rs`
 - **Preview:** `/ds`
-- **Pen:** `docs/ux/flows/CHAT-05-message-actions.pen`
+- **Flow:** `docs/ux/flows/CHAT-05-message-actions.flow.json`
 - **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
 

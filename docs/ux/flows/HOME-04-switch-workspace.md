@@ -5,7 +5,7 @@
 - **Routes:** `/(app)`, `/(app)/settings/workspaces`
 - **Backend:** `orgs.rs`
 - **Preview:** `/redesign`
-- **Pen:** `docs/ux/flows/HOME-04-switch-workspace.pen`
+- **Flow:** `docs/ux/flows/HOME-04-switch-workspace.flow.json`
 - **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/settings-workspaces.e2e.ts`
 

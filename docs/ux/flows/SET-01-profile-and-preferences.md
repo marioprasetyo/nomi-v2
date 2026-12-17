@@ -5,7 +5,7 @@
 - **Routes:** `/(app)/settings`, `/(app)/settings/general`, `/(app)/settings/profile`
 - **Backend:** `profile.rs`, `settings.rs`
 - **Preview:** `/redesign?view=settings`
-- **Pen:** `docs/ux/flows/SET-01-profile-and-preferences.pen`
+- **Flow:** `docs/ux/flows/SET-01-profile-and-preferences.flow.json`
 - **PR:** none yet
 - **E2E:** none yet
 

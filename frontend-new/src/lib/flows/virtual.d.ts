@@ -3,3 +3,7 @@ declare module 'virtual:nomi-flows' {
 	const catalog: FlowCatalog;
 	export default catalog;
 }
+
+declare module 'virtual:nomi-flow-captures' {
+	export const storyCaptureLoaders: Record<string, () => Promise<{ default: Record<string, string> }>>;
+}

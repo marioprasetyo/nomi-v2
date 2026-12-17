@@ -5,7 +5,7 @@
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `session_summarize.rs`, `sessions.rs`
 - **Preview:** `/ds`
-- **Pen:** `docs/ux/flows/CHAT-06-long-threads.pen`
+- **Flow:** `docs/ux/flows/CHAT-06-long-threads.flow.json`
 - **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
 

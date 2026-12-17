@@ -1,9 +1,8 @@
 <script lang="ts">
 	import {
 		ArrowRight,
+		Camera,
 		CheckCircle2,
-		ChevronDown,
-		ChevronRight,
 		Code2,
 		Download,
 		Eye,
@@ -14,79 +13,65 @@
 	import Icon from '$lib/ds/foundations/Icon.svelte';
 	import Badge from '$lib/ui/primitives/Badge.svelte';
 	import Button from '$lib/ui/primitives/Button.svelte';
-	import { validateNomiPen, type ParsedFlowScene } from '$lib/flows/document';
-	import type { FlowStoryRecord, NomiPenNode } from '$lib/flows/types';
+	import { validateNomiFlow, type ParsedFlowScene } from '$lib/flows/document';
+	import type { FlowStoryRecord } from '$lib/flows/types';
 
 	type Props = {
 		story: FlowStoryRecord | null;
 		scene: ParsedFlowScene | null;
-		selectedNodeId: string | null;
+		selectedFrameId: string | null;
 		selectedEdgeId: string | null;
 		allLive: boolean;
-		onselectNode: (nodeId: string) => void;
+		onselectFrame: (frameId: string) => void;
 		onselectEdge: (edgeId: string) => void;
-		onexportSvg: () => void;
-		ondownloadPen: () => void;
-		onimportPen: (rawJson: string) => void;
+		ondownloadFlow: () => void;
+		onimportFlow: (rawJson: string) => void;
 		ontoggleAllLive: () => void;
 	};
 
 	let {
 		story,
 		scene,
-		selectedNodeId,
+		selectedFrameId,
 		selectedEdgeId,
 		allLive,
-		onselectNode,
+		onselectFrame,
 		onselectEdge,
-		onexportSvg,
-		ondownloadPen,
-		onimportPen,
+		ondownloadFlow,
+		onimportFlow,
 		ontoggleAllLive,
 	}: Props = $props();
 
-	let collapsedFrames = $state<Record<string, boolean>>({});
 	let fileInputEl = $state<HTMLInputElement>();
 
-	const validationErrors = $derived(scene ? validateNomiPen(JSON.stringify(scene.doc)) : []);
-
-	function flattenChildren(nodes: NomiPenNode[], depth = 1): { node: NomiPenNode; depth: number }[] {
-		const out: { node: NomiPenNode; depth: number }[] = [];
-		for (const n of nodes) {
-			out.push({ node: n, depth });
-			if (Array.isArray(n.children) && n.children.length > 0) {
-				out.push(...flattenChildren(n.children, depth + 1));
-			}
-		}
-		return out;
-	}
+	const validationErrors = $derived(scene ? validateNomiFlow(JSON.stringify(scene.doc)) : []);
 
 	async function handleFilePick(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
 		if (!file) return;
 		const text = await file.text();
-		onimportPen(text);
+		onimportFlow(text);
 		input.value = '';
 	}
 </script>
 
 <div class="dsb-wrap" data-nv-scroll>
 	{#if !story || !scene}
-		<p class="dsb-empty">Open any user story with a <code>.pen</code> file to inspect its layers, flow arrows, route files, and SVG exports.</p>
+		<p class="dsb-empty">Open any user story with a <code>.flow.json</code> manifest to inspect its captured screens, flow arrows, and route files.</p>
 	{:else}
 		<section class="dsb-sec">
 			<div class="dsb-head">
 				<span class="dsb-kicker">SYNC & VALIDATION</span>
 				<Badge tone={validationErrors.length === 0 ? 'accent' : 'danger'} dot>
-					{validationErrors.length === 0 ? 'Valid .pen' : `${validationErrors.length} issues`}
+					{validationErrors.length === 0 ? 'Valid flow' : `${validationErrors.length} issues`}
 				</Badge>
 			</div>
 
 			<div class="dsb-meta-card">
 				<div class="dsb-meta-row">
 					<Icon icon={FileCode2} size={13} />
-					<code>{story.penPath ?? `docs/ux/flows/${story.id}-${story.slug}.pen`}</code>
+					<code>{story.flowPath ?? `docs/ux/flows/${story.id}-${story.slug}.flow.json`}</code>
 				</div>
 				{#each story.routeFiles as rf (rf)}
 					<div class="dsb-meta-row">
@@ -99,26 +84,22 @@
 			<div class="dsb-actions">
 				<Button variant="secondary" size="sm" width="full" onclick={ontoggleAllLive}>
 					<Icon icon={Eye} size={13} />
-					<span>{allLive ? 'Show .pen vectors' : 'Compare live routes'}</span>
+					<span>{allLive ? 'Show screenshots' : 'Compare live routes'}</span>
 				</Button>
 				<div class="dsb-action-row">
 					<Button variant="secondary" size="sm" width="full" onclick={() => fileInputEl?.click()}>
 						<Icon icon={Upload} size={13} />
-						<span>Import .pen</span>
+						<span>Import</span>
 					</Button>
-					<Button variant="secondary" size="sm" width="full" onclick={onexportSvg}>
+					<Button variant="secondary" size="sm" width="full" onclick={ondownloadFlow}>
 						<Icon icon={Download} size={13} />
-						<span>SVG</span>
+						<span>Export</span>
 					</Button>
 				</div>
-				<Button variant="ghost" size="sm" width="full" onclick={ondownloadPen}>
-					<Icon icon={Download} size={13} />
-					<span>Download .pen</span>
-				</Button>
 				<input
 					bind:this={fileInputEl}
 					type="file"
-					accept=".pen,.json,application/json"
+					accept=".json,application/json"
 					class="dsb-hidden-input"
 					onchange={handleFilePick}
 				/>
@@ -127,41 +108,23 @@
 
 		<section class="dsb-sec">
 			<div class="dsb-head">
-				<span class="dsb-kicker">LAYERS ({scene.frames.length})</span>
+				<span class="dsb-kicker">SCREENS ({scene.frames.length})</span>
 				<Icon icon={Layers} size={12} />
 			</div>
 
 			<div class="dsb-layers">
-				{#each scene.doc.children as frame (frame.id)}
-					{@const collapsed = !!collapsedFrames[frame.id]}
-					{@const kids = flattenChildren(frame.children ?? [])}
-					<div class="dsb-layer-group">
-						<div class="dsb-layer-row" data-active={selectedNodeId === frame.id}>
-							<button
-								type="button"
-								class="dsb-twisty"
-								aria-label={collapsed ? 'Expand frame' : 'Collapse frame'}
-								onclick={() => (collapsedFrames = { ...collapsedFrames, [frame.id]: !collapsed })}
-							>
-								<Icon icon={collapsed ? ChevronRight : ChevronDown} size={12} />
-							</button>
-							<button type="button" class="dsb-node-btn" onclick={() => onselectNode(frame.id)}>
-								<span class="dsb-node-name">{frame.name || frame.id}</span>
-								<span class="dsb-node-type">FRAME</span>
-							</button>
-						</div>
-
-						{#if !collapsed}
-							{#each kids as item (item.node.id)}
-								<div class="dsb-layer-row" data-active={selectedNodeId === item.node.id} style={`padding-left: ${12 + item.depth * 10}px;`}>
-									<button type="button" class="dsb-node-btn" onclick={() => onselectNode(item.node.id)}>
-										<span class="dsb-node-name">{item.node.name || item.node.content || item.node.id}</span>
-										<span class="dsb-node-type">{item.node.type.toUpperCase()}</span>
-									</button>
-								</div>
-							{/each}
-						{/if}
-					</div>
+				{#each scene.frames as frame (frame.id)}
+					{@const hasShot = Boolean(frame.captures?.dark || frame.captures?.light)}
+					<button
+						type="button"
+						class="dsb-layer-row"
+						data-active={selectedFrameId === frame.id}
+						onclick={() => onselectFrame(frame.id)}
+					>
+						<Icon icon={Camera} size={12} />
+						<span class="dsb-node-name">{frame.name}</span>
+						<span class="dsb-node-type" data-shot={hasShot}>{hasShot ? 'SHOT' : 'SPEC'}</span>
+					</button>
 				{/each}
 			</div>
 		</section>
@@ -302,20 +265,20 @@
 		gap: 2px;
 	}
 
-	.dsb-layer-group {
-		display: flex;
-		flex-direction: column;
-		gap: 1px;
-	}
-
 	.dsb-layer-row {
 		display: flex;
 		align-items: center;
-		gap: 2px;
-		min-height: 26px;
-		padding-inline: 4px;
+		gap: 7px;
+		width: 100%;
+		min-height: 28px;
+		padding: 4px 8px;
+		border: 0;
 		border-radius: var(--nv-r-xs);
+		background: transparent;
 		color: var(--nv-text-2);
+		font-size: 11.5px;
+		text-align: left;
+		cursor: pointer;
 	}
 
 	.dsb-layer-row[data-active='true'] {
@@ -329,37 +292,9 @@
 		}
 	}
 
-	.dsb-twisty {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 18px;
-		height: 18px;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: var(--nv-text-3);
-		cursor: pointer;
-	}
-
-	.dsb-node-btn {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 6px;
-		flex: 1;
-		min-width: 0;
-		padding: 3px 4px;
-		border: 0;
-		background: transparent;
-		color: inherit;
-		font-size: 11.5px;
-		text-align: left;
-		cursor: pointer;
-	}
-
 	.dsb-node-name {
 		min-width: 0;
+		flex: 1;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -370,6 +305,10 @@
 		font-family: var(--font-mono, monospace);
 		font-size: 9px;
 		color: var(--nv-text-3);
+	}
+
+	.dsb-node-type[data-shot='true'] {
+		color: var(--nv-accent-text);
 	}
 
 	.dsb-edge-row {

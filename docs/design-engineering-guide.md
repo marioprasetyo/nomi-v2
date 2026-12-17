@@ -1,6 +1,6 @@
 # Nomi Design Engineering Playbook (Zero-to-PR)
 
-Code and repo-synced `.pen` flows move together: build production UI with the live component library (`frontend-new/src/lib/ui/`), keep every user story's paired `.pen` file (`docs/ux/flows/<ID>-<slug>.pen`) updated with final screens and flow arrows, and verify visually across **Nomi Flows (`/flows`)**, the **Design System Portal (`/ds`)**, and the live app routes.
+Code is the single source of truth, and `/flows` documents real shipped UI using **Playwright-captured Dark & Light WebP screenshots** paired with lightweight `.flow.json` manifests (zero hand-drawn `.pen` files under `docs/ux/flows/`): build production UI with the live component library (`frontend-new/src/lib/ui/`), run `npm run flows:snap` to capture live screenshots into `docs/ux/flows/captures/` and update `docs/ux/flows/<ID>-<slug>.flow.json`, and verify visually across **Nomi Flows (`/flows`)**, the **Design System Portal (`/ds`)**, and the live app routes.
 
 This guide takes any **Designer** or **Design Engineer** from a fresh laptop to merging a green PR on either a **Page Flow** or the **Nomi Design System v4**, with zero manual agent setup.
 
@@ -32,7 +32,7 @@ cd nomi-v2
 cd frontend-new
 npm run dev
 ```
-- **UI Flow Book & `.pen` Editor:** `http://localhost:5175/flows` — inspect every user story's repo-synced `.pen` screens, connected flow arrows, staging/production deploy history, and edit/save `.pen` flows directly back to `docs/ux/flows/`.
+- **Screenshot-Captured Flow Book:** `http://localhost:5175/flows` — inspect every user story's live-captured Dark & Light screenshots, connected orthogonal flow arrows, live iframe sync, staging/production deploy history, and edit/save `.flow.json` manifests directly back to `docs/ux/flows/`. Refresh captures anytime with `cd frontend-new && npm run build && npm run flows:snap`.
 - **Design System Portal:** `http://localhost:5175/ds` — inspect all primitives, UI blocks, and shells interactively with a live `Desktop | Tablet | Mobile` viewport frame switcher, `Dark / Light / System` toggle, `Search ⌘K`, and `Show code` / `Copy code`.
 
 ### 4. Zero-setup for any new AI agent
@@ -57,7 +57,7 @@ Every skill is already in `.agents/skills/` and `.claude/skills/`. Read `nomi-in
 | Stage | Skill | Mode | When to use it |
 |---|---|---|---|
 | **Foundation** | `design-system` | Auto | Always-on Nomi DS v4 & v3 rules, OKLCH tokens, responsive contracts, and lint gates |
-| **Foundation** | `nomi-ui-flows` | Auto | Per-user-story `.pen` schema, connected flow arrows (`flow.edges`), `/flows` editing, and repo sync |
+| **Foundation** | `nomi-ui-flows` | Auto | Screenshot-captured `.flow.json` manifest schema, `npm run flows:snap` Dark/Light WebP captures, connected flow arrows, and `/flows` verification |
 | **Foundation** | `nomi-interface-craft` | Auto | Judgment and v4 values learned from the Interfaces magazine + Emil craft: when to animate, motion tokens, multi-step flows, sheets, gates, forms, and the hand-off checklist |
 | **Foundation** | `emil-design-eng` | Auto | Emil Kowalski's design-engineering philosophy: press/hover physics, popover origins, blur-masked transitions, optical polish, and invisible details |
 | **Foundation** | `apple-design` / `mobile-native` | Auto | Fluid physical motion, spring handoff, `44px` touch UX, `100dvh`, safe-area insets, `(hover: hover) and (pointer: fine)` gating, `touch-action`, and `16px` mobile inputs |

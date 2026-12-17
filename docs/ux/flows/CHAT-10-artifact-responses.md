@@ -5,7 +5,7 @@
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `session_files.rs`, `design_studio.rs`, `project_build.rs`, `deploy.rs`
 - **Preview:** `/ds`
-- **Pen:** `docs/ux/flows/CHAT-10-artifact-responses.pen`
+- **Flow:** `docs/ux/flows/CHAT-10-artifact-responses.flow.json`
 - **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat-project.e2e.ts`
 

@@ -5,7 +5,7 @@
 - **Routes:** `/(app)/chat/[id]`, `/shared/[token]`
 - **Backend:** `shares.rs`
 - **Preview:** `/ds`
-- **Pen:** `docs/ux/flows/CHAT-08-share-a-chat.pen`
+- **Flow:** `docs/ux/flows/CHAT-08-share-a-chat.flow.json`
 - **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat-share.e2e.ts`
 

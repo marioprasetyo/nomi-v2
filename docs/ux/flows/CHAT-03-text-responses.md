@@ -5,7 +5,7 @@
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `sessions.rs`, `message_steps.rs`
 - **Preview:** `/ds`
-- **Pen:** `docs/ux/flows/CHAT-03-text-responses.pen`
+- **Flow:** `docs/ux/flows/CHAT-03-text-responses.flow.json`
 - **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat-rich.e2e.ts`
 

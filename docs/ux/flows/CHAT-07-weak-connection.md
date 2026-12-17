@@ -5,7 +5,7 @@
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `realtime.rs`, `sessions.rs`
 - **Preview:** `/ds`
-- **Pen:** `docs/ux/flows/CHAT-07-weak-connection.pen`
+- **Flow:** `docs/ux/flows/CHAT-07-weak-connection.flow.json`
 - **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
 

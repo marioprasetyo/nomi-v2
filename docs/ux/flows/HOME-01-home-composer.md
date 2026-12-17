@@ -5,7 +5,7 @@
 - **Routes:** `/(app)`
 - **Backend:** `home.rs`, `sessions.rs`, `showcase.rs`, `project_edit.rs`, `model_options.rs`
 - **Preview:** `/redesign`
-- **Pen:** `docs/ux/flows/HOME-01-home-composer.pen`
+- **Flow:** `docs/ux/flows/HOME-01-home-composer.flow.json`
 - **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
 

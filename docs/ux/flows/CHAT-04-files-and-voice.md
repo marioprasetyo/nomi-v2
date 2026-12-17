@@ -5,7 +5,7 @@
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `attachment_uploads.rs`, `attachment_estimate.rs`, `attachments.rs`, `voice.rs`, `session_files.rs`
 - **Preview:** `/ds`
-- **Pen:** `docs/ux/flows/CHAT-04-files-and-voice.pen`
+- **Flow:** `docs/ux/flows/CHAT-04-files-and-voice.flow.json`
 - **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat-files.e2e.ts`
 

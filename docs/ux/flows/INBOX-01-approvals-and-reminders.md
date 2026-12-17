@@ -5,7 +5,7 @@
 - **Routes:** `/(app)/inbox`
 - **Backend:** `notifications.rs`, `approval_actions.rs`, `reminders.rs`
 - **Preview:** `/redesign?view=inbox`
-- **Pen:** `docs/ux/flows/INBOX-01-approvals-and-reminders.pen`
+- **Flow:** `docs/ux/flows/INBOX-01-approvals-and-reminders.flow.json`
 - **PR:** none yet
 - **E2E:** none yet
 

@@ -5,7 +5,7 @@
 - **Routes:** `/(app)/chat/[id]`
 - **Backend:** `sessions.rs`, `message_retry.rs`, `usage.rs`
 - **Preview:** `/ds`
-- **Pen:** `docs/ux/flows/CHAT-11-honest-failures.pen`
+- **Flow:** `docs/ux/flows/CHAT-11-honest-failures.flow.json`
 - **PR:** `#564`
 - **E2E:** `frontend-new/e2e/backend/chat.e2e.ts`
 

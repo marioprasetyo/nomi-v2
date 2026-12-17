@@ -6,16 +6,17 @@ Every user-facing flow in Nomi, one story per file in [`flows/`](flows/). Read t
 
 ## How this works
 
-- **Add a story (+ `.pen` flow):** `node scripts/new-user-story.mjs <DOMAIN> <slug> "<title>" --route <route>` picks the next free id, writes both `flows/<ID>-<slug>.md` and `flows/<ID>-<slug>.pen` (starter screens + flow arrows), and adds its row here. Ids are never reused or renumbered; a new area gets a new domain.
-- **Preview & edit flows visually:** Open `/flows` locally (`http://localhost:5175/flows`) or on the live staging/production `nomi-gallery` Cloudflare link to browse every story's synced `.pen` canvas, edit frames/arrows, and save directly back to the repo.
+- **Add a story (+ `.flow.json` manifest):** `node scripts/new-user-story.mjs <DOMAIN> <slug> "<title>" --route <route>` picks the next free id, writes both `flows/<ID>-<slug>.md` and `flows/<ID>-<slug>.flow.json` (starter frames + connected flow arrows), and adds its row here. Ids are never reused or renumbered; a new area gets a new domain.
+- **Capture real Dark & Light screenshots:** Code is the single source of truth — zero `.pen` files live under `docs/ux/flows/`. After building or updating a route on `$lib/ui/`, run `cd frontend-new && npm run build && npm run flows:snap` to auto-capture real Dark & Light WebP screenshots (`1280×800` desktop + `390×844` mobile) into `docs/ux/flows/captures/<ID>/` and sync `<ID>-<slug>.flow.json`.
+- **Preview & edit flows visually:** Open `/flows` locally (`http://localhost:5175/flows`) or on the live staging/production `nomi-gallery` Cloudflare link to browse every story's screenshot-captured flow canvas, toggle Dark/Light captures, edit frames/arrows, and save directly back to the repo.
 - **Statuses:**
   - `proposed`: the story and acceptance are agreed.
   - `designed`: it works in `/redesign` and `/ds`, with happy path, states, viewports and `$lib/ui` components written down. States still marked "Not designed yet" are allowed here.
   - `building`: the production route is moving to `$lib/ui` (needs the PR number, and every state designed).
   - `shipped`: the production route renders with `$lib/ui`, has a Playwright e2e and every verification box is ticked.
   - `deprecated`: replaced; "Superseded by" names the new story.
-- **Same PR:** a new page needs a story; a changed flow updates its story; a component promoted to `$lib/ui` names the stories that use it.
-- **Enforced by** `frontend-new/src/lib/ui/lint/uxFlowLint.test.ts`: this table and `flows/` stay in sync, every user-facing page is covered, every route and `src/lib/ui` path exists, and each status has the detail it needs.
+- **Same PR:** a new page needs a story; a changed flow updates its story, `.flow.json`, and captured screenshots; a component promoted to `$lib/ui` names the stories that use it.
+- **Enforced by** `frontend-new/src/lib/ui/lint/uxFlowLint.test.ts`: this table and `flows/` stay in sync, zero `.pen` files exist under `docs/ux/flows/`, every `.flow.json` and referenced capture WebP exists and is valid, every user-facing page is covered, every route and `src/lib/ui` path exists, and each status has the detail it needs.
 
 ## AUTH — Sign-up, sign-in and legal
 
