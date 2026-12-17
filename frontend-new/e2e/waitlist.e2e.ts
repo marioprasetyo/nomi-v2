@@ -43,6 +43,30 @@ test('counting a visit stores nothing in the browser', async ({ page, context })
 	expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
 });
 
+test('places the launch video stage after how it works and moves the build screenshot above the closing email CTA', async ({ page }) => {
+	await page.goto('/waitlist', { waitUntil: 'networkidle' });
+	const videoRegion = page.getByRole('region', { name: 'Video rilis Nomi' });
+	const buildStage = page.locator('[data-stage="build"]');
+	const closingCta = page.locator('.wl-end');
+	await expect(videoRegion).toBeVisible();
+	await expect(buildStage).toBeVisible();
+	await expect(closingCta).toBeVisible();
+
+	const boxes = await Promise.all([
+		page.locator('#wl-steps-title').boundingBox(),
+		videoRegion.boundingBox(),
+		page.locator('#wl-for-title').boundingBox(),
+		buildStage.boundingBox(),
+		closingCta.boundingBox(),
+	]);
+	for (const box of boxes) expect(box).not.toBeNull();
+	const [steps, video, audience, build, cta] = boxes as NonNullable<(typeof boxes)[number]>[];
+	expect(steps.y).toBeLessThan(video.y);
+	expect(video.y).toBeLessThan(audience.y);
+	expect(audience.y).toBeLessThan(build.y);
+	expect(build.y).toBeLessThan(cta.y);
+});
+
 test('the welcome page sends a visitor who hasn’t joined back to the form', async ({ page }) => {
 	await page.goto('/waitlist/joined', { waitUntil: 'networkidle' });
 	await expect(page).toHaveURL('/waitlist');
